@@ -49,6 +49,26 @@ interface NotificationsState {
   receive: (n: AppNotification) => void;
   markRead: (id: string) => Promise<void>;
   markAllRead: () => Promise<void>;
+  /** The chat on screen: its notifications count as seen the moment they arrive. */
+  activeConversationId: string | null;
+  setActiveConversation: (id: string | null) => void;
+  /** Opened that chat — clear its notifications here, on the phone's tray and the app icon. */
+  clearConversation: (conversationId: string) => void;
+}
+
+/** Never cleared by opening a chat: a deadline is work still to do. */
+const STICKY_TYPES = new Set<NotificationType>(['TASK_DUE']);
+
+/** Close the system-tray notifications for a chat (the service worker owns them). */
+function closeTrayNotifications(conversationId: string) {
+  try {
+    navigator.serviceWorker?.controller?.postMessage({ type: 'CLEAR_NOTIFICATIONS', conversationId });
+  } catch { /* no service worker */ }
+}
+
+function chatOnScreen(conversationId: string | null, active: string | null): boolean {
+  return !!conversationId && conversationId === active
+    && typeof document !== 'undefined' && document.visibilityState === 'visible';
 }
 
 /**
@@ -83,6 +103,12 @@ export const useNotificationStore = create<NotificationsState>((set, get) => ({
   },
 
   receive: (n) => {
+    // Arrived for the chat the person is looking at: it is already seen.
+    if (!n.isRead && !STICKY_TYPES.has(n.type) && chatOnScreen(n.conversationId, get().activeConversationId)) {
+      n = { ...n, isRead: true };
+      void api.post(`/api/notifications/${n.id}/read`, {}).catch(() => {});
+      if (n.conversationId) closeTrayNotifications(n.conversationId);
+    }
     const prev = get().items;
     const existing = prev.find((x) => x.id === n.id);
     // A folded chat notification moves back to the top; it only adds to the
@@ -101,6 +127,23 @@ export const useNotificationStore = create<NotificationsState>((set, get) => ({
       });
     }
     try { await api.post(`/api/notifications/${id}/read`, {}); } catch { /* best-effort */ }
+  },
+
+  activeConversationId: null,
+  setActiveConversation: (id) => set({ activeConversationId: id }),
+
+  clearConversation: (conversationId) => {
+    const hits = get().items.filter((x) => x.conversationId === conversationId && !x.isRead && !STICKY_TYPES.has(x.type));
+    if (hits.length > 0) {
+      const ids = new Set(hits.map((x) => x.id));
+      set({
+        items: get().items.map((x) => (ids.has(x.id) ? { ...x, isRead: true } : x)),
+        unread: Math.max(0, get().unread - hits.length),
+      });
+    }
+    closeTrayNotifications(conversationId);
+    // The server clears the rest (older ones not loaded here) when the chat is
+    // marked read, then says so with `notifications:changed`.
   },
 
   markAllRead: async () => {

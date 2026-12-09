@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef, forwardRef, useImperativeHandle } from 'react';
 import {
-  Pin, PinOff, Clock, BellOff, Bookmark, X as XIcon, MoreHorizontal, ChevronDown, Inbox, SearchX,
+  Pin, PinOff, Clock, BellOff, Bookmark, X as XIcon, MoreHorizontal, ChevronDown, Inbox, SearchX, Trash2, Phone,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useSession } from 'next-auth/react';
@@ -17,6 +17,9 @@ import { useMessagingStore, type ConversationSummary } from '../../stores/messag
 import Avatar from '../ui/Avatar';
 import { SearchField, EmptyState } from '../ui/page';
 import { ConversationListSkeleton } from '../ui/Skeleton';
+import { telHref } from '../../lib/phone';
+import SwipeRow from './SwipeRow';
+import DeleteChatSheet, { useCanDeleteChats, type DeleteChatTarget } from './DeleteChatSheet';
 
 type InboxView = 'all' | 'mine' | 'unassigned';
 type Chip = InboxView | 'unread';
@@ -26,6 +29,8 @@ const STATUS_OPTIONS = ['', 'OPEN', 'RESOLVED'];
 interface ConversationListProps {
   selectedId: string | null;
   onSelect: (id: string) => void;
+  /** A chat left the list (deleted here or by a teammate). */
+  onRemoved?: (id: string) => void;
 }
 
 export interface ConversationListHandle {
@@ -67,8 +72,12 @@ function ListTick({ status }: { status?: string }) {
  * rows of pills above the first conversation.
  */
 const ConversationList = forwardRef<ConversationListHandle, ConversationListProps>(
-  ({ selectedId, onSelect }, ref) => {
+  ({ selectedId, onSelect, onRemoved }, ref) => {
     const { t, i18n } = useTranslation(['chat', 'common']);
+    const rtl = i18n.language?.startsWith('ar') ?? false;
+    const canDelete = useCanDeleteChats();
+    const [swipeOpen, setSwipeOpen] = useState<string | null>(null);
+    const [deleteTarget, setDeleteTarget] = useState<DeleteChatTarget | null>(null);
     const locale = localeFor(i18n.language);
     const { data: session } = useSession();
 
@@ -96,6 +105,7 @@ const ConversationList = forwardRef<ConversationListHandle, ConversationListProp
     const storeOrder = useMessagingStore(s => s.conversationOrder);
     const seedConversations = useMessagingStore(s => s.seedConversations);
     const patchConversation = useMessagingStore(s => s.patchConversation);
+    const removeConversation = useMessagingStore(s => s.removeConversation);
     const typingStore = useMessagingStore(s => s.typing);
     const typingStart = useMessagingStore(s => s.typingStart);
     const typingStop = useMessagingStore(s => s.typingStop);
@@ -238,6 +248,13 @@ const ConversationList = forwardRef<ConversationListHandle, ConversationListProp
       patchConversation(cid, patch);
     }, [patchConversation]));
 
+    // ── Socket: a teammate deleted a chat → drop it here too ─────────────────
+    useSocket('conversation:deleted', useCallback((data: { conversationId?: string }) => {
+      if (!data?.conversationId) return;
+      removeConversation(data.conversationId);
+      onRemoved?.(data.conversationId);
+    }, [removeConversation, onRemoved]));
+
     // ── Socket: typing indicators → store ───────────────────────────────────
     useSocket('typing:start', useCallback((data: { conversationId: string; userId: string }) => {
       typingStart(data.conversationId, data.userId);
@@ -248,8 +265,20 @@ const ConversationList = forwardRef<ConversationListHandle, ConversationListProp
     }, [typingStop]));
 
     // ── Actions ───────────────────────────────────────────────────────────────
+    function askDelete(conv: ConversationSummary) {
+      setRowMenu(null);
+      const contact = (conv as any).contact ?? {};
+      setDeleteTarget({
+        conversationId: conv.id,
+        name: contact.name || formatPhone(contact.phone || ''),
+        avatarUrl: contact.customFields?.avatarUrl ?? null,
+        contactId: contact.id ?? null,
+      });
+    }
+
     async function togglePin(conv: ConversationSummary) {
       setRowMenu(null);
+      setSwipeOpen(null);
       try {
         await api.put(`/api/conversations/${conv.id}/pin`, { isPinned: !conv.isPinned });
         patchConversation(conv.id, { isPinned: !conv.isPinned });
@@ -497,13 +526,42 @@ const ConversationList = forwardRef<ConversationListHandle, ConversationListProp
 
               return (
                 <li key={conv.id} className="relative">
+                  <SwipeRow
+                    rtl={rtl}
+                    fullSwipe={canDelete}
+                    open={swipeOpen === conv.id}
+                    onOpenChange={(o) => setSwipeOpen(o ? conv.id : null)}
+                    actions={[
+                      {
+                        key: 'pin',
+                        label: conv.isPinned ? t('list.unpinShort') : t('list.pinShort'),
+                        icon: conv.isPinned ? <PinOff className="h-5 w-5" aria-hidden="true" /> : <Pin className="h-5 w-5" aria-hidden="true" />,
+                        tone: 'bg-[#8e8e93] text-white',
+                        onAction: () => togglePin(conv),
+                      },
+                      ...(contact.phone ? [{
+                        key: 'call',
+                        label: t('list.call'),
+                        icon: <Phone className="h-5 w-5" aria-hidden="true" />,
+                        tone: 'bg-[#25a35a] text-white',
+                        onAction: () => { setSwipeOpen(null); window.location.href = telHref(contact.phone); },
+                      }] : []),
+                      ...(canDelete ? [{
+                        key: 'delete',
+                        label: t('list.deleteShort'),
+                        icon: <Trash2 className="h-5 w-5" aria-hidden="true" />,
+                        tone: 'bg-red-600 text-white',
+                        onAction: () => { setSwipeOpen(null); askDelete(conv); },
+                      }] : []),
+                    ]}
+                  >
                   <div
                     role="button"
                     tabIndex={0}
                     onClick={() => { if (holdRef.current.fired) { holdRef.current.fired = false; return; } onSelect(conv.id); }}
                     onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(conv.id); } }}
                     // Press-and-hold (or right-click) opens the chat options, as in WhatsApp.
-                    onContextMenu={(e) => { e.preventDefault(); setRowMenu(conv.id); }}
+                    onContextMenu={(e) => { e.preventDefault(); setSwipeOpen(null); setRowMenu(conv.id); }}
                     onPointerDown={(e) => {
                       if (e.pointerType !== 'touch') return;
                       const h = holdRef.current;
@@ -600,6 +658,7 @@ const ConversationList = forwardRef<ConversationListHandle, ConversationListProp
                       )}
                     </div>
                   </div>
+                  </SwipeRow>
 
                   {rowMenu === conv.id && (
                     <div ref={rowMenuRef} className="pop-enter absolute end-3 top-12 z-30 w-48 rounded-lg bg-surface p-1 shadow-pop">
@@ -624,6 +683,24 @@ const ConversationList = forwardRef<ConversationListHandle, ConversationListProp
                           ))}
                         </>
                       )}
+                      {contact.phone && (
+                        <>
+                          <div className="my-1 h-px bg-line" />
+                          <a href={telHref(contact.phone)} onClick={() => setRowMenu(null)} className={menuItem}>
+                            <Phone className="h-4 w-4 text-ink-3" />
+                            {t('list.call')}
+                          </a>
+                        </>
+                      )}
+                      {canDelete && (
+                        <>
+                          <div className="my-1 h-px bg-line" />
+                          <button type="button" onClick={() => askDelete(conv)} className={cn(menuItem, 'text-red-600 hover:bg-red-500/10 hover:text-red-600 dark:text-red-400')}>
+                            <Trash2 className="h-4 w-4" />
+                            {t('list.delete')}
+                          </button>
+                        </>
+                      )}
                     </div>
                   )}
                 </li>
@@ -631,6 +708,12 @@ const ConversationList = forwardRef<ConversationListHandle, ConversationListProp
             })}
           </ul>
         </div>
+
+        <DeleteChatSheet
+          target={deleteTarget}
+          onClose={() => setDeleteTarget(null)}
+          onDeleted={(id) => onRemoved?.(id)}
+        />
       </div>
     );
   },

@@ -235,5 +235,6 @@
       "createdAt": "Created",
       "updatedAt": "Last updated"
     }
-  }
+  },
+  "call": "Call"
 }

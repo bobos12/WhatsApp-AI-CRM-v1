@@ -5,10 +5,10 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  Edit, MessageSquare, Trash2, ArrowUpDown, ArrowUp, ArrowDown, MoreHorizontal, Eye, CheckSquare, BriefcaseBusiness,
+  Edit, MessageSquare, Phone, Trash2, ArrowUpDown, ArrowUp, ArrowDown, MoreHorizontal, Eye, CheckSquare, BriefcaseBusiness,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { formatPhone } from '../../lib/phone';
+import { formatPhone, telHref } from '../../lib/phone';
 import { localeFor } from '../../lib/format';
 import { cn } from '../../lib/utils';
 import Avatar from '../ui/Avatar';
@@ -260,6 +260,9 @@ export default function ContactsTable({
                 </Link>
                 {confirmDeleteId !== contact.id && (
                   <>
+                    <a href={telHref(contact.phone)} className="btn btn-ghost btn-icon text-brand" aria-label={t('call', { defaultValue: 'Call' })} title={t('call', { defaultValue: 'Call' })}>
+                      <Phone aria-hidden="true" />
+                    </a>
                     <button type="button" onClick={() => chat(contact)} className="btn btn-ghost btn-icon" aria-label="Chat">
                       <MessageSquare aria-hidden="true" />
                     </button>
@@ -325,7 +328,17 @@ export default function ContactsTable({
                     </Link>
                   </td>
                   <td className="whitespace-nowrap px-3 py-2 tabular-nums text-ink-2">
-                    <span dir="ltr" className="inline-block">{'‎'}{formatPhone(contact.phone)}</span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <a
+                        href={telHref(contact.phone)}
+                        className="flex h-7 w-7 items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-brand/10 hover:text-brand"
+                        aria-label={t('call', { defaultValue: 'Call' })}
+                        title={t('call', { defaultValue: 'Call' })}
+                      >
+                        <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+                      </a>
+                      <span dir="ltr" className="inline-block">{'‎'}{formatPhone(contact.phone)}</span>
+                    </span>
                   </td>
                   <td className="px-3 py-2">
                     <div className="flex flex-wrap gap-1">

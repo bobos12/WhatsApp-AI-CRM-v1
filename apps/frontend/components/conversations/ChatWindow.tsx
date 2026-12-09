@@ -40,6 +40,8 @@ import {
   CheckSquare,
   BriefcaseBusiness,
   FlaskConical,
+  Trash2,
+  Copy,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Skeleton } from '../ui/Skeleton';
@@ -53,6 +55,8 @@ import AssignmentHistory from './AssignmentHistory';
 import EmojiPicker from '../ui/EmojiPicker';
 import Avatar from '../ui/Avatar';
 import ForwardModal from './ForwardModal';
+import VoiceComposer from './VoiceComposer';
+import DeleteChatSheet, { useCanDeleteChats, type DeleteChatTarget } from './DeleteChatSheet';
 import ContactTagSelector from '../contacts/ContactTagSelector';
 import QualificationPanel from '../leads/QualificationPanel';
 import { useTranslation } from 'react-i18next';
@@ -60,8 +64,9 @@ import { api, apiForm } from '../../lib/api';
 import { peek, remember } from '../../lib/api-cache';
 import { useSocket } from '../../hooks/useSocket';
 import { useToast } from '../../hooks/useToast';
+import { useNotificationStore } from '../../hooks/useNotifications';
 import { getSocket } from '../../lib/socket';
-import { formatPhone } from '../../lib/phone';
+import { formatPhone, telHref } from '../../lib/phone';
 import { useSession } from 'next-auth/react';
 import { useDirection } from '../../hooks/useDirection';
 import { useGlobalBot } from '../../hooks/useGlobalBot';
@@ -131,6 +136,8 @@ interface ChatWindowProps {
   onConversationNotFound?: () => void;
   /** Mobile only: return to the conversation list. */
   onBack?: () => void;
+  /** This chat was deleted (here or by a teammate). */
+  onDeleted?: (id: string) => void;
 }
 
 const ATTACHMENT_OPTIONS = [
@@ -310,7 +317,7 @@ function BotTestPanel({ conversationId }: { conversationId: string }) {
   );
 }
 
-export default function ChatWindow({ conversationId, recipientContacts = [], onContactSaved, onConversationNotFound, onBack }: ChatWindowProps) {
+export default function ChatWindow({ conversationId, recipientContacts = [], onContactSaved, onConversationNotFound, onBack, onDeleted }: ChatWindowProps) {
   const { t, i18n } = useTranslation(['chat', 'common', 'templates']);
   const chatLocale = localeFor(i18n.language);
   const router = useRouter();
@@ -384,6 +391,12 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
   const recordingChunksRef = useRef<BlobPart[]>([]);
   const recordingStreamRef = useRef<MediaStream | null>(null);
   const recordingTimerRef = useRef<number | null>(null);
+  /** What to do with the recording once the recorder has flushed it. */
+  const afterStopRef = useRef<'preview' | 'send' | 'discard'>('preview');
+  const sendMessageRef = useRef<(media?: File) => Promise<void>>(async () => {});
+  const [recordingStream, setRecordingStream] = useState<MediaStream | null>(null);
+  const canDeleteChat = useCanDeleteChats();
+  const [deleteTarget, setDeleteTarget] = useState<DeleteChatTarget | null>(null);
 
   // Keep the last-seen state of this chat for the next time it opens. Messages
   // still being sent are left out so a reopen never shows a stale "sending".
@@ -446,8 +459,23 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
 
   const markAsRead = useCallback(() => {
     if (!conversationId) return;
+    useNotificationStore.getState().clearConversation(conversationId);
     api.put(`/api/conversations/${conversationId}/read`, {}).catch(() => {});
   }, [conversationId]);
+
+  // While this chat is on screen, anything that arrives for it is already seen.
+  // Coming back to the tab counts as opening it again.
+  useEffect(() => {
+    if (!conversationId) return;
+    const store = useNotificationStore.getState();
+    store.setActiveConversation(conversationId);
+    const onVisible = () => { if (document.visibilityState === 'visible') markAsRead(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      if (useNotificationStore.getState().activeConversationId === conversationId) store.setActiveConversation(null);
+    };
+  }, [conversationId, markAsRead]);
 
   const fetchAgents = useCallback(async () => {
     try {
@@ -929,66 +957,112 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
     fileInputRef.current.click();
   };
 
-  const stopRecording = useCallback(async () => {
+  /**
+   * Stop the recorder. `preview` keeps the note to listen to first, `send`
+   * sends it straight away (WhatsApp's send-while-recording), `discard` drops it.
+   */
+  const stopRecording = useCallback((then: 'preview' | 'send' | 'discard' = 'preview') => {
     if (recordingTimerRef.current) {
       window.clearInterval(recordingTimerRef.current);
       recordingTimerRef.current = null;
     }
+    afterStopRef.current = then;
     setIsRecording(false);
     const recorder = mediaRecorderRef.current;
     if (recorder && recorder.state !== 'inactive') recorder.stop();
     recordingStreamRef.current?.getTracks().forEach((track) => track.stop());
     recordingStreamRef.current = null;
+    setRecordingStream(null);
   }, []);
+
+  const discardVoice = useCallback(() => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') stopRecording('discard');
+    setRecordedAudio(null);
+    setRecordingSeconds(0);
+  }, [stopRecording]);
 
   const startRecording = useCallback(async () => {
     setRecordingError(null);
+    setSendError(null);
     setRecordedAudio(null);
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
       setRecordingError(t('window.audioNotSupported'));
       return;
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      });
       const mimeType = getPreferredAudioMimeType();
-      const recorder = new MediaRecorder(stream, { mimeType });
+      const recorder = MediaRecorder.isTypeSupported?.(mimeType) ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
       recordingChunksRef.current = [];
       mediaRecorderRef.current = recorder;
       recordingStreamRef.current = stream;
+      afterStopRef.current = 'preview';
+      setRecordingStream(stream);
       setRecordingSeconds(0);
       setIsRecording(true);
+      try { navigator.vibrate?.(15); } catch { /* unsupported */ }
       recorder.ondataavailable = (event) => {
         if (event.data.size > 0) recordingChunksRef.current.push(event.data);
       };
       recorder.onstop = () => {
-        const mt = recorder.mimeType || 'audio/webm';
-        const blob = new Blob(recordingChunksRef.current, { type: mt });
-        const extension = mt.includes('ogg') ? 'ogg' : mt.includes('mp4') ? 'mp4' : 'webm';
+        const then = afterStopRef.current;
+        afterStopRef.current = 'preview';
+        const chunks = recordingChunksRef.current;
+        recordingChunksRef.current = [];
+        mediaRecorderRef.current = null;
+        if (then === 'discard' || chunks.length === 0) return;
+        const mt = (recorder.mimeType || mimeType || 'audio/webm').split(';')[0];
+        const blob = new Blob(chunks, { type: mt });
+        const extension = mt.includes('ogg') ? 'ogg' : mt.includes('mp4') || mt.includes('aac') ? 'm4a' : 'webm';
         const file = new File([blob], `voice-note-${Date.now()}.${extension}`, { type: mt });
-        setRecordedAudio(file);
-        setAttachment(file);
+        if (then === 'send') void sendMessageRef.current(file);
+        else setRecordedAudio(file);
       };
       recordingTimerRef.current = window.setInterval(() => {
         setRecordingSeconds((current) => current + 1);
       }, 1000);
-      recorder.start();
+      // Chunks every second, so a recording is never lost to one missing flush.
+      recorder.start(1000);
     } catch (error) {
       console.error('Recording failed:', error);
+      recordingStreamRef.current?.getTracks().forEach((track) => track.stop());
+      recordingStreamRef.current = null;
+      setRecordingStream(null);
       setRecordingError(t('window.micPermissionError'));
       setIsRecording(false);
     }
-  }, []);
+  }, [t]);
 
-  const sendMessage = async () => {
+  // Leaving the chat drops an unfinished recording, as WhatsApp does.
+  useEffect(() => () => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      afterStopRef.current = 'discard';
+      try { mediaRecorderRef.current.stop(); } catch { /* already stopped */ }
+    }
+    if (recordingTimerRef.current) { window.clearInterval(recordingTimerRef.current); recordingTimerRef.current = null; }
+    recordingStreamRef.current?.getTracks().forEach((track) => track.stop());
+    recordingStreamRef.current = null;
+    setIsRecording(false);
+    setRecordingStream(null);
+    setRecordedAudio(null);
+    setRecordingSeconds(0);
+  }, [conversationId]);
+
+  const sendMessage = async (override?: File) => {
     const targetPhone = recipientPhone || conversation?.contact?.phone;
     if (!targetPhone) return;
-    if (!message.trim() && !attachment && !recordedAudio) return;
+    const media: File | null = override ?? attachment ?? recordedAudio ?? null;
+    // WhatsApp audio carries no caption: typed text stays in the box for its own message.
+    const audioOnly = !!media && media.type.startsWith('audio/');
+    if (!message.trim() && !media) return;
     const clientId = crypto.randomUUID();
     const optimisticId = `optimistic-${clientId}`;
     try {
       setSendError(null);
       setIsSending(true);
-      let finalMessage = message.trim();
+      let finalMessage = audioOnly ? '' : message.trim();
       if (finalMessage.startsWith('/')) {
         const shortcut = finalMessage.split(/\s+/)[0];
         const match = savedReplies.find((reply) => reply.shortcut === shortcut);
@@ -1004,15 +1078,15 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
         }
       }
       // Optimistic: show message immediately
-      const attachMime = attachment?.type ?? recordedAudio?.type ?? '';
+      const attachMime = media?.type ?? '';
       const optimisticMediaType: Message['type'] = attachMime.startsWith('image/')
         ? 'IMAGE' : attachMime.startsWith('video/')
         ? 'VIDEO' : attachMime.startsWith('audio/')
-        ? 'AUDIO' : attachment || recordedAudio
+        ? 'AUDIO' : media
         ? 'DOCUMENT' : undefined;
-      const optimisticBlobUrl = (attachment || recordedAudio) &&
+      const optimisticBlobUrl = media &&
         (optimisticMediaType === 'IMAGE' || optimisticMediaType === 'VIDEO' || optimisticMediaType === 'AUDIO')
-          ? URL.createObjectURL((attachment || recordedAudio) as File)
+          ? URL.createObjectURL(media)
           : null;
       const optimisticMsg: Message & { clientId?: string } = {
         id: optimisticId,
@@ -1023,7 +1097,7 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
         type: optimisticMediaType,
         mediaUrl: optimisticBlobUrl,
         mediaMimeType: attachMime || null,
-        mediaFileName: attachment?.name ?? recordedAudio?.name ?? null,
+        mediaFileName: media?.name ?? null,
         mediaCaption: optimisticMediaType ? (finalMessage ?? '') : undefined,
         status: 'PROCESSED',
         timestamp: new Date().toISOString(),
@@ -1049,9 +1123,10 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
         }));
       } catch {}
       const pendingFollowUp = templateFollowUp;
-      setMessage('');
-      setAttachment(null);
+      if (!audioOnly) setMessage('');
+      if (media && media === attachment) setAttachment(null);
       setRecordedAudio(null);
+      setRecordingSeconds(0);
       setReplyTo(null);
       setTemplateFollowUp('');
       setShowEmojiBar(false);
@@ -1059,14 +1134,13 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
       setTypingHint('');
       emitTyping(false);
       if (typingTimerRef.current) { clearTimeout(typingTimerRef.current); typingTimerRef.current = null; }
-      if (attachment || recordedAudio) {
-        const media = attachment || recordedAudio;
+      if (media) {
         const caption = finalMessage;
         const formData = new FormData();
         formData.append('phone', targetPhone);
         formData.append('message', caption);
         formData.append('mediaCaption', caption);
-        formData.append('media', media as File);
+        formData.append('media', media);
         formData.append('clientId', clientId);
         await apiForm(`/api/conversations/${conversationId}/reply`, formData);
         if (pendingFollowUp.trim()) {
@@ -1106,6 +1180,8 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
       setIsSending(false);
     }
   };
+
+  sendMessageRef.current = sendMessage;
 
   const sendSidebarMessage = useCallback(async (msg: SidebarMessage) => {
     if (!conversationId) return;
@@ -1368,6 +1444,16 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
                 <UserPlus className="h-[21px] w-[21px]" aria-hidden="true" />
               </button>
             )}
+            {conversation?.contact?.phone && (
+              <a
+                href={telHref(conversation.contact.phone)}
+                className={pillBtn}
+                title={t('header.call', { phone: contactPhone })}
+                aria-label={t('header.call', { phone: contactPhone })}
+              >
+                <Phone className="h-[20px] w-[20px]" aria-hidden="true" />
+              </a>
+            )}
             {/* One-click resolve: the most common way a conversation ends. */}
             <button
               type="button"
@@ -1512,7 +1598,7 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
 
         {/* Composer */}
         <footer className="kb-tight relative z-10 shrink-0 border-t border-black/[0.06] bg-[rgb(var(--wa-bar))] px-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 dark:border-transparent sm:px-3">
-          {(peerTyping || sendError || recordingError || replyTo || attachment || recordedAudio || isRecording || slashMatches.length > 0) && (
+          {(peerTyping || sendError || recordingError || replyTo || attachment || slashMatches.length > 0) && (
             <div className="mb-2 space-y-2">
               {peerTyping && (
                 <p className="flex items-center gap-2 px-1 text-xs text-ink-3">
@@ -1567,7 +1653,7 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
                   </button>
                 </div>
               )}
-              {(attachment || recordedAudio) && (
+              {attachment && (
                 <div className="pop-enter flex items-center gap-3 rounded-lg border border-line bg-raised px-3 py-2">
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-brand">
                     {recordedAudio ? <Mic className="h-4 w-4" /> : attachment?.type?.startsWith('image/') ? <ImageIcon className="h-4 w-4" /> : attachment?.type?.startsWith('video/') ? <Video className="h-4 w-4" /> : <FileText className="h-4 w-4" />}
@@ -1581,22 +1667,21 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
                   </button>
                 </div>
               )}
-              {isRecording && (
-                <div className="pop-enter flex items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 dark:border-red-500/25 dark:bg-red-500/10">
-                  <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-75" />
-                    <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-500" />
-                  </span>
-                  <span className="voice-rec-wave inline-flex h-5 items-end gap-[3px] text-red-500" aria-hidden="true">
-                    {[0, 1, 2, 3, 4].map((i) => <span key={i} className="w-[3px] rounded-full bg-current" />)}
-                  </span>
-                  <span dir="ltr" className="font-mono text-sm font-semibold tabular-nums text-red-600 dark:text-red-300">{recordingLabel}</span>
-                  <span className="ms-auto text-xs text-red-600 dark:text-red-300">{t('window.recording')}</span>
-                </div>
-              )}
             </div>
           )}
 
+          {isRecording || recordedAudio ? (
+            <VoiceComposer
+              recording={isRecording}
+              seconds={recordingSeconds}
+              audio={recordedAudio}
+              stream={recordingStream}
+              sending={isSending}
+              onDiscard={discardVoice}
+              onStop={() => stopRecording('preview')}
+              onSend={() => { if (isRecording) stopRecording('send'); else void sendMessage(); }}
+            />
+          ) : (
           <div className="flex items-end gap-0.5 sm:gap-1">
             <div className="relative" ref={attachmentMenuRef}>
               <button
@@ -1789,9 +1874,9 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
               )}
             </div>
 
-            {message.trim() || attachment || recordedAudio ? (
+            {message.trim() || attachment ? (
               <button
-                onClick={sendMessage}
+                onClick={() => void sendMessage()}
                 disabled={isSending}
                 className="press ms-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand text-brand-fg transition-colors hover:bg-brand-strong disabled:opacity-70"
                 type="button"
@@ -1801,7 +1886,7 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
               </button>
             ) : (
               <>
-                {!isRecording && (
+                {(
                   <button
                     type="button"
                     onClick={() => openAttachmentPicker('image/*,video/*')}
@@ -1813,18 +1898,18 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
                   </button>
                 )}
                 <button
-                  onClick={isRecording ? stopRecording : startRecording}
-                  className={`press ms-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors ${
-                    isRecording ? 'bg-red-500 text-white' : 'bg-[rgb(var(--wa-mic))] text-[rgb(var(--wa-mic-ink))] hover:opacity-90'
-                  }`}
+                  onClick={() => void startRecording()}
+                  className="press ms-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[rgb(var(--wa-mic))] text-[rgb(var(--wa-mic-ink))] transition-colors hover:opacity-90"
                   type="button"
-                  aria-label={isRecording ? t('composer.stopRecording') : t('composer.recordVoice')}
+                  aria-label={t('composer.recordVoice')}
+                  title={t('composer.recordVoice')}
                 >
-                  {isRecording ? <Square className="h-[16px] w-[16px]" fill="currentColor" /> : <Mic className="h-[21px] w-[21px]" strokeWidth={2} />}
+                  <Mic className="h-[21px] w-[21px]" strokeWidth={2} />
                 </button>
               </>
             )}
           </div>
+          )}
         </footer>
       </div>
 
@@ -1907,10 +1992,31 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
                             <Avatar src={contactAvatar} name={contactName} contactId={contactId} size={48} />
                             <div className="min-w-0 flex-1">
                               <p className="truncate text-[15px] font-semibold text-ink"><bdi>{contactName}</bdi></p>
-                              <p dir="ltr" className="truncate text-start text-xs tabular-nums text-ink-3">{contactPhone}</p>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  void navigator.clipboard?.writeText(`+${(conversation.contact?.phone ?? '').replace(/[^\d]/g, '')}`)
+                                    .then(() => toast.success(t('details.numberCopied')))
+                                    .catch(() => {});
+                                }}
+                                className="group mt-0.5 inline-flex max-w-full items-center gap-1.5 rounded text-xs tabular-nums text-ink-3 hover:text-ink"
+                                title={t('details.copyNumber')}
+                              >
+                                <span dir="ltr" className="truncate">{contactPhone}</span>
+                                <Copy className="h-3 w-3 shrink-0 opacity-60 group-hover:opacity-100" aria-hidden="true" />
+                              </button>
                             </div>
                           </div>
-                          <div className="mt-3 grid grid-cols-3 gap-1.5">
+                          {conversation.contact.phone && (
+                            <a
+                              href={telHref(conversation.contact.phone)}
+                              className="press mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand text-[14px] font-semibold text-brand-fg transition-colors hover:bg-brand-strong"
+                            >
+                              <Phone className="h-4 w-4" aria-hidden="true" />
+                              {t('details.callNumber')}
+                            </a>
+                          )}
+                          <div className="mt-2 grid grid-cols-3 gap-1.5">
                             {contactId ? (
                               <button type="button" onClick={() => router.push(`/contacts/${contactId}`)} className="btn btn-secondary btn-sm px-2">
                                 <UserRound aria-hidden="true" />
@@ -2024,6 +2130,24 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
                           <QualificationPanel contactId={contactId} />
                         </section>
                       )}
+
+                      {canDeleteChat && conversationId && (
+                        <section className="border-t border-line p-2">
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTarget({
+                              conversationId,
+                              name: contactName,
+                              avatarUrl: contactAvatar ?? null,
+                              contactId: contactId ?? null,
+                            })}
+                            className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-start text-[14px] font-medium text-red-600 transition-colors hover:bg-red-500/10 dark:text-red-400"
+                          >
+                            <Trash2 className="h-[18px] w-[18px]" aria-hidden="true" />
+                            {t('list.delete')}
+                          </button>
+                        </section>
+                      )}
                     </div>
                   )}
 
@@ -2042,6 +2166,12 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
           </>
         )}
       </AnimatePresence>
+
+      <DeleteChatSheet
+        target={deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onDeleted={(id) => { setShowRightPanel(false); onDeleted?.(id); }}
+      />
 
       {forwardMessage !== null && (
         <ForwardModal

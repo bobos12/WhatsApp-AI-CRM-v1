@@ -53,3 +53,9 @@ export function formatPhone(phone?: string | null): string {
 
   return intl;
 }
+
+/** A `tel:` link that dials the number from any phone, in international form. */
+export function telHref(phone?: string | null): string {
+  const digits = (phone ?? '').replace(/[^\d]/g, '');
+  return digits ? `tel:+${digits}` : 'tel:';
+}

@@ -311,6 +311,29 @@ export class ConversationsService {
     return updated;
   }
 
+  /**
+   * Delete a chat, as WhatsApp's "Delete chat" does: the thread and its
+   * messages go, the contact stays. If the customer writes again a fresh chat
+   * opens. Tasks keep existing (their link nulls out); notifications about the
+   * chat are dropped so nobody is sent into a conversation that is gone.
+   */
+  static async deleteConversation(id: string, userId?: string) {
+    const conversation = await prisma.conversation.findUnique({
+      where: { id },
+      select: { id: true, teamId: true, contactId: true },
+    });
+    if (!conversation) return null;
+    await prisma.$transaction(async (tx) => {
+      await tx.internalNote.deleteMany({ where: { conversationId: id } });
+      await tx.message.deleteMany({ where: { conversationId: id } });
+      await tx.notification.deleteMany({ where: { conversationId: id } });
+      await tx.conversation.delete({ where: { id } });
+    });
+    emitRealtime('conversation:deleted', { conversationId: id }, conversation.teamId);
+    await logActivity('conversation_deleted', 'conversation', { conversationId: id, contactId: conversation.contactId }, userId).catch(() => {});
+    return conversation;
+  }
+
   static async pinConversation(id: string, isPinned: boolean) {
     const conversation = await prisma.conversation.findUnique({ where: { id } });
     if (!conversation) throw new Error('Conversation not found');

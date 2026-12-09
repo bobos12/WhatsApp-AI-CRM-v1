@@ -59,7 +59,10 @@
     "savedReplies": "Saved replies",
     "replyingTo": "Replying to",
     "cancelReply": "Cancel reply",
-    "interactiveMessage": "Interactive message"
+    "interactiveMessage": "Interactive message",
+    "playVoice": "Play voice note",
+    "pauseVoice": "Pause",
+    "voicePosition": "Voice note position"
   },
   "message": {
     "sent": "Sent",
@@ -106,18 +109,18 @@
     "moreOptions": "More options",
     "failedToSend": "Failed to send",
     "failReason": {
-      "131047": "The customer hasn't replied in the last 24 hours. Send a template to reopen the chat.",
+      "130472": "WhatsApp is holding back marketing messages to this customer.",
       "131026": "Couldn't deliver. The number may not be on WhatsApp, or the customer's app is outdated.",
+      "131031": "The WhatsApp Business account is locked.",
+      "131042": "There's a payment problem on the WhatsApp Business account.",
+      "131047": "The customer hasn't replied in the last 24 hours. Send a template to reopen the chat.",
+      "131048": "Sending is paused: too many messages from this number were reported as spam.",
       "131049": "WhatsApp is limiting marketing messages to this customer for now. Try again later.",
       "131050": "The customer has turned off marketing messages from you.",
-      "130472": "WhatsApp is holding back marketing messages to this customer.",
       "131051": "This message type isn't supported.",
       "131052": "The attachment couldn't be processed.",
       "131053": "The attachment couldn't be uploaded.",
-      "131048": "Sending is paused: too many messages from this number were reported as spam.",
       "131056": "Too many messages to this customer in a short time. Wait a moment and try again.",
-      "131042": "There's a payment problem on the WhatsApp Business account.",
-      "131031": "The WhatsApp Business account is locked.",
       "132000": "The template's variables don't match what was filled in.",
       "132001": "This template doesn't exist or isn't approved in this language.",
       "132015": "This template is paused because of low quality.",
@@ -206,7 +209,10 @@
     "aiBotModeOff": "Off",
     "aiBotAutoHint": "Follows your global bot rules for this customer.",
     "aiBotOnHint": "Always replies in this chat, ignoring global rules.",
-    "aiBotOffHint": "Never replies in this chat, ignoring global rules."
+    "aiBotOffHint": "Never replies in this chat, ignoring global rules.",
+    "callNumber": "Call",
+    "copyNumber": "Copy number",
+    "numberCopied": "Number copied"
   },
   "resolve": "Resolve",
   "reopen": "Reopen",
@@ -325,7 +331,20 @@
     "noMatch": "No chats match",
     "noMatchSub": "Try another filter or clear the search.",
     "chatOptions": "Chat options",
-    "search": "Search"
+    "search": "Search",
+    "delete": "Delete chat",
+    "deleteShort": "Delete",
+    "deleteTitle": "Delete this chat?",
+    "deleteBody": "Its messages and internal notes are removed for the whole team. If they write again, a new chat opens.",
+    "deleteAlsoContact": "Also delete the contact",
+    "deleteAlsoContactHint": "Removes them from Contacts too, with their deals and tags.",
+    "deleteChatAndContact": "Delete chat and contact",
+    "deleted": "Chat deleted",
+    "deletedWithContact": "Chat and contact deleted",
+    "deleteFailed": "Could not delete the chat. Try again.",
+    "call": "Call",
+    "pinShort": "Pin",
+    "unpinShort": "Unpin"
   },
   "header": {
     "resolve": "Resolve",
@@ -338,7 +357,8 @@
     "aiGlobalOff": "AI paused",
     "assignedTo": "Assigned to {{name}}",
     "more": "More",
-    "tapForInfo": "tap for contact info"
+    "tapForInfo": "tap for contact info",
+    "call": "Call {{phone}}"
   },
   "panel": {
     "conversation": "Conversation",

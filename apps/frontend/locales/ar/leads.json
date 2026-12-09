@@ -86,7 +86,8 @@
     "popup": {
       "openChat": "فتح المحادثة",
       "dismiss": "إغلاق"
-    }
+    },
+    "newCount": "{{count}} جديد"
   },
   "refreshAlerts": "تحديث وإرسال تنبيهات",
   "refreshing": "جارٍ إرسال التنبيهات…",

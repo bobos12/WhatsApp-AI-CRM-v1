@@ -8,6 +8,7 @@ import { ConversationsService } from '../../conversations/conversations.service'
 import { NotesService } from '../../conversations/notes.service';
 import { notificationsService } from '../../notifications/notifications.service';
 import { emitToUser } from '../../realtime/socket';
+import { prepareOutboundAudio } from '../../lib/voice-note';
 import { authMiddleware, checkPermission } from '../../auth/auth.middleware';
 import { getOrCreateConversationByPhone } from '../../conversations/conversation-resolver';
 import interactiveMessageService from '../../services/interactive-message.service';
@@ -164,6 +165,30 @@ router.put('/:id/pipeline', checkPermission('update', 'conversations'), async (r
     const conversation = await ConversationsService.updatePipeline(req.params.id, pipeline || null, user?.id);
     res.json(conversation);
   } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+  }
+});
+
+// ── Delete chat ──────────────────────────────────────────────────────────────
+// ?contact=true also removes the contact (and every chat with them).
+router.delete('/:id', checkPermission('delete', 'conversations'), async (req, res) => {
+  try {
+    const user = (req as any).user;
+    const withContact = req.query.contact === 'true';
+    const deleted = await ConversationsService.deleteConversation(req.params.id, user?.id);
+    if (!deleted) return res.status(404).json({ error: 'Conversation not found' });
+    if (withContact) {
+      const { ContactsService } = await import('../../contacts/contacts.service');
+      await ContactsService.deleteContact(deleted.contactId, {
+        id: user?.id, role: user?.role, teamId: user?.teamId ?? null,
+      }).catch((err: unknown) => {
+        // The chat is already gone; a contact that cannot be removed is reported, not fatal.
+        if (!(err instanceof HttpError && err.status === 404)) throw err;
+      });
+    }
+    res.json({ success: true, contactDeleted: withContact });
+  } catch (error) {
+    if (error instanceof HttpError) return res.status(error.status).json({ error: error.message });
     res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
   }
 });
@@ -495,15 +520,23 @@ router.post('/:id/reply', checkPermission('create', 'messages'), mediaUpload, as
     let mediaInfo;
     if (req.file) {
       if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir, { recursive: true });
-      const ext = path.extname(req.file.originalname) || '';
-      const isVoiceNote = req.file.mimetype.startsWith('audio/') && req.file.originalname.startsWith('voice-note-');
+      const isVoiceNote = req.file.originalname.startsWith('voice-note-')
+        && (req.file.mimetype.startsWith('audio/') || req.file.mimetype.startsWith('video/webm'));
+      // Recorded audio arrives as webm/mp4; WhatsApp needs Ogg/Opus for a voice note.
+      const file = await prepareOutboundAudio({
+        buffer: req.file.buffer,
+        mimetype: req.file.mimetype,
+        originalname: req.file.originalname,
+        isVoiceNote,
+      });
+      const ext = path.extname(file.originalname) || '';
       const fileName = `${crypto.randomUUID()}${ext}`;
       const filePath = path.join(uploadsDir, fileName);
-      fs.writeFileSync(filePath, req.file.buffer);
+      fs.writeFileSync(filePath, file.buffer);
       mediaInfo = {
-        mediaBuffer: req.file.buffer,
-        mediaMimeType: req.file.mimetype,
-        mediaFileName: req.file.originalname,
+        mediaBuffer: file.buffer,
+        mediaMimeType: file.mimetype,
+        mediaFileName: file.originalname,
         mediaCaption: mediaCaption ?? message ?? '',
         mediaUrl: `/uploads/${fileName}`,
         mediaIsVoiceNote: isVoiceNote,

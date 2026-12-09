@@ -4,12 +4,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslation } from 'react-i18next';
 import {
-  Bell, Check, RefreshCw, Flame, UserRound, X, ChevronRight,
+  Bell, RefreshCw, Flame, UserRound, X, ChevronRight,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { api } from '@/lib/api';
 import { useSocket } from '@/hooks/useSocket';
-import { notificationHref, useNotifications, type AppNotification } from '@/hooks/useNotifications';
+import { notificationHref, useNotifications, useNotificationStore, type AppNotification } from '@/hooks/useNotifications';
 import { useToast } from '@/hooks/useToast';
 import { NotificationAvatar } from './NotificationBanner';
 import { OPEN_INBOX_EVENT } from '@/components/providers/NotificationProvider';
@@ -40,7 +40,7 @@ export default function NotificationBell({ placement = 'bar' }: { placement?: 'n
   const { t, i18n } = useTranslation('leads');
   const { t: tCommon } = useTranslation('common');
   const isAr = i18n.language.startsWith('ar');
-  const { items, unread, markRead, markAllRead } = useNotifications();
+  const { items, unread, markRead } = useNotifications();
   const { success, error: toastError } = useToast();
 
   const [open, setOpen]           = useState(false);
@@ -68,6 +68,26 @@ export default function NotificationBell({ placement = 'bar' }: { placement?: 'n
   }, []);
 
   useEffect(() => { if (open) fetchHotLeads(); }, [open, fetchHotLeads]);
+
+  // Opening the inbox is seeing it: the badge clears at once, as on any phone.
+  // What was new stays marked for as long as the panel is open, so the person
+  // can still tell which ones just arrived.
+  const [freshIds, setFreshIds] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    if (!open) { setFreshIds(new Set()); return; }
+    const s = useNotificationStore.getState();
+    const fresh = s.items.filter((n) => !n.isRead).map((n) => n.id);
+    setFreshIds(new Set(fresh));
+    if (s.unread > 0 || fresh.length > 0) void s.markAllRead();
+  }, [open]);
+  // One that lands while the panel is open is seen too.
+  useEffect(() => {
+    if (!open) return;
+    const unseen = useNotificationStore.getState().items.filter((n) => !n.isRead);
+    if (unseen.length === 0) return;
+    setFreshIds((prev) => new Set([...prev, ...unseen.map((n) => n.id)]));
+    unseen.forEach((n) => void markRead(n.id));
+  }, [open, items, markRead]);
 
   // "N more notifications" pushes land here with the inbox open. Only the
   // visible bell answers (there is one in the sidebar and one in the mobile bar).
@@ -166,24 +186,14 @@ export default function NotificationBell({ placement = 'bar' }: { placement?: 'n
               <p className="text-[13px] font-bold tracking-tight text-ink">
                 {t('notifications.title')}
               </p>
-              {unread > 0 && (
+              {freshIds.size > 0 && (
                 <span className="rounded-full bg-brand/15 px-1.5 py-0.5 text-[10px] font-bold text-brand">
-                  {unread}
+                  {t('notifications.newCount', { count: freshIds.size, defaultValue: '{{count}} new' })}
                 </span>
               )}
             </div>
 
             <div className="flex items-center gap-1.5">
-              {items.some((n) => !n.isRead) && (
-                <button
-                  type="button"
-                  onClick={() => markAllRead()}
-                  title={t('notifications.markAllRead')}
-                  className="flex h-6 w-6 items-center justify-center rounded-lg text-brand hover:bg-brand/10 transition-colors"
-                >
-                  <Check className="h-3.5 w-3.5" />
-                </button>
-              )}
               <button
                 type="button"
                 onClick={refreshAlerts}
@@ -307,7 +317,7 @@ export default function NotificationBell({ placement = 'bar' }: { placement?: 'n
                       onClick={() => handleNotifClick(n)}
                       className={cn(
                         'flex w-full items-start gap-3 px-4 py-2.5 text-start transition-colors hover:bg-raised',
-                        !n.isRead && 'bg-brand/[0.04]',
+                        freshIds.has(n.id) && 'bg-brand/[0.05]',
                       )}
                     >
                       <span className="mt-0.5"><NotificationAvatar n={n} size={32} /></span>
@@ -323,7 +333,7 @@ export default function NotificationBell({ placement = 'bar' }: { placement?: 'n
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-1.5 pt-0.5">
                         <span className="text-[10px] text-ink-4/50">{timeAgo(n.createdAt)}</span>
-                        {!n.isRead && <span className="h-2 w-2 rounded-full bg-brand" />}
+                        {freshIds.has(n.id) && <span className="h-2 w-2 rounded-full bg-brand" />}
                       </div>
                     </button>
                   );

@@ -1,13 +1,25 @@
 // Bump this on every release that must reach installed clients: the byte
 // change is what makes browsers install the new SW and fire the update flow,
 // and the activate handler below deletes every older cache bucket.
-const CACHE_NAME = 'nexus-crm-v5';
+const CACHE_NAME = 'nexus-crm-v6';
 const STATIC_SHELL = ['/', '/login'];
 
 // Listen for the client asking the new SW to take over immediately
 self.addEventListener('message', (event) => {
   if (event.data?.type === 'SKIP_WAITING') {
     self.skipWaiting();
+  }
+  // A chat was opened in the app: its notifications on the phone are now seen.
+  if (event.data?.type === 'CLEAR_NOTIFICATIONS' && event.data.conversationId) {
+    const id = String(event.data.conversationId);
+    event.waitUntil(
+      self.registration.getNotifications().then((list) => {
+        for (const n of list) {
+          const url = (n.data && n.data.url) || '';
+          if (n.tag === 'conv:' + id || url.indexOf(encodeURIComponent(id)) !== -1) n.close();
+        }
+      }).catch(() => {})
+    );
   }
 });
 

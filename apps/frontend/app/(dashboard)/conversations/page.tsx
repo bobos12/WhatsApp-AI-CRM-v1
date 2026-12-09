@@ -111,6 +111,13 @@ function ConversationsPageContent() {
     }
   }, [buildUrl]);
 
+  // A chat that was deleted while open closes, and the list is shown.
+  const handleRemoved = useCallback((id: string) => {
+    // Read the live URL: the same deletion can be reported twice (here and by
+    // the socket), and closing twice would step Back out of the inbox.
+    if (new URLSearchParams(window.location.search).get('c') === id) closeConversation();
+  }, [closeConversation]);
+
   useEffect(() => {
     const resolveConversation = async () => {
       if (!targetPhone) return;
@@ -148,6 +155,7 @@ function ConversationsPageContent() {
           ref={conversationListRef}
           selectedId={selectedConversationId}
           onSelect={selectConversation}
+          onRemoved={handleRemoved}
         />
       </div>
 
@@ -158,6 +166,7 @@ function ConversationsPageContent() {
           recipientContacts={contacts}
           onContactSaved={handleContactSaved}
           onBack={closeConversation}
+          onDeleted={handleRemoved}
           onConversationNotFound={() => {
             closeConversation();
             conversationListRef.current?.refetch?.();

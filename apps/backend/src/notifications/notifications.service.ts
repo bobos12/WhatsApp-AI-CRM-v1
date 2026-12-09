@@ -238,10 +238,14 @@ class NotificationsService {
     });
   }
 
-  /** Opening a chat clears its message notifications — the person has seen them. */
+  /**
+   * Opening a chat clears everything about it — messages, lead alerts,
+   * assignments, mentions. Only task deadlines stay: they are about work still
+   * to do, not about something the person has now seen.
+   */
   async markConversationRead(userId: string, conversationId: string): Promise<number> {
     const { count } = await prisma.notification.updateMany({
-      where: { recipientId: userId, conversationId, type: 'MESSAGE', isRead: false },
+      where: { recipientId: userId, conversationId, type: { not: 'TASK_DUE' }, isRead: false },
       data: { isRead: true, readAt: new Date() },
     });
     return count;

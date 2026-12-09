@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../../../lib/api';
-import { formatPhone } from '../../../../lib/phone';
+import { formatPhone, telHref } from '../../../../lib/phone';
 import { cn } from '../../../../lib/utils';
 import { useDirection } from '../../../../hooks/useDirection';
 import ContactTimeline from '../../../../components/contacts/ContactTimeline';
@@ -193,9 +193,9 @@ export default function ContactProfilePage() {
                     : <bdi>{name}</bdi>}
                 </h1>
                 <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-3">
-                  <span dir="ltr" className="inline-flex items-center gap-1.5">
+                  <a href={telHref(contact.phone)} dir="ltr" className="inline-flex items-center gap-1.5 rounded transition-colors hover:text-brand">
                     <Phone className="h-3.5 w-3.5" /> {'‎'}{formatPhone(contact.phone)}
-                  </span>
+                  </a>
                   <span className="inline-flex items-center gap-1.5">
                     <CalendarDays className="h-3.5 w-3.5" /> {new Date(contact.createdAt).toLocaleDateString()}
                   </span>
@@ -204,6 +204,10 @@ export default function ContactProfilePage() {
             </div>
 
             <div className="flex flex-wrap gap-2">
+              <a href={telHref(contact.phone)} className="btn btn-secondary inline-flex">
+                <Phone className="h-4 w-4" />
+                {t('call', { defaultValue: 'Call' })}
+              </a>
               <button type="button" onClick={() => setEditing(true)} className="btn btn-secondary inline-flex">
                 <Pencil className="h-4 w-4" />
                 {t('edit', { defaultValue: 'Edit' })}

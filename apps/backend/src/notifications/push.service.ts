@@ -149,7 +149,7 @@ class PushService {
         UPDATE "Notification" SET "pushedAt" = NOW()
         WHERE id IN (
           SELECT id FROM "Notification"
-          WHERE "pushedAt" IS NULL AND "createdAt" > ${cutoff} ${only}
+          WHERE "pushedAt" IS NULL AND "isRead" = false AND "createdAt" > ${cutoff} ${only}
           ORDER BY "createdAt" ASC
           LIMIT ${CLAIM_LIMIT}
           FOR UPDATE SKIP LOCKED
