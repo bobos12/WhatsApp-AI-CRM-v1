@@ -344,7 +344,9 @@
     "deleteFailed": "تعذّر حذف المحادثة. حاول مرة أخرى.",
     "call": "اتصال",
     "pinShort": "تثبيت",
-    "unpinShort": "إلغاء التثبيت"
+    "unpinShort": "إلغاء التثبيت",
+    "readAll": "تعليم الكل كمقروء",
+    "allRead": "الكل مقروء"
   },
   "header": {
     "resolve": "إنهاء",

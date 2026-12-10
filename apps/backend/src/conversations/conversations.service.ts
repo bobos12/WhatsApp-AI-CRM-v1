@@ -334,6 +334,21 @@ export class ConversationsService {
     return conversation;
   }
 
+  /**
+   * Mark every chat read in one go — including older duplicate threads the list
+   * folds away per contact, which otherwise kept the inbox badge up with
+   * nothing visible to open.
+   */
+  static async markAllAsRead(userId?: string) {
+    const { count } = await prisma.conversation.updateMany({
+      where: { isGroup: false, unreadCount: { gt: 0 } },
+      data: { unreadCount: 0 },
+    });
+    emitRealtime('conversations:read-all', { count });
+    if (userId) await logActivity('conversations_read_all', 'conversation', { count }, userId).catch(() => {});
+    return count;
+  }
+
   static async pinConversation(id: string, isPinned: boolean) {
     const conversation = await prisma.conversation.findUnique({ where: { id } });
     if (!conversation) throw new Error('Conversation not found');

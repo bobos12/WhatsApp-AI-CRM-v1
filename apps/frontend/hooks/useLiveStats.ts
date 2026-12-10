@@ -26,6 +26,7 @@ const EVENT_SECTIONS: Record<string, StatsSection[]> = {
   'message:new':        ['overview', 'series'],
   'conversation:updated': ['overview', 'agents'],
   'conversation:deleted': ['overview', 'agents'],
+  'conversations:read-all': ['overview'],
   'lead:updated':       ['overview'],
   'deal:created':       ['pipeline'],
   'deal:updated':       ['pipeline'],

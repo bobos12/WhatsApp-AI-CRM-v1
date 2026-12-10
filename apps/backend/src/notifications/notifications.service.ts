@@ -251,6 +251,15 @@ class NotificationsService {
     return count;
   }
 
+  /** Every chat was marked read: clear the chat notifications, keep the rest. */
+  async markAllMessagesRead(userId: string): Promise<number> {
+    const { count } = await prisma.notification.updateMany({
+      where: { recipientId: userId, conversationId: { not: null }, type: { not: 'TASK_DUE' }, isRead: false },
+      data: { isRead: true, readAt: new Date() },
+    });
+    return count;
+  }
+
   async markAllRead(userId: string): Promise<void> {
     await prisma.notification.updateMany({
       where: { recipientId: userId, isRead: false },

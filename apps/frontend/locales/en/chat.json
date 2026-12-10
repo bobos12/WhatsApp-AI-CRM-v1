@@ -344,7 +344,9 @@
     "deleteFailed": "Could not delete the chat. Try again.",
     "call": "Call",
     "pinShort": "Pin",
-    "unpinShort": "Unpin"
+    "unpinShort": "Unpin",
+    "readAll": "Mark all as read",
+    "allRead": "All read"
   },
   "header": {
     "resolve": "Resolve",

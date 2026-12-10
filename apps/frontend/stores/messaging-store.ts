@@ -79,6 +79,9 @@ interface MessagingState {
   /** Drop a chat from the list (deleted). */
   removeConversation(conversationId: string): void;
 
+  /** Every chat read (read-all). */
+  clearAllUnread(): void;
+
   /** Record last seen seq to enable gap detection. */
   setLastSeenSeq(seq: number): void;
 
@@ -130,6 +133,17 @@ export const useMessagingStore = create<MessagingState>((set, get) => ({
     const convs = new Map<string, ConversationSummary>();
     for (const c of list) convs.set(c.id, c);
     set({ conversations: convs, conversationOrder: sortedConvOrder(convs) });
+  },
+
+  clearAllUnread() {
+    set(s => {
+      let changed = false;
+      const conversations = new Map(s.conversations);
+      for (const [id, c] of conversations) {
+        if ((c.unreadCount ?? 0) > 0) { conversations.set(id, { ...c, unreadCount: 0 }); changed = true; }
+      }
+      return changed ? { conversations } : {};
+    });
   },
 
   removeConversation(conversationId) {

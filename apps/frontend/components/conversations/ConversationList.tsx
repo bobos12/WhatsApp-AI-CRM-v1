@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef, forwardRef, useImperativeHandle } from 'react';
 import {
-  Pin, PinOff, Clock, BellOff, Bookmark, X as XIcon, MoreHorizontal, ChevronDown, Inbox, SearchX, Trash2, Phone,
+  Pin, PinOff, Clock, BellOff, Bookmark, X as XIcon, MoreHorizontal, ChevronDown, Inbox, SearchX, Trash2, Phone, CheckCheck, Loader2,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useSession } from 'next-auth/react';
@@ -106,6 +106,22 @@ const ConversationList = forwardRef<ConversationListHandle, ConversationListProp
     const seedConversations = useMessagingStore(s => s.seedConversations);
     const patchConversation = useMessagingStore(s => s.patchConversation);
     const removeConversation = useMessagingStore(s => s.removeConversation);
+    const clearAllUnread = useMessagingStore(s => s.clearAllUnread);
+    const [readingAll, setReadingAll] = useState(false);
+    const anyUnread = storeOrder.some((id) => (storeConversations.get(id)?.unreadCount ?? 0) > 0);
+
+    async function markAllRead() {
+      setReadingAll(true);
+      clearAllUnread();
+      try {
+        await api.put('/api/conversations/read-all', {});
+        setFiltersOpen(false);
+      } catch {
+        void fetchRef.current();
+      } finally {
+        setReadingAll(false);
+      }
+    }
     const typingStore = useMessagingStore(s => s.typing);
     const typingStart = useMessagingStore(s => s.typingStart);
     const typingStop = useMessagingStore(s => s.typingStop);
@@ -255,6 +271,9 @@ const ConversationList = forwardRef<ConversationListHandle, ConversationListProp
       onRemoved?.(data.conversationId);
     }, [removeConversation, onRemoved]));
 
+    // ── Socket: someone marked every chat read ──────────────────────────────
+    useSocket('conversations:read-all', useCallback(() => { clearAllUnread(); }, [clearAllUnread]));
+
     // ── Socket: typing indicators → store ───────────────────────────────────
     useSocket('typing:start', useCallback((data: { conversationId: string; userId: string }) => {
       typingStart(data.conversationId, data.userId);
@@ -381,6 +400,19 @@ const ConversationList = forwardRef<ConversationListHandle, ConversationListProp
                   transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
                   className="absolute end-0 top-[calc(100%+6px)] z-40 w-72 rounded-xl bg-surface p-3 shadow-pop"
                 >
+                  <button
+                    type="button"
+                    onClick={markAllRead}
+                    disabled={readingAll}
+                    className="-mx-1 mb-3 flex w-[calc(100%+0.5rem)] items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-start text-[14px] font-medium text-ink transition-colors hover:bg-raised disabled:opacity-60"
+                  >
+                    {readingAll
+                      ? <Loader2 className="h-[18px] w-[18px] animate-spin text-[rgb(var(--wa-badge))]" aria-hidden="true" />
+                      : <CheckCheck className="h-[18px] w-[18px] text-[rgb(var(--wa-badge))]" aria-hidden="true" />}
+                    <span className="flex-1">{t('list.readAll')}</span>
+                    {!anyUnread && !readingAll && <span className="text-[12px] text-ink-4">{t('list.allRead')}</span>}
+                  </button>
+                  <div className="-mx-3 mb-3 h-px bg-line" />
                   <p className="eyebrow mb-2">{t('list.status')}</p>
                   <div className="seg w-full">
                     {STATUS_OPTIONS.map((s) => (

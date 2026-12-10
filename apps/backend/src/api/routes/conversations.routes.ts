@@ -117,6 +117,22 @@ router.put('/:id/status', checkPermission('update', 'conversations'), async (req
   }
 });
 
+// ── Read all ─────────────────────────────────────────────────────────────────
+router.put('/read-all', async (req, res) => {
+  try {
+    const userId = (req as any).user?.id as string | undefined;
+    const count = await ConversationsService.markAllAsRead(userId);
+    // Their message notifications go with it: those chats are now read.
+    if (userId) {
+      await notificationsService.markAllMessagesRead(userId).catch(() => 0);
+      emitToUser(userId, 'notifications:changed', {});
+    }
+    res.json({ success: true, count });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+  }
+});
+
 // ── Read ─────────────────────────────────────────────────────────────────────
 router.put('/:id/read', async (req, res) => {
   try {
