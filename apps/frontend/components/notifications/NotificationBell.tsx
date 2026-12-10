@@ -10,7 +10,6 @@ import { cn } from '@/lib/utils';
 import { api } from '@/lib/api';
 import { useSocket } from '@/hooks/useSocket';
 import { notificationHref, useNotifications, useNotificationStore, type AppNotification } from '@/hooks/useNotifications';
-import { useToast } from '@/hooks/useToast';
 import { NotificationAvatar } from './NotificationBanner';
 import { OPEN_INBOX_EVENT } from '@/components/providers/NotificationProvider';
 
@@ -41,7 +40,6 @@ export default function NotificationBell({ placement = 'bar' }: { placement?: 'n
   const { t: tCommon } = useTranslation('common');
   const isAr = i18n.language.startsWith('ar');
   const { items, unread, markRead } = useNotifications();
-  const { success, error: toastError } = useToast();
 
   const [open, setOpen]           = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -73,6 +71,10 @@ export default function NotificationBell({ placement = 'bar' }: { placement?: 'n
   // What was new stays marked for as long as the panel is open, so the person
   // can still tell which ones just arrived.
   const [freshIds, setFreshIds] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    useNotificationStore.getState().setInboxOpen(open);
+    return () => { if (open) useNotificationStore.getState().setInboxOpen(false); };
+  }, [open]);
   useEffect(() => {
     if (!open) { setFreshIds(new Set()); return; }
     const s = useNotificationStore.getState();
@@ -115,15 +117,23 @@ export default function NotificationBell({ placement = 'bar' }: { placement?: 'n
     };
   }, [open]);
 
-  const refreshAlerts = async () => {
+  // Refresh reloads what the panel shows. It used to fire a fresh alert for
+  // every unhandled lead, which cascaded banner after banner across the screen.
+  const refreshPanel = async () => {
     setRefreshing(true);
     try {
-      const result = await api.post('/api/leads/refresh-alerts', {});
-      success(result.alertCount > 0
-        ? t('toast.alertsSent', { count: result.alertCount })
-        : t('toast.noUnhandled'));
-    } catch { toastError(t('toast.refreshFailed')); }
-    finally  { setRefreshing(false); }
+      await Promise.all([useNotificationStore.getState().refetch(), fetchHotLeads()]);
+      // The reload brought back anything unread: it is on screen, so it is seen.
+      const s = useNotificationStore.getState();
+      const unseen = s.items.filter((n) => !n.isRead).map((n) => n.id);
+      if (unseen.length > 0) {
+        setFreshIds((prev) => new Set([...prev, ...unseen]));
+        void s.markAllRead();
+      }
+    } finally {
+      // Long enough for the spin to register as "done", never a stall.
+      setTimeout(() => setRefreshing(false), 350);
+    }
   };
 
   const pick = (pair: { en: string; ar: string } | null | undefined) =>
@@ -196,10 +206,11 @@ export default function NotificationBell({ placement = 'bar' }: { placement?: 'n
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={refreshAlerts}
+                onClick={refreshPanel}
                 disabled={refreshing}
-                title={refreshing ? t('refreshing') : t('refreshAlerts')}
-                className="flex h-6 w-6 items-center justify-center rounded-lg text-amber-500 hover:bg-amber-500/10 transition-colors disabled:opacity-40"
+                title={tCommon('actions.refresh')}
+                aria-label={tCommon('actions.refresh')}
+                className="flex h-6 w-6 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-raised hover:text-ink disabled:opacity-60"
               >
                 <RefreshCw className={cn('h-3.5 w-3.5', refreshing && 'animate-spin')} />
               </button>

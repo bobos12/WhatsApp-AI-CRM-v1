@@ -15,6 +15,7 @@ import {
 } from '@/hooks/useNotifications';
 import { playNotificationSound, showBrowserNotification } from '@/lib/notifications';
 import { isDeviceOn } from '@/lib/push';
+import { OPEN_INBOX_EVENT } from '@/components/providers/NotificationProvider';
 
 export const TYPE_ICON: Record<NotificationType, React.ElementType> = {
   MESSAGE: MessageCircle,
@@ -31,6 +32,12 @@ export const TYPE_ICON: Record<NotificationType, React.ElementType> = {
 
 const DISMISS_MS = 6000;
 const MAX_VISIBLE = 3;
+/** Arrivals this close together are one burst: shown together, with one chime. */
+const BURST_MS = 600;
+/** A burst bigger than this becomes one "N new notifications" banner. */
+const BURST_FOLD = 2;
+
+type BannerItem = AppNotification & { summary?: AppNotification[] };
 
 export function initialsOf(name: string): string {
   const parts = name.replace(/[^\p{L}\p{N}\s]/gu, ' ').trim().split(/\s+/).filter(Boolean);
@@ -70,7 +77,44 @@ export function NotificationAvatar({ n, size = 40 }: { n: AppNotification; size?
 export default function NotificationBanner() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [stack, setStack] = useState<AppNotification[]>([]);
+  const [stack, setStack] = useState<BannerItem[]>([]);
+  const burst = useRef<AppNotification[]>([]);
+  const burstTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (burstTimer.current) clearTimeout(burstTimer.current); }, []);
+
+  // Several at once (a lead sweep, a bulk assignment) read as one event, not a
+  // cascade of cards and chimes: a small burst shows together, a big one folds
+  // into a single banner that opens the inbox.
+  const flushBurst = useCallback(() => {
+    burstTimer.current = null;
+    const items = burst.current;
+    burst.current = [];
+    if (items.length === 0) return;
+    if (useNotificationStore.getState().inboxOpen) return;
+    playNotificationSound();
+    if (items.length <= BURST_FOLD) {
+      setStack((prev) => {
+        const ids = new Set(items.map((x) => x.id));
+        return [...items.slice().reverse(), ...prev.filter((x) => !ids.has(x.id))].slice(0, MAX_VISIBLE);
+      });
+      return;
+    }
+    const newest = items[items.length - 1];
+    const summary: BannerItem = {
+      ...newest,
+      id: `burst:${newest.id}`,
+      type: 'TEST',
+      actorName: null,
+      title: { en: `${items.length} new notifications`, ar: `${items.length} إشعارات جديدة` },
+      body: {
+        en: items.slice(-2).reverse().map((x) => x.title.en || x.title.ar).join(' · '),
+        ar: items.slice(-2).reverse().map((x) => x.title.ar || x.title.en).join(' · '),
+      },
+      summary: items,
+    };
+    // Replaces whatever was showing: the summary already includes it.
+    setStack([summary]);
+  }, []);
   const seen = useRef<Map<string, number>>(new Map());
   const view = useRef({ pathname, chat: searchParams.get('c') });
   useEffect(() => { view.current = { pathname, chat: searchParams.get('c') }; }, [pathname, searchParams]);
@@ -105,10 +149,12 @@ export default function NotificationBanner() {
       return;
     }
     if (lookingAtIt) return;
+    // Looking at the inbox already: it shows up there.
+    if (useNotificationStore.getState().inboxOpen) return;
 
-    playNotificationSound();
-    setStack((prev) => [n, ...prev.filter((x) => x.id !== n.id)].slice(0, MAX_VISIBLE));
-  }, [isAr]);
+    burst.current = [...burst.current.filter((x) => x.id !== n.id), n];
+    if (!burstTimer.current) burstTimer.current = setTimeout(flushBurst, BURST_MS);
+  }, [isAr, flushBurst]);
   useSocket('notification:new', onNew);
 
   const dismiss = useCallback((id: string) => setStack((prev) => prev.filter((x) => x.id !== id)), []);
@@ -134,7 +180,7 @@ export default function NotificationBanner() {
   );
 }
 
-function BannerCard({ n, onDismiss }: { n: AppNotification; onDismiss: (id: string) => void }) {
+function BannerCard({ n, onDismiss }: { n: BannerItem; onDismiss: (id: string) => void }) {
   const router = useRouter();
   const { t, i18n } = useTranslation('settings');
   const isAr = i18n.language.startsWith('ar');
@@ -171,8 +217,12 @@ function BannerCard({ n, onDismiss }: { n: AppNotification; onDismiss: (id: stri
   const resume = () => { setPaused(false); start(); };
 
   const open = () => {
-    void useNotificationStore.getState().markRead(n.id);
-    router.push(notificationHref(n));
+    if (n.summary) {
+      window.dispatchEvent(new Event(OPEN_INBOX_EVENT));
+    } else {
+      void useNotificationStore.getState().markRead(n.id);
+      router.push(notificationHref(n));
+    }
     close();
   };
 
@@ -203,7 +253,7 @@ function BannerCard({ n, onDismiss }: { n: AppNotification; onDismiss: (id: stri
           <span className="min-w-0 flex-1">
             <span className="flex items-baseline gap-2">
               <span className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-brand">
-                {t(`notify.type.${n.type}`, { defaultValue: '' })}
+                {n.summary ? (isAr ? 'الإشعارات' : 'Notifications') : t(`notify.type.${n.type}`, { defaultValue: '' })}
               </span>
               <span className="text-[10.5px] text-ink-4">{isAr ? 'الآن' : 'now'}</span>
             </span>

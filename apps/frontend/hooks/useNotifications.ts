@@ -51,6 +51,9 @@ interface NotificationsState {
   markAllRead: () => Promise<void>;
   /** The chat on screen: its notifications count as seen the moment they arrive. */
   activeConversationId: string | null;
+  /** The inbox panel is open: new ones land in the list, not as banners. */
+  inboxOpen: boolean;
+  setInboxOpen: (open: boolean) => void;
   setActiveConversation: (id: string | null) => void;
   /** Opened that chat — clear its notifications here, on the phone's tray and the app icon. */
   clearConversation: (conversationId: string) => void;
@@ -131,6 +134,8 @@ export const useNotificationStore = create<NotificationsState>((set, get) => ({
 
   activeConversationId: null,
   setActiveConversation: (id) => set({ activeConversationId: id }),
+  inboxOpen: false,
+  setInboxOpen: (open) => set({ inboxOpen: open }),
 
   clearConversation: (conversationId) => {
     const hits = get().items.filter((x) => x.conversationId === conversationId && !x.isRead && !STICKY_TYPES.has(x.type));

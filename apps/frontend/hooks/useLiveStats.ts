@@ -25,6 +25,7 @@ import { useStatsStore, type StatsSection } from '../stores/stats-store';
 const EVENT_SECTIONS: Record<string, StatsSection[]> = {
   'message:new':        ['overview', 'series'],
   'conversation:updated': ['overview', 'agents'],
+  'conversation:deleted': ['overview', 'agents'],
   'lead:updated':       ['overview'],
   'deal:created':       ['pipeline'],
   'deal:updated':       ['pipeline'],

@@ -25,11 +25,11 @@ export default function MobileDrawer({ open, onClose }: { open: boolean; onClose
   const { data: session } = useSession();
   const { t } = useTranslation('sidebar');
   const { isOperator } = useOperatorAccess();
-  const { openConversations } = useLiveCounts();
+  const { unreadChats } = useLiveCounts();
   const { needsAttention } = useLeadAlerts();
 
   const role = (session?.user as { role?: string } | undefined)?.role;
-  const counts: Record<LiveKey, number | null> = { openConversations, leadsNeedsAttention: needsAttention };
+  const counts: Record<LiveKey, number | null> = { unreadChats, leadsNeedsAttention: needsAttention };
   const groups = visibleGroups({ manager: isManager(role), operator: isOperator })
     .map((g) => ({ ...g, items: g.items.filter((i) => !ON_TAB_BAR.has(i.key)) }))
     .filter((g) => g.items.length > 0);

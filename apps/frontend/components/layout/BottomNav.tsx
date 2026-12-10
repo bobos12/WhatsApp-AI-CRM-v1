@@ -26,7 +26,7 @@ const TABS: readonly Tab[] = [
 
 export default function BottomNav() {
   const pathname = usePathname();
-  const { openConversations } = useLiveCounts();
+  const { unreadChats } = useLiveCounts();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const { t } = useTranslation('sidebar');
   const chatWindowOpen = useChatOpen((s) => s.isOpen);
@@ -91,7 +91,7 @@ export default function BottomNav() {
                 className={cell}
               >
                 <Pill active={active} />
-                <Glyph Icon={icon} active={active} badge={live ? openConversations ?? 0 : 0} />
+                <Glyph Icon={icon} active={active} badge={live ? unreadChats ?? 0 : 0} />
                 <span className={label(active)}>
                   {t(`nav.${key}`)}
                 </span>

@@ -32,6 +32,8 @@ export interface OverviewData {
   hotLeads: number;
   newContactsToday: number;
   unansweredConversations: number;
+  /** Chats with unread messages — the inbox badge. */
+  unreadConversations?: number;
   yesterdayMessages: number;
   hotLeadsToday: number;
   timeZone: string;

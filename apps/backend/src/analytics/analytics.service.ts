@@ -136,6 +136,8 @@ export interface OverviewResult {
    */
   newContactsToday: number;
   unansweredConversations: number;
+  /** Chats with messages nobody has opened yet — the inbox badge, as on WhatsApp. */
+  unreadConversations: number;
   yesterdayMessages: number;
   hotLeadsToday: number;
   /** Echoed back so the client can prove which day the numbers describe. */
@@ -163,6 +165,7 @@ export class AnalyticsService {
       unansweredConversations,
       yesterdayMessages,
       hotLeadsToday,
+      unreadConversations,
     ] = await Promise.all([
       prisma.contact.count({ where: { AND: [...REAL_CONTACT, contactScope] } }),
 
@@ -222,6 +225,18 @@ export class AnalyticsService {
           updatedAt: { gte: todayStart, lt: tomorrowStart },
         },
       }),
+
+      // Any chat still holding unread messages, whatever its status — a
+      // pending or resolved chat the customer wrote to again is still unread.
+      prisma.conversation.count({
+        where: {
+          ...convScope,
+          ...DIRECT_CONVERSATION,
+          unreadCount: { gt: 0 },
+          status: { notIn: ['ARCHIVED', 'SPAM'] },
+          OR: [{ snoozedUntil: null }, { snoozedUntil: { lte: new Date() } }],
+        },
+      }),
     ]);
 
     return {
@@ -231,6 +246,7 @@ export class AnalyticsService {
       hotLeads,
       newContactsToday,
       unansweredConversations,
+      unreadConversations,
       yesterdayMessages,
       hotLeadsToday,
       timeZone: tz,

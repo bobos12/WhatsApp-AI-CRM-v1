@@ -12,7 +12,7 @@ import {
  * people, pipeline) first; reaching out to many people second; configuration
  * last and only for the roles that can change it.
  */
-export type LiveKey = 'openConversations' | 'leadsNeedsAttention';
+export type LiveKey = 'unreadChats' | 'leadsNeedsAttention';
 
 export interface NavItem {
   key: string;
@@ -35,7 +35,7 @@ export const NAV_GROUPS: NavGroup[] = [
     key: 'workspace',
     items: [
       { key: 'dashboard',     href: '/dashboard',     icon: Home },
-      { key: 'conversations', href: '/conversations', icon: MessageSquare, liveKey: 'openConversations' },
+      { key: 'conversations', href: '/conversations', icon: MessageSquare, liveKey: 'unreadChats' },
       { key: 'contacts',      href: '/contacts',      icon: Users },
       { key: 'leads',         href: '/leads',         icon: Target, liveKey: 'leadsNeedsAttention' },
       { key: 'deals',         href: '/deals',         icon: BriefcaseBusiness },

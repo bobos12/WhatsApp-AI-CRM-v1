@@ -36,7 +36,7 @@ export default function Sidebar() {
     version === 'stale' ? t('version.stale') : t('version.latest', { date: buildDate(i18n.language) });
   const reduceMotion = useReducedMotion();
   const { isOperator } = useOperatorAccess();
-  const { openConversations } = useLiveCounts();
+  const { unreadChats } = useLiveCounts();
   const { needsAttention } = useLeadAlerts();
   const [collapsed, setCollapsed] = useState(false);
 
@@ -54,7 +54,7 @@ export default function Sidebar() {
   const role = (session?.user as { role?: string } | undefined)?.role;
   const groups = visibleGroups({ manager: isManager(role), operator: isOperator });
   const counts: Record<LiveKey, number | null> = {
-    openConversations,
+    unreadChats,
     leadsNeedsAttention: needsAttention,
   };
 
