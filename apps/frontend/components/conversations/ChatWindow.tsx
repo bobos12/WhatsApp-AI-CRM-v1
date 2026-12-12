@@ -188,7 +188,8 @@ function formatDuration(seconds?: number | null) {
 
 function getPreferredAudioMimeType() {
   if (typeof MediaRecorder === 'undefined') return 'audio/webm';
-  const candidates = ['audio/ogg;codecs=opus', 'audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
+  // The server re-encodes every note, so take what each browser records most reliably: webm (Chrome, Firefox), mp4 (Safari).
+  const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
   return candidates.find((type) => MediaRecorder.isTypeSupported(type)) || 'audio/webm';
 }
 
@@ -1032,9 +1033,12 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
     afterStopRef.current = then;
     setIsRecording(false);
     const recorder = mediaRecorderRef.current;
+    // The mic is released in onstop, after the recorder has flushed its last chunk.
     if (recorder && recorder.state !== 'inactive') recorder.stop();
-    recordingStreamRef.current?.getTracks().forEach((track) => track.stop());
-    recordingStreamRef.current = null;
+    else {
+      recordingStreamRef.current?.getTracks().forEach((track) => track.stop());
+      recordingStreamRef.current = null;
+    }
     setRecordingStream(null);
   }, []);
 
@@ -1127,6 +1131,8 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
         if (event.data.size > 0) recordingChunksRef.current.push(event.data);
       };
       recorder.onstop = () => {
+        stream.getTracks().forEach((track) => track.stop());
+        if (recordingStreamRef.current === stream) recordingStreamRef.current = null;
         const then = afterStopRef.current;
         afterStopRef.current = 'preview';
         const chunks = recordingChunksRef.current;
