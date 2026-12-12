@@ -28,7 +28,7 @@ async function toOggOpus(buffer: Buffer): Promise<Buffer> {
     await writeFile(input, buffer);
     // Mono Opus in an Ogg container is what WhatsApp shows as a voice message
     // (with the waveform and mic icon) rather than as an audio file.
-    await runFfmpeg(['-y', '-i', input, '-vn', '-ac', '1', '-ar', '48000', '-c:a', 'libopus', '-b:a', '32k', '-application', 'voip', '-f', 'ogg', output]);
+    await runFfmpeg(['-y', '-i', input, '-vn', '-map_metadata', '-1', '-ac', '1', '-ar', '48000', '-c:a', 'libopus', '-b:a', '32k', '-application', 'voip', '-f', 'ogg', output]);
     return await readFile(output);
   } finally {
     await rm(dir, { recursive: true, force: true }).catch(() => {});
@@ -40,7 +40,8 @@ async function toOggOpus(buffer: Buffer): Promise<Buffer> {
  *
  * The Cloud API refuses webm outright, and that is what Chrome and Android
  * record — the reason voice notes recorded fine but never sent. Voice notes are
- * always converted to Ogg/Opus; other audio only when Meta would refuse it.
+ * always re-encoded to clean Ogg/Opus (browser-made Ogg too); other audio only
+ * when Meta would refuse it.
  */
 export async function prepareOutboundAudio(file: {
   buffer: Buffer;
@@ -51,7 +52,7 @@ export async function prepareOutboundAudio(file: {
   const mime = file.mimetype.split(';')[0].trim().toLowerCase();
   if (!mime.startsWith('audio/') && !(file.isVoiceNote && mime === 'video/webm')) return file;
   const accepted = META_AUDIO.has(mime);
-  if (accepted && (!file.isVoiceNote || mime === 'audio/ogg')) {
+  if (accepted && !file.isVoiceNote) {
     return { ...file, mimetype: mime };
   }
 

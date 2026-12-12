@@ -395,6 +395,9 @@ async function applyStatus(status: MetaStatus): Promise<void> {
   const at = status.timestamp ? new Date(Number(status.timestamp) * 1000) : new Date();
   const errorText = error?.error_data?.details || error?.title || error?.message || 'Delivery failed';
   const errorReason = (error?.code ? `${errorText} (${error.code})` : errorText).slice(0, 500);
+  if (isFailure) {
+    logger.warn('meta.message_failed', { messageId: message.id, externalId: status.id, code: error?.code ?? null, reason: errorText });
+  }
 
   await prisma.message.update({
     where: { id: message.id },
