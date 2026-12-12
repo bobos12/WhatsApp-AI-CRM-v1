@@ -62,7 +62,8 @@
     "interactiveMessage": "Interactive message",
     "playVoice": "Play voice note",
     "pauseVoice": "Pause",
-    "voicePosition": "Voice note position"
+    "voicePosition": "Voice note position",
+    "slideToCancel": "Slide to cancel"
   },
   "message": {
     "sent": "Sent",

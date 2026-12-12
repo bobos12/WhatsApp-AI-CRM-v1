@@ -62,7 +62,8 @@
     "interactiveMessage": "رسالة تفاعلية",
     "playVoice": "تشغيل الرسالة الصوتية",
     "pauseVoice": "إيقاف مؤقت",
-    "voicePosition": "موضع الرسالة الصوتية"
+    "voicePosition": "موضع الرسالة الصوتية",
+    "slideToCancel": "اسحب للإلغاء"
   },
   "message": {
     "sent": "مُرسَل",

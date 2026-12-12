@@ -975,6 +975,63 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
     setRecordingStream(null);
   }, []);
 
+  // ── Hold to record (WhatsApp on a phone) ───────────────────────────────────
+  // Press and hold the mic: it records while held and sends on release; slide
+  // toward the start to cancel. A quick tap instead leaves it recording
+  // hands-free, with stop / preview / send on screen.
+  const [holdRec, setHoldRec] = useState<{ slide: number } | null>(null);
+  const holdRecRef = useRef<{ mode: 'idle' | 'pending' | 'hold'; x: number; timer: number | null; cleanup: (() => void) | null }>({ mode: 'idle', x: 0, timer: null, cleanup: null });
+  useEffect(() => () => { holdRecRef.current.cleanup?.(); }, []);
+  const CANCEL_SLIDE = 110;
+
+  const onMicPointerDown = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const h = holdRecRef.current;
+    h.cleanup?.();
+    h.mode = 'pending';
+    h.x = e.clientX;
+    void startRecording();
+    h.timer = window.setTimeout(() => {
+      if (h.mode !== 'pending') return;
+      h.mode = 'hold';
+      setHoldRec({ slide: 0 });
+    }, 260);
+    const towardStart = (x: number) => (isRTL ? x - h.x : h.x - x);
+    const onMove = (ev: PointerEvent) => {
+      if (h.mode !== 'hold') return;
+      const slide = Math.max(0, towardStart(ev.clientX));
+      if (slide > CANCEL_SLIDE) {
+        try { navigator.vibrate?.([8, 40, 8]); } catch { /* unsupported */ }
+        finish();
+        stopRecording('discard');
+        setRecordedAudio(null);
+        setRecordingSeconds(0);
+        return;
+      }
+      setHoldRec({ slide });
+    };
+    const onUp = () => {
+      const held = h.mode === 'hold';
+      finish();
+      if (held) stopRecording('send');
+      // A tap: keep recording hands-free.
+    };
+    const finish = () => {
+      if (h.timer) { window.clearTimeout(h.timer); h.timer = null; }
+      h.mode = 'idle';
+      setHoldRec(null);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      h.cleanup = null;
+    };
+    h.cleanup = finish;
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  };
+
   const discardVoice = useCallback(() => {
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') stopRecording('discard');
     setRecordedAudio(null);
@@ -1677,6 +1734,8 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
               audio={recordedAudio}
               stream={recordingStream}
               sending={isSending}
+              holdSlide={holdRec ? holdRec.slide : null}
+              cancelAt={CANCEL_SLIDE}
               onDiscard={discardVoice}
               onStop={() => stopRecording('preview')}
               onSend={() => { if (isRecording) stopRecording('send'); else void sendMessage(); }}
@@ -1898,8 +1957,11 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
                   </button>
                 )}
                 <button
-                  onClick={() => void startRecording()}
-                  className="press ms-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[rgb(var(--wa-mic))] text-[rgb(var(--wa-mic-ink))] transition-colors hover:opacity-90"
+                  onPointerDown={onMicPointerDown}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); void startRecording(); } }}
+                  onContextMenu={(e) => e.preventDefault()}
+                  style={{ touchAction: 'none' }}
+                  className="press ms-0.5 flex h-10 w-10 shrink-0 select-none items-center justify-center rounded-full bg-[rgb(var(--wa-mic))] text-[rgb(var(--wa-mic-ink))] transition-colors [-webkit-touch-callout:none] hover:opacity-90"
                   type="button"
                   aria-label={t('composer.recordVoice')}
                   title={t('composer.recordVoice')}

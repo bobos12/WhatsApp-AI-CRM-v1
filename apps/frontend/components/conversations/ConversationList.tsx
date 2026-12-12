@@ -114,18 +114,69 @@ const ConversationList = forwardRef<ConversationListHandle, ConversationListProp
     const [selecting, setSelecting] = useState(false);
     const [picked, setPicked] = useState<Set<string>>(new Set());
     const [bulkBusy, setBulkBusy] = useState(false);
+    const [snoozeOpen, setSnoozeOpen] = useState(false);
     const setNavSelecting = useChatOpen((s) => s.setSelecting);
     useEffect(() => { setNavSelecting(selecting); }, [selecting, setNavSelecting]);
     useEffect(() => () => setNavSelecting(false), [setNavSelecting]);
     // Chats that vanished (deleted elsewhere) drop out of the selection.
     const selectedIds = [...picked].filter((id) => storeConversations.has(id));
+    // Selection is a step the phone's Back gesture undoes, as on WhatsApp: it
+    // owns a history entry, so Back leaves selection instead of the inbox.
+    const selectEntryRef = useRef(false);
     const startSelecting = (first?: string) => {
-      setRowMenu(null); setFiltersOpen(false); setSwipeOpen(null);
+      setRowMenu(null); setFiltersOpen(false); setSwipeOpen(null); setSnoozeOpen(false);
       setPicked(new Set(first ? [first] : []));
       setSelecting(true);
-      try { navigator.vibrate?.(10); } catch { /* unsupported */ }
+      if (!selectEntryRef.current) {
+        selectEntryRef.current = true;
+        window.history.pushState(window.history.state, '', window.location.href);
+      }
+      try { navigator.vibrate?.(12); } catch { /* unsupported */ }
     };
-    const stopSelecting = useCallback(() => { setSelecting(false); setPicked(new Set()); }, []);
+    const stopSelecting = useCallback(() => {
+      setSelecting(false); setPicked(new Set()); setSnoozeOpen(false);
+      if (selectEntryRef.current) { selectEntryRef.current = false; window.history.back(); }
+    }, []);
+    useEffect(() => {
+      const onPop = () => {
+        if (!selectEntryRef.current) return;
+        selectEntryRef.current = false;
+        setSelecting(false); setPicked(new Set()); setSnoozeOpen(false);
+      };
+      window.addEventListener('popstate', onPop);
+      return () => window.removeEventListener('popstate', onPop);
+    }, []);
+    const pickedConvs = selectedIds.map((id) => storeConversations.get(id)).filter((c): c is ConversationSummary => !!c);
+    const allPinned = pickedConvs.length > 0 && pickedConvs.every((c) => c.isPinned);
+    const allSnoozed = pickedConvs.length > 0 && pickedConvs.every((c) => !!c.snoozedUntil);
+
+    async function pinSelected() {
+      const isPinned = !allPinned;
+      setBulkBusy(true);
+      try {
+        await Promise.all(pickedConvs.map(async (c) => {
+          if (!!c.isPinned === isPinned) return;
+          await api.put(`/api/conversations/${c.id}/pin`, { isPinned });
+          patchConversation(c.id, { isPinned });
+        }));
+        stopSelecting();
+      } catch { void fetchRef.current(); }
+      finally { setBulkBusy(false); }
+    }
+
+    async function snoozeSelected(option: typeof SNOOZE_OPTIONS[0] | null) {
+      setSnoozeOpen(false);
+      setBulkBusy(true);
+      const snoozedUntil = option ? snoozeTime(option) : null;
+      try {
+        await Promise.all(pickedConvs.map(async (c) => {
+          await api.put(`/api/conversations/${c.id}/snooze`, { snoozedUntil });
+          patchConversation(c.id, { snoozedUntil, status: snoozedUntil ? 'ON_HOLD' : 'OPEN' });
+        }));
+        stopSelecting();
+      } catch { void fetchRef.current(); }
+      finally { setBulkBusy(false); }
+    }
     const togglePick = (id: string) => setPicked((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id); else next.add(id);
@@ -352,17 +403,19 @@ const ConversationList = forwardRef<ConversationListHandle, ConversationListProp
       } catch { /* ignore */ }
     }
 
-    async function snooze(conv: ConversationSummary, option: typeof SNOOZE_OPTIONS[0]) {
-      setRowMenu(null);
-      let snoozedUntil: string;
+    function snoozeTime(option: typeof SNOOZE_OPTIONS[0]): string {
       if (option.tomorrowMorning) {
         const d = new Date();
         d.setDate(d.getDate() + 1);
         d.setHours(9, 0, 0, 0);
-        snoozedUntil = d.toISOString();
-      } else {
-        snoozedUntil = new Date(new Date().getTime() + option.minutes! * 60_000).toISOString();
+        return d.toISOString();
       }
+      return new Date(Date.now() + option.minutes! * 60_000).toISOString();
+    }
+
+    async function snooze(conv: ConversationSummary, option: typeof SNOOZE_OPTIONS[0]) {
+      setRowMenu(null);
+      const snoozedUntil = snoozeTime(option);
       try {
         await api.put(`/api/conversations/${conv.id}/snooze`, { snoozedUntil });
         patchConversation(conv.id, { snoozedUntil, status: 'ON_HOLD' });
@@ -416,7 +469,7 @@ const ConversationList = forwardRef<ConversationListHandle, ConversationListProp
     const filtersRef = useDismiss(filtersOpen, closeFilters);
     const closeRowMenu = useCallback(() => setRowMenu(null), []);
     const rowMenuRef = useDismiss(rowMenu !== null, closeRowMenu);
-    const holdRef = useRef<{ timer: ReturnType<typeof setTimeout> | null; fired: boolean; x: number; y: number }>({ timer: null, fired: false, x: 0, y: 0 });
+    const holdRef = useRef<{ timer: ReturnType<typeof setTimeout> | null; fired: boolean; x: number; y: number; touch: boolean }>({ timer: null, fired: false, x: 0, y: 0, touch: false });
 
     const menuItem = 'flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-start text-[13px] text-ink-2 hover:bg-raised hover:text-ink';
 
@@ -677,18 +730,26 @@ const ConversationList = forwardRef<ConversationListHandle, ConversationListProp
                     }}
                     onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (selecting) togglePick(conv.id); else onSelect(conv.id); } }}
                     aria-pressed={selecting ? isPicked : undefined}
-                    // Press-and-hold (or right-click) opens the chat options, as in WhatsApp.
-                    onContextMenu={(e) => { e.preventDefault(); if (selecting) { togglePick(conv.id); return; } setSwipeOpen(null); setRowMenu(conv.id); }}
+                    // On a phone, press-and-hold selects (as on WhatsApp). With a mouse,
+                    // right-click opens the chat's menu. Android also fires a
+                    // contextmenu on a long touch; the hold timer owns that case.
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      if (holdRef.current.touch) return;
+                      if (selecting) { togglePick(conv.id); return; }
+                      setSwipeOpen(null); setRowMenu(conv.id);
+                    }}
                     onPointerDown={(e) => {
-                      if (e.pointerType !== 'touch') return;
+                      holdRef.current.touch = e.pointerType !== 'mouse';
+                      if (e.pointerType === 'mouse') return;
                       const h = holdRef.current;
                       h.fired = false; h.x = e.clientX; h.y = e.clientY;
                       if (h.timer) clearTimeout(h.timer);
                       h.timer = setTimeout(() => {
                         h.timer = null; h.fired = true;
                         try { navigator.vibrate?.(12); } catch { /* unsupported */ }
-                        if (selecting) togglePick(conv.id); else setRowMenu(conv.id);
-                      }, 450);
+                        if (selecting) togglePick(conv.id); else startSelecting(conv.id);
+                      }, 420);
                     }}
                     onPointerMove={(e) => {
                       const h = holdRef.current;
@@ -698,7 +759,7 @@ const ConversationList = forwardRef<ConversationListHandle, ConversationListProp
                     onPointerCancel={() => { const h = holdRef.current; if (h.timer) { clearTimeout(h.timer); h.timer = null; } }}
                     aria-current={selected ? 'true' : undefined}
                     className={cn(
-                      'group flex w-full cursor-pointer items-center gap-3 ps-4 text-start outline-none transition-colors duration-fast focus-visible:bg-raised active:bg-raised',
+                      'group flex w-full cursor-pointer select-none items-center gap-3 ps-4 text-start outline-none transition-colors duration-fast [-webkit-tap-highlight-color:transparent] [-webkit-touch-callout:none] focus-visible:bg-raised active:bg-raised',
                       selecting && isPicked ? 'bg-[rgb(var(--wa-badge)/0.08)]' : selected && !selecting ? 'bg-raised' : 'md:hover:bg-raised/60',
                     )}
                   >
@@ -858,28 +919,55 @@ const ConversationList = forwardRef<ConversationListHandle, ConversationListProp
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
               transition={{ type: 'spring', stiffness: 520, damping: 44 }}
-              className="flex shrink-0 items-center gap-2 border-t border-line bg-surface px-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-2.5"
+              className="relative shrink-0 border-t border-line bg-surface/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur"
             >
-              <button
-                type="button"
-                onClick={readSelected}
-                disabled={selectedIds.length === 0 || bulkBusy}
-                className="press flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-raised text-[14px] font-semibold text-ink transition-colors hover:bg-line disabled:opacity-40"
-              >
-                {bulkBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <CheckCheck className="h-4 w-4" aria-hidden="true" />}
-                {t('list.markRead')}
-              </button>
-              {canDelete && (
-                <button
-                  type="button"
-                  onClick={deleteSelected}
-                  disabled={selectedIds.length === 0}
-                  className="press flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-red-600 text-[14px] font-semibold text-white transition-colors hover:bg-red-700 disabled:opacity-40"
-                >
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  {selectedIds.length > 0 ? t('list.deleteMany', { count: selectedIds.length }) : t('list.deleteShort')}
-                </button>
-              )}
+              <AnimatePresence>
+                {snoozeOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 8, transition: { duration: 0.12 } }}
+                    transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                    className="absolute inset-x-3 bottom-[calc(100%+8px)] z-10 overflow-hidden rounded-2xl bg-surface p-1 shadow-pop"
+                  >
+                    <p className="px-3 pb-1 pt-2 text-[12px] font-medium text-ink-3">{t('list.snoozeFor')}</p>
+                    {SNOOZE_OPTIONS.map((opt) => (
+                      <button key={opt.label} type="button" onClick={() => snoozeSelected(opt)} className="flex h-12 w-full items-center gap-3 rounded-xl px-3 text-start text-[15px] text-ink active:bg-raised md:h-10 md:hover:bg-raised">
+                        <Clock className="h-4 w-4 text-ink-3" aria-hidden="true" />
+                        {opt.label}
+                      </button>
+                    ))}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+              <div className="flex items-stretch">
+                {([
+                  { key: 'pin', label: allPinned ? t('list.unpinShort') : t('list.pinShort'), icon: allPinned ? PinOff : Pin, onClick: pinSelected, tone: 'text-ink' },
+                  {
+                    key: 'snooze',
+                    label: allSnoozed ? t('list.unsnooze') : t('list.snoozeFor'),
+                    icon: BellOff,
+                    onClick: () => (allSnoozed ? snoozeSelected(null) : setSnoozeOpen((v) => !v)),
+                    tone: snoozeOpen ? 'text-[rgb(var(--wa-badge))]' : 'text-ink',
+                  },
+                  { key: 'read', label: t('list.markRead'), icon: CheckCheck, onClick: readSelected, tone: 'text-ink' },
+                  ...(canDelete ? [{ key: 'delete', label: t('list.deleteShort'), icon: Trash2, onClick: deleteSelected, tone: 'text-red-600 dark:text-red-400' }] : []),
+                ]).map((a) => {
+                  const Icon = a.icon;
+                  return (
+                    <button
+                      key={a.key}
+                      type="button"
+                      onClick={a.onClick}
+                      disabled={selectedIds.length === 0 || bulkBusy}
+                      className={cn('press flex min-h-[52px] flex-1 flex-col items-center justify-center gap-1 rounded-xl text-[11.5px] font-medium transition-[opacity,background-color] active:bg-raised disabled:opacity-35 md:hover:bg-raised', a.tone)}
+                    >
+                      {bulkBusy && a.key !== 'delete' ? <Loader2 className="h-[22px] w-[22px] animate-spin opacity-60" aria-hidden="true" /> : <Icon className="h-[22px] w-[22px]" strokeWidth={1.8} aria-hidden="true" />}
+                      {a.label}
+                    </button>
+                  );
+                })}
+              </div>
             </motion.div>
           )}
         </AnimatePresence>
@@ -890,7 +978,7 @@ const ConversationList = forwardRef<ConversationListHandle, ConversationListProp
           onDeleted={(id) => {
             onRemoved?.(id);
             setPicked((prev) => { if (!prev.has(id)) return prev; const next = new Set(prev); next.delete(id); return next; });
-            if (selecting) setSelecting(false);
+            if (selecting) stopSelecting();
           }}
         />
       </div>

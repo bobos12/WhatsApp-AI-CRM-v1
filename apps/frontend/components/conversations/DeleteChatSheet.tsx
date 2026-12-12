@@ -46,6 +46,15 @@ export default function DeleteChatSheet({
   const toast = useToast();
   const [alsoContact, setAlsoContact] = useState(false);
   const [busy, setBusy] = useState(false);
+  // On a phone it is a sheet: drag it down to dismiss, as every sheet does.
+  const [isPhone, setIsPhone] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 639px)');
+    const apply = () => setIsPhone(mq.matches);
+    apply();
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, []);
 
   useEffect(() => { if (target) { setAlsoContact(false); setBusy(false); } }, [target]);
 
@@ -92,7 +101,12 @@ export default function DeleteChatSheet({
           initial={{ y: 40, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           transition={{ type: 'spring', stiffness: 520, damping: 42 }}
-          className="w-full overflow-hidden rounded-t-[22px] bg-surface pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-pop sm:w-[400px] sm:rounded-2xl sm:pb-0"
+          drag={isPhone ? 'y' : false}
+          dragConstraints={{ top: 0, bottom: 0 }}
+          dragElastic={{ top: 0.05, bottom: 0.6 }}
+          dragSnapToOrigin
+          onDragEnd={(_, info) => { if (info.offset.y > 90 || info.velocity.y > 600) onClose(); }}
+          className="w-full touch-none overflow-hidden sm:touch-auto rounded-t-[22px] bg-surface pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-pop sm:w-[400px] sm:rounded-2xl sm:pb-0"
         >
           <div className="mx-auto mt-2 h-1 w-9 rounded-full bg-line-strong sm:hidden" aria-hidden="true" />
           <div className="flex flex-col items-center px-6 pb-2 pt-5 text-center">

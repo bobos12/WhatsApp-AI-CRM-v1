@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Trash2, Send, Square, Play, Pause, Loader2 } from 'lucide-react';
+import { Trash2, Send, Square, Play, Pause, Loader2, ChevronLeft, Mic } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 const BARS = 32;
@@ -55,10 +55,15 @@ export default function VoiceComposer({
   audio,
   stream,
   sending,
+  holdSlide = null,
+  cancelAt = 110,
   onDiscard,
   onStop,
   onSend,
 }: {
+  /** Held mic: how far the finger has slid toward cancel (px), else null. */
+  holdSlide?: number | null;
+  cancelAt?: number;
   recording: boolean;
   seconds: number;
   audio: File | null;
@@ -68,7 +73,8 @@ export default function VoiceComposer({
   onStop: () => void;
   onSend: () => void;
 }) {
-  const { t } = useTranslation('chat');
+  const { t, i18n } = useTranslation('chat');
+  const rtl = i18n.language?.startsWith('ar') ?? false;
   const levels = useLevels(stream, recording);
 
   const url = useMemo(() => (audio ? URL.createObjectURL(audio) : null), [audio]);
@@ -87,6 +93,37 @@ export default function VoiceComposer({
   };
 
   const circle = 'press flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors';
+
+  // Held: the finger is on the mic. Show the timer and "slide to cancel",
+  // which follows the finger and fades as it nears the cancel point.
+  if (recording && holdSlide !== null) {
+    const p = Math.min(1, holdSlide / cancelAt);
+    return (
+      <div className="flex items-center gap-1.5" role="group" aria-label={t('window.recording')}>
+        <div className="flex h-10 min-w-0 flex-1 items-center gap-2.5 overflow-hidden rounded-full bg-[rgb(var(--wa-input))] px-3">
+          <span className="relative flex h-2.5 w-2.5 shrink-0" aria-hidden="true">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-60 motion-reduce:animate-none" />
+            <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-500" />
+          </span>
+          <span dir="ltr" className="w-10 shrink-0 font-mono text-[14px] font-semibold tabular-nums text-ink">{fmt(seconds)}</span>
+          <span
+            className="ms-auto flex shrink-0 items-center gap-1 text-[14px] text-ink-3"
+            style={{ transform: `translateX(${(rtl ? 1 : -1) * holdSlide}px)`, opacity: 1 - p * 0.8 }}
+          >
+            <ChevronLeft className="h-4 w-4 icon-mirror motion-safe:animate-pulse" aria-hidden="true" />
+            {t('composer.slideToCancel')}
+          </span>
+        </div>
+        <span
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-red-500 text-white shadow-pop"
+          style={{ transform: `scale(${1.15 - p * 0.15})` }}
+          aria-hidden="true"
+        >
+          <Mic className="h-[22px] w-[22px]" />
+        </span>
+      </div>
+    );
+  }
 
   return (
     <div className="pop-enter flex items-center gap-1.5" role="group" aria-label={recording ? t('window.recording') : t('window.voiceNoteReady')}>
