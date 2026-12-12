@@ -353,6 +353,47 @@ export class ConversationsService {
     return found;
   }
 
+  /**
+   * Delete messages from a chat in the CRM ("delete for me": the Cloud API has
+   * no way to unsend). The chat preview falls back to the newest message left.
+   */
+  static async deleteMessages(conversationId: string, messageIds: string[], userId?: string) {
+    const conversation = await prisma.conversation.findUnique({
+      where: { id: conversationId },
+      select: { id: true, teamId: true },
+    });
+    if (!conversation) return null;
+    const found = await prisma.message.findMany({
+      where: { id: { in: messageIds }, conversationId },
+      select: { id: true },
+    });
+    const ids = found.map((m) => m.id);
+    if (ids.length === 0) return { conversationId, deleted: [] as string[], lastMessagePreview: undefined };
+
+    await prisma.message.deleteMany({ where: { id: { in: ids } } });
+
+    const latest = await prisma.message.findFirst({
+      where: { conversationId },
+      orderBy: { timestamp: 'desc' },
+      select: { body: true, mediaCaption: true, type: true },
+    });
+    const TYPE_LABEL: Record<string, string> = {
+      IMAGE: '📷 Photo', VIDEO: '🎥 Video', AUDIO: '🎤 Voice message', DOCUMENT: '📄 Document', STICKER: 'Sticker', LOCATION: '📍 Location',
+    };
+    const preview = latest
+      ? (latest.body?.trim() || latest.mediaCaption?.trim() || TYPE_LABEL[String(latest.type)] || 'Message')
+      : null;
+    await prisma.conversation.update({
+      where: { id: conversationId },
+      data: { lastMessage: preview, lastMessagePreview: preview },
+    });
+
+    emitRealtime('message:deleted', { conversationId, messageIds: ids }, conversation.teamId);
+    emitRealtime('conversation:updated', { conversationId, lastMessagePreview: preview }, conversation.teamId);
+    await logActivity('messages_deleted', 'conversation', { conversationId, count: ids.length }, userId).catch(() => {});
+    return { conversationId, deleted: ids, lastMessagePreview: preview };
+  }
+
   /** Mark several chats read (multi-select). */
   static async markManyAsRead(ids: string[]) {
     const rows = await prisma.conversation.findMany({

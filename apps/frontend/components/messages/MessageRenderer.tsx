@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { ChevronDown, Copy, Forward, Reply, Smile, Trash2 } from 'lucide-react';
+import { Check, CheckCircle2, ChevronDown, Copy, Forward, Reply, Smile, Trash2 } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -903,9 +903,15 @@ export interface MessageRendererProps {
   first?: boolean;
   /** Last bubble of a run — carries the tail, as on WhatsApp for iOS. */
   last?: boolean;
+  /** Press-and-hold (or "Select" in the menu) starts selecting messages. */
+  onLongPress?: () => void;
+  /** The chat is selecting messages: a tap toggles this one. */
+  selecting?: boolean;
+  selected?: boolean;
+  onToggleSelect?: () => void;
 }
 
-export function MessageRenderer({ message, reactions: reactionsProp = [], conversationId, onReactionUpdate, onReply, onDelete, onForward, variant = 'chat', first = true, last = true }: MessageRendererProps) {
+export function MessageRenderer({ message, reactions: reactionsProp = [], conversationId, onReactionUpdate, onReply, onDelete, onForward, variant = 'chat', first = true, last = true, onLongPress, selecting = false, selected = false, onToggleSelect }: MessageRendererProps) {
   const { t } = useTranslation('chat');
   const isFromMe = message.direction === 'outbound';
   const { renderable, status, timestamp } = message;
@@ -942,7 +948,7 @@ export function MessageRenderer({ message, reactions: reactionsProp = [], conver
     holdTimer.current = null;
     holdStart.current = null;
   };
-  const touchHold = variant === 'chat' ? {
+  const touchHold = variant === 'chat' && !selecting ? {
     onPointerDown: (e: React.PointerEvent) => {
       if (e.pointerType !== 'touch') return;
       holdStart.current = { x: e.clientX, y: e.clientY };
@@ -950,6 +956,7 @@ export function MessageRenderer({ message, reactions: reactionsProp = [], conver
         holdTimer.current = null;
         try { navigator.vibrate?.(12); } catch { /* not supported */ }
         setPickerOpen(false);
+        if (onLongPress) { onLongPress(); return; }
         sheetOpenedAt.current = Date.now();
         setShowMenu(true);
       }, 450);
@@ -1073,11 +1080,30 @@ export function MessageRenderer({ message, reactions: reactionsProp = [], conver
   const actionBtn = 'flex h-7 w-7 items-center justify-center rounded-full bg-surface text-ink-3 shadow-soft ring-1 ring-line transition-colors hover:text-ink';
 
   return (
-    <div className={`group/msg w-full min-w-0 flex ${isFromMe ? 'justify-end' : 'justify-start'}`}>
+    <div className={`group/msg relative w-full min-w-0 flex transition-colors duration-150 ${isFromMe ? 'justify-end' : 'justify-start'} ${selecting ? 'ps-9 md:ps-10' : ''} ${selected ? 'bg-[rgb(var(--wa-badge)/0.14)]' : ''}`}>
+      {selecting && (
+        <button
+          type="button"
+          onClick={onToggleSelect}
+          aria-pressed={selected}
+          aria-label={t('message.selectMessage')}
+          className="absolute inset-0 z-40 flex items-center ps-2 select-none [-webkit-touch-callout:none] [-webkit-tap-highlight-color:transparent]"
+          onContextMenu={(e) => e.preventDefault()}
+        >
+          <span className={`flex h-[22px] w-[22px] items-center justify-center rounded-full border-2 transition-all duration-150 ${selected ? 'scale-100 border-[rgb(var(--wa-badge))] bg-[rgb(var(--wa-badge))] text-white' : 'border-ink-4 bg-surface/70'}`}>
+            {selected && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
+          </span>
+        </button>
+      )}
       <div
         ref={containerRef}
         className={`relative flex min-w-0 max-w-[78%] items-center gap-1.5 md:max-w-[65%] [@media(hover:none)]:select-none [@media(hover:none)]:[-webkit-touch-callout:none] ${isFromMe ? 'flex-row-reverse' : ''}`}
-        onContextMenu={variant === 'chat' ? (e) => { e.preventDefault(); setShowMenu(true); setPickerOpen(false); } : undefined}
+        onContextMenu={variant === 'chat' ? (e) => {
+          e.preventDefault();
+          // Android also fires contextmenu on a long press; the hold timer owns touch.
+          if (selecting || (isTouch && onLongPress)) return;
+          setShowMenu(true); setPickerOpen(false);
+        } : undefined}
         {...touchHold}
       >
         <div className="relative min-w-0">
@@ -1117,7 +1143,13 @@ export function MessageRenderer({ message, reactions: reactionsProp = [], conver
                   <span>{t('message.copyMessage')}</span>
                 </button>
               )}
-              {isFromMe && onDelete && message.id && (
+              {onLongPress && (
+                <button type="button" onClick={() => { setShowMenu(false); onLongPress(); }} className={menuItemCls}>
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-ink-3" />
+                  <span>{t('message.selectMessage')}</span>
+                </button>
+              )}
+              {onDelete && message.id && (
                 <>
                   <div className="my-1 h-px bg-line" />
                   <button type="button" onClick={() => { setShowMenu(false); if (message.id) onDelete(message.id); }}
@@ -1235,7 +1267,7 @@ export function MessageRenderer({ message, reactions: reactionsProp = [], conver
                     <Copy className="h-5 w-5 shrink-0 text-ink-3" /><span>{t('message.copyMessage')}</span>
                   </button>
                 )}
-                {isFromMe && onDelete && message.id && (
+                {onDelete && message.id && (
                   <button type="button" onClick={sheetTap(() => { setShowMenu(false); if (message.id) onDelete(message.id); })}
                     className={`${sheetItemCls} text-red-600 dark:text-red-400`}>
                     <Trash2 className="h-5 w-5 shrink-0" /><span>{t('message.deleteMessage')}</span>
@@ -1249,7 +1281,7 @@ export function MessageRenderer({ message, reactions: reactionsProp = [], conver
 
         {/* Hover actions beside the bubble: the two things people do most. */}
         {variant === 'chat' && (
-          <div className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity duration-fast group-hover/msg:opacity-100 max-sm:hidden">
+          <div className={`flex shrink-0 items-center gap-1 opacity-0 transition-opacity duration-fast group-hover/msg:opacity-100 max-sm:hidden ${selecting ? 'invisible' : ''}`}>
             {conversationId && (
               <button type="button" onClick={() => { setPickerOpen(v => !v); setShowMenu(false); }} className={actionBtn} aria-label={t('message.reactMessage')} title={t('message.reactMessage')}>
                 <Smile className="h-3.5 w-3.5" />
@@ -1278,9 +1310,13 @@ interface LegacyMessageBubbleProps {
   onForward?: (message: any) => void;
   first?: boolean;
   last?: boolean;
+  onLongPress?: () => void;
+  selecting?: boolean;
+  selected?: boolean;
+  onToggleSelect?: () => void;
 }
 
-export function LegacyMessageBubble({ message, conversationId, onReactionUpdate, onReply, onDelete, onForward, first, last }: LegacyMessageBubbleProps) {
+export function LegacyMessageBubble({ message, conversationId, onReactionUpdate, onReply, onDelete, onForward, first, last, onLongPress, selecting, selected, onToggleSelect }: LegacyMessageBubbleProps) {
   const dto = legacyToDto(message);
   return (
     <MessageRenderer
@@ -1293,6 +1329,10 @@ export function LegacyMessageBubble({ message, conversationId, onReactionUpdate,
       onForward={onForward ? (msg) => onForward(message) : undefined}
       first={first}
       last={last}
+      onLongPress={onLongPress}
+      selecting={selecting}
+      selected={selected}
+      onToggleSelect={onToggleSelect}
     />
   );
 }

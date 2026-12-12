@@ -497,6 +497,21 @@ router.delete('/:id/notes/:noteId', async (req, res) => {
   }
 });
 
+// ── Delete messages (CRM only; WhatsApp cannot unsend) ────────────────────────
+async function deleteMessagesHandler(req: any, res: any, ids: unknown) {
+  try {
+    const list = Array.isArray(ids) ? ids.filter((x): x is string => typeof x === 'string').slice(0, 500) : [];
+    if (list.length === 0) return res.status(400).json({ error: 'ids required' });
+    const result = await ConversationsService.deleteMessages(req.params.id, list, req.user?.id);
+    if (!result) return res.status(404).json({ error: 'Conversation not found' });
+    res.json({ success: true, ...result });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+  }
+}
+router.delete('/:id/messages/:messageId', (req, res) => deleteMessagesHandler(req, res, [req.params.messageId]));
+router.post('/:id/messages/bulk-delete', (req, res) => deleteMessagesHandler(req, res, req.body?.ids));
+
 // ── Message reactions ─────────────────────────────────────────────────────────
 router.post('/:id/messages/:messageId/reactions', async (req, res) => {
   try {

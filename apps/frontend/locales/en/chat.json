@@ -38,7 +38,15 @@
     "attachmentReady": "Attachment ready",
     "recording": "Recording...",
     "replyingToSelf": "Replying to yourself",
-    "replyingTo": "Replying to {{name}}"
+    "replyingTo": "Replying to {{name}}",
+    "messagesDeleted_one": "Message deleted",
+    "messagesDeleted_other": "{{count}} messages deleted",
+    "copied_one": "Message copied",
+    "copied_other": "{{count}} messages copied",
+    "deleteMessagesTitle_one": "Delete message?",
+    "deleteMessagesTitle_other": "Delete {{count}} messages?",
+    "deleteMessagesBody": "It is removed from the CRM for your whole team. WhatsApp cannot unsend it, so the customer keeps their copy.",
+    "deleteForMe": "Delete"
   },
   "composer": {
     "placeholder": "Message",
@@ -133,7 +141,8 @@
     "interactiveButtons": "Interactive message",
     "interactiveList": "List message",
     "buttonReply": "Replied: {{text}}",
-    "listReply": "Selected: {{text}}"
+    "listReply": "Selected: {{text}}",
+    "selectMessage": "Select"
   },
   "details": {
     "title": "Details",

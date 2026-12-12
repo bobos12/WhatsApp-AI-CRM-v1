@@ -42,6 +42,8 @@ import {
   FlaskConical,
   Trash2,
   Copy,
+  Reply,
+  Forward,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Skeleton } from '../ui/Skeleton';
@@ -55,6 +57,7 @@ import AssignmentHistory from './AssignmentHistory';
 import EmojiPicker from '../ui/EmojiPicker';
 import Avatar from '../ui/Avatar';
 import ForwardModal from './ForwardModal';
+import { Modal } from '../ui/modal';
 import VoiceComposer from './VoiceComposer';
 import DeleteChatSheet, { useCanDeleteChats, type DeleteChatTarget } from './DeleteChatSheet';
 import ContactTagSelector from '../contacts/ContactTagSelector';
@@ -367,6 +370,56 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
   const [peerTyping, setPeerTyping] = useState(false);
   const [replyTo, setReplyTo] = useState<{ id: string; body: string; fromMe: boolean } | null>(null);
   const [forwardMessage, setForwardMessage] = useState<any | null>(null);
+  // ── Message selection (WhatsApp: hold a message, tap more, act on them) ──
+  const [selectedMsgIds, setSelectedMsgIds] = useState<Set<string>>(new Set());
+  const [msgReactOpen, setMsgReactOpen] = useState(false);
+  const [confirmDeleteIds, setConfirmDeleteIds] = useState<string[] | null>(null);
+  const selectingMsgs = selectedMsgIds.size > 0;
+  // Selection owns a history entry, so the phone's Back gesture clears it
+  // instead of leaving the chat.
+  const msgSelectEntryRef = useRef(false);
+  const clearMsgSelection = useCallback((viaHistory = true) => {
+    setSelectedMsgIds(new Set());
+    setMsgReactOpen(false);
+    if (msgSelectEntryRef.current) {
+      msgSelectEntryRef.current = false;
+      if (viaHistory) window.history.back();
+    }
+  }, []);
+  const startMsgSelection = useCallback((id: string) => {
+    setSelectedMsgIds(new Set([id]));
+    setMsgReactOpen(false);
+    if (!msgSelectEntryRef.current) {
+      msgSelectEntryRef.current = true;
+      window.history.pushState(window.history.state, '', window.location.href);
+    }
+  }, []);
+  const toggleMsgSelected = useCallback((id: string) => {
+    setMsgReactOpen(false);
+    setSelectedMsgIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      if (next.size === 0 && msgSelectEntryRef.current) {
+        msgSelectEntryRef.current = false;
+        window.history.back();
+      }
+      return next;
+    });
+  }, []);
+  useEffect(() => {
+    const onPop = () => {
+      if (!msgSelectEntryRef.current) return;
+      msgSelectEntryRef.current = false;
+      setSelectedMsgIds(new Set());
+      setMsgReactOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && msgSelectEntryRef.current) clearMsgSelection(); };
+    window.addEventListener('popstate', onPop);
+    window.addEventListener('keydown', onKey);
+    return () => { window.removeEventListener('popstate', onPop); window.removeEventListener('keydown', onKey); };
+  }, [clearMsgSelection]);
+  // A different chat starts with nothing selected.
+  useEffect(() => () => clearMsgSelection(), [conversationId, clearMsgSelection]);
   const [showInteractiveComposer, setShowInteractiveComposer] = useState(false);
   const [showInteractiveSidebar, setShowInteractiveSidebar] = useState(false);
   const [paginationCursor, setPaginationCursor] = useState<string | null>(null);
@@ -698,6 +751,16 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
       if (!prev) return prev;
       const { conversationId: _id, ...fields } = data;
       return { ...prev, ...fields };
+    });
+  }, [conversationId]));
+
+  useSocket('message:deleted', useCallback((data: { conversationId: string; messageIds: string[] }) => {
+    if (data.conversationId !== conversationId || !Array.isArray(data.messageIds)) return;
+    const gone = new Set(data.messageIds);
+    setConversation((prev) => (prev ? { ...prev, messages: (prev.messages ?? []).filter((m) => !gone.has(m.id)) } : prev));
+    setSelectedMsgIds((prev) => {
+      if (![...prev].some((id) => gone.has(id))) return prev;
+      return new Set([...prev].filter((id) => !gone.has(id)));
     });
   }, [conversationId]));
 
@@ -1303,36 +1366,42 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
     }
   };
 
-  const handleDeleteMessage = async (messageId: string) => {
-    if (!conversationId) return;
-    if (!confirm(t('window.deleteConfirmMsg'))) return;
+  // Asks first (see the dialog near the end), then removes from the CRM.
+  const handleDeleteMessage = (messageId: string) => setConfirmDeleteIds([messageId]);
+
+  const deleteMessages = async (ids: string[]) => {
+    if (!conversationId || ids.length === 0) return;
+    const gone = new Set(ids);
     const backup = conversation?.messages ?? [];
-    // Optimistic removal locally
-    setConversation((prev) => {
-      if (!prev) return prev;
-      return { ...prev, messages: (prev.messages ?? []).filter((m) => m.id !== messageId) };
-    });
+    const remaining = backup.filter((m) => !gone.has(m.id));
+    setConversation((prev) => (prev ? { ...prev, messages: (prev.messages ?? []).filter((m) => !gone.has(m.id)) } : prev));
+    clearMsgSelection();
 
-    // If the message is an optimistic placeholder, skip API call
-    if (messageId.startsWith('optimistic-')) {
-      const last = (conversation?.messages ?? []).filter((m) => m.id !== messageId).slice(-1)[0] ?? null;
-      if (last) {
-        try { window.dispatchEvent(new CustomEvent('conversation:message', { detail: { conversationId, message: last } })); } catch {}
-      } else {
-        try { window.dispatchEvent(new Event('conversations:refetch')); } catch {}
-      }
-      return;
-    }
-
+    const serverIds = ids.filter((id) => !id.startsWith('optimistic-'));
     try {
-      await api.delete(`/api/conversations/${conversationId}/messages/${messageId}`);
-      fetchConversation().catch(() => {});
-      try { window.dispatchEvent(new Event('conversations:refetch')); } catch {}
-    } catch (err) {
-      // restore backup on error
+      if (serverIds.length === 1) await api.delete(`/api/conversations/${conversationId}/messages/${serverIds[0]}`);
+      else if (serverIds.length > 1) await api.post(`/api/conversations/${conversationId}/messages/bulk-delete`, { ids: serverIds });
+      const last = remaining.slice(-1)[0] ?? null;
+      try {
+        if (last) window.dispatchEvent(new CustomEvent('conversation:message', { detail: { conversationId, message: last } }));
+        else window.dispatchEvent(new Event('conversations:refetch'));
+      } catch { /* list refreshes on its own */ }
+      toast.success(t('window.messagesDeleted', { count: ids.length }));
+    } catch {
       setConversation((prev) => (prev ? { ...prev, messages: backup } : prev));
-      setSendError(t('window.failedToDelete'));
+      toast.error(t('window.failedToDelete'));
     }
+  };
+
+  const reactToMessage = async (messageId: string, emoji: string) => {
+    if (!conversationId) return;
+    clearMsgSelection();
+    try {
+      const reactions = await api.post<any[]>(`/api/conversations/${conversationId}/messages/${messageId}/reactions`, { emoji });
+      if (Array.isArray(reactions)) {
+        setConversation((prev) => (prev ? { ...prev, messages: prev.messages?.map((m) => (m.id === messageId ? { ...m, reactions } : m)) } : prev));
+      }
+    } catch { /* the reaction socket event or next load will catch up */ }
   };
 
   // ── Saved replies as slash commands ──────────────────────────────────────
@@ -1440,6 +1509,16 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
   // WhatsApp composer icons: plain glyphs in the ink colour, no chrome.
   const barBtn = 'press flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink transition-colors hover:bg-black/5 dark:hover:bg-white/5';
 
+  const selectedMsgs = selectingMsgs ? (conversation?.messages ?? []).filter((m) => selectedMsgIds.has(m.id)) : [];
+  const singleMsg = selectedMsgs.length === 1 ? selectedMsgs[0] : null;
+  const selectedText = selectedMsgs.map((m) => (m.body || m.mediaCaption || '').trim()).filter(Boolean).join('\n\n');
+  const copySelected = () => {
+    if (!selectedText) return;
+    const done = () => { toast.success(t('window.copied', { count: selectedMsgs.length })); clearMsgSelection(); };
+    if (navigator.clipboard) navigator.clipboard.writeText(selectedText).then(done).catch(() => clearMsgSelection());
+    else clearMsgSelection();
+  };
+
   return (
     <div dir={dir} className="relative flex h-full w-full min-w-0 overflow-hidden bg-chat">
       {/* ===== MAIN CHAT AREA ===== */}
@@ -1532,6 +1611,68 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
               <PanelRight className="h-[20px] w-[20px] icon-mirror" />
             </button>
           </div>
+
+          {/* Selection bar: replaces the header while messages are selected. */}
+          <AnimatePresence>
+            {selectingMsgs && (
+              <motion.div
+                key="msg-select"
+                initial={{ opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                className="absolute inset-0 z-30 box-content flex items-center gap-1 bg-[rgb(var(--wa-header))] px-2 pt-safe sm:px-3"
+              >
+                <button type="button" onClick={() => clearMsgSelection()} className={barBtn} aria-label={t('common:actions.cancel', 'Cancel')}>
+                  <X className="h-[22px] w-[22px]" />
+                </button>
+                <span className="min-w-0 flex-1 truncate ps-1 text-[17px] font-semibold tabular-nums text-ink" aria-live="polite">
+                  {selectedMsgs.length}
+                </span>
+                {singleMsg && conversationId && (
+                  <button type="button" onClick={() => setMsgReactOpen((v) => !v)} className={`${barBtn} ${msgReactOpen ? 'text-[rgb(var(--wa-badge))]' : ''}`} aria-label={t('message.reactMessage')} aria-expanded={msgReactOpen}>
+                    <Smile className="h-[21px] w-[21px]" />
+                  </button>
+                )}
+                {singleMsg && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReplyTo({ id: singleMsg.id, body: singleMsg.body || singleMsg.mediaCaption || '', fromMe: singleMsg.fromMe });
+                      clearMsgSelection();
+                      textareaRef.current?.focus();
+                    }}
+                    className={barBtn}
+                    aria-label={t('message.replyMessage')}
+                  >
+                    <Reply className="h-[21px] w-[21px] icon-mirror" />
+                  </button>
+                )}
+                {selectedText && (
+                  <button type="button" onClick={copySelected} className={barBtn} aria-label={t('message.copyMessage')}>
+                    <Copy className="h-[20px] w-[20px]" />
+                  </button>
+                )}
+                {singleMsg && (
+                  <button type="button" onClick={() => { setForwardMessage(singleMsg); clearMsgSelection(); }} className={barBtn} aria-label={t('message.forwardMessage')}>
+                    <Forward className="h-[21px] w-[21px] icon-mirror" />
+                  </button>
+                )}
+                <button type="button" onClick={() => setConfirmDeleteIds(selectedMsgs.map((m) => m.id))} className={`${barBtn} text-red-600 dark:text-red-400`} aria-label={t('message.deleteMessage')}>
+                  <Trash2 className="h-[20px] w-[20px]" />
+                </button>
+
+                {msgReactOpen && singleMsg && (
+                  <div className="pop-enter absolute end-2 top-full mt-2 flex gap-0.5 rounded-full bg-surface px-1.5 py-1 shadow-pop">
+                    {['👍', '❤️', '😂', '😮', '😢', '🙏'].map((e) => (
+                      <button key={e} type="button" onClick={() => reactToMessage(singleMsg.id, e)}
+                        className="press flex h-10 w-10 items-center justify-center rounded-full text-[22px] leading-none hover:bg-raised" aria-label={e}>{e}</button>
+                    ))}
+                  </div>
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </header>
 
         {/* Messages */}
@@ -1625,6 +1766,10 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
                           }}
                           onDelete={handleDeleteMessage}
                           onForward={(m: any) => setForwardMessage(m)}
+                          onLongPress={() => { try { navigator.vibrate?.(12); } catch { /* unsupported */ } startMsgSelection(msg.id); }}
+                          selecting={selectingMsgs}
+                          selected={selectedMsgIds.has(msg.id)}
+                          onToggleSelect={() => toggleMsgSelected(msg.id)}
                         />
                       </div>
                     </div>
@@ -2234,6 +2379,29 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
         onClose={() => setDeleteTarget(null)}
         onDeleted={(id) => { setShowRightPanel(false); onDeleted?.(id); }}
       />
+
+      <Modal
+        open={!!confirmDeleteIds}
+        onClose={() => setConfirmDeleteIds(null)}
+        aria-label={t('window.deleteMessagesTitle', { count: confirmDeleteIds?.length ?? 1 })}
+        overlayClassName="bg-black/40 backdrop-blur-0"
+        className="pop-enter w-full max-w-[340px] rounded-2xl bg-surface p-5 shadow-pop"
+      >
+        <h2 className="text-[17px] font-semibold text-ink">{t('window.deleteMessagesTitle', { count: confirmDeleteIds?.length ?? 1 })}</h2>
+        <p className="mt-1.5 text-[14px] leading-5 text-ink-3">{t('window.deleteMessagesBody')}</p>
+        <div className="mt-5 flex justify-end gap-2">
+          <button type="button" onClick={() => setConfirmDeleteIds(null)} className="press h-11 rounded-full px-5 text-[15px] font-medium text-ink hover:bg-raised">
+            {t('common:actions.cancel', 'Cancel')}
+          </button>
+          <button
+            type="button"
+            onClick={() => { const ids = confirmDeleteIds ?? []; setConfirmDeleteIds(null); void deleteMessages(ids); }}
+            className="press h-11 rounded-full bg-red-600 px-5 text-[15px] font-semibold text-white hover:bg-red-700"
+          >
+            {t('window.deleteForMe')}
+          </button>
+        </div>
+      </Modal>
 
       {forwardMessage !== null && (
         <ForwardModal

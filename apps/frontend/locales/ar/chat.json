@@ -38,7 +38,27 @@
     "failedToSend": "فشل إرسال الرسالة",
     "failedToDelete": "فشل حذف الرسالة",
     "deleteConfirmMsg": "حذف هذه الرسالة؟ لا يمكن التراجع عن هذا.",
-    "audioAttachmentReady": "المرفق الصوتي جاهز"
+    "audioAttachmentReady": "المرفق الصوتي جاهز",
+    "messagesDeleted_zero": "لم تُحذف أي رسالة",
+    "messagesDeleted_one": "حُذفت الرسالة",
+    "messagesDeleted_two": "حُذفت رسالتان",
+    "messagesDeleted_few": "حُذفت {{count}} رسائل",
+    "messagesDeleted_many": "حُذفت {{count}} رسالة",
+    "messagesDeleted_other": "حُذفت {{count}} رسالة",
+    "copied_zero": "لم يُنسخ شيء",
+    "copied_one": "نُسخت الرسالة",
+    "copied_two": "نُسخت رسالتان",
+    "copied_few": "نُسخت {{count}} رسائل",
+    "copied_many": "نُسخت {{count}} رسالة",
+    "copied_other": "نُسخت {{count}} رسالة",
+    "deleteMessagesTitle_zero": "حذف الرسائل؟",
+    "deleteMessagesTitle_one": "حذف الرسالة؟",
+    "deleteMessagesTitle_two": "حذف الرسالتين؟",
+    "deleteMessagesTitle_few": "حذف {{count}} رسائل؟",
+    "deleteMessagesTitle_many": "حذف {{count}} رسالة؟",
+    "deleteMessagesTitle_other": "حذف {{count}} رسالة؟",
+    "deleteMessagesBody": "تُحذف من النظام لكل فريقك. واتساب لا يتيح إلغاء الإرسال، لذلك تبقى نسخة العميل عنده.",
+    "deleteForMe": "حذف"
   },
   "composer": {
     "placeholder": "رسالة",
@@ -133,7 +153,8 @@
     "interactiveButtons": "رسالة تفاعلية",
     "interactiveList": "رسالة قائمة",
     "buttonReply": "رد: {{text}}",
-    "listReply": "اختيار: {{text}}"
+    "listReply": "اختيار: {{text}}",
+    "selectMessage": "تحديد"
   },
   "details": {
     "title": "التفاصيل",
