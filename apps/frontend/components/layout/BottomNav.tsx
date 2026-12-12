@@ -30,11 +30,12 @@ export default function BottomNav() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const { t } = useTranslation('sidebar');
   const chatWindowOpen = useChatOpen((s) => s.isOpen);
+  const selectingChats = useChatOpen((s) => s.selecting);
   const reduceMotion = useReducedMotion();
 
   // A chat owns the whole screen on a phone — its composer sits where this bar
   // would. Full-screen editors hide the bar themselves via setNavHidden(true).
-  if (chatWindowOpen) return null;
+  if (chatWindowOpen || selectingChats) return null;
 
   // Any screen that isn't one of the four tabs lives under "More".
   const onMore = !TABS.some((tab) => pathname?.startsWith(tab.href));

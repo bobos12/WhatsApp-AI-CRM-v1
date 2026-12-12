@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import multer from 'multer';
 import { MAX_UPLOAD_BYTES, checkUploadSize, toMegabytes } from '@crm/messaging-schema';
+import { getTenantContext, runWithContext } from '../lib/tenant-context';
 
 /**
  * Single-file upload with the shared size limits.
@@ -19,7 +20,14 @@ export function singleUpload(field: string, fileFilter?: multer.Options['fileFil
   }).single(field);
 
   return (req: Request, res: Response, next: NextFunction) => {
+    // Multer's stream callbacks lose the AsyncLocalStorage scope; restore the tenant for the handlers after it.
+    const ctx = getTenantContext();
     upload(req, res, (err: unknown) => {
+      if (ctx) return runWithContext(ctx, () => afterUpload(err));
+      afterUpload(err);
+    });
+
+    function afterUpload(err: unknown) {
       if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') {
         return res.status(413).json({
           error: `This file is larger than ${toMegabytes(MAX_UPLOAD_BYTES)} MB, the most the CRM accepts.`,
@@ -38,6 +46,6 @@ export function singleUpload(field: string, fileFilter?: multer.Options['fileFil
         });
       }
       next();
-    });
+    }
   };
 }

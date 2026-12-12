@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef, forwardRef, useImperativeHandle } from 'react';
 import {
-  Pin, PinOff, Clock, BellOff, Bookmark, X as XIcon, MoreHorizontal, ChevronDown, Inbox, SearchX, Trash2, Phone, CheckCheck, Loader2,
+  Pin, PinOff, Clock, BellOff, Bookmark, X as XIcon, MoreHorizontal, ChevronDown, Inbox, SearchX, Trash2, Phone, CheckCheck, Loader2, Check, ListChecks,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useSession } from 'next-auth/react';
@@ -20,6 +20,7 @@ import { ConversationListSkeleton } from '../ui/Skeleton';
 import { telHref } from '../../lib/phone';
 import SwipeRow from './SwipeRow';
 import DeleteChatSheet, { useCanDeleteChats, type DeleteChatTarget } from './DeleteChatSheet';
+import { useChatOpen } from '../../stores/chat-open-store';
 
 type InboxView = 'all' | 'mine' | 'unassigned';
 type Chip = InboxView | 'unread';
@@ -108,6 +109,53 @@ const ConversationList = forwardRef<ConversationListHandle, ConversationListProp
     const removeConversation = useMessagingStore(s => s.removeConversation);
     const clearAllUnread = useMessagingStore(s => s.clearAllUnread);
     const [readingAll, setReadingAll] = useState(false);
+
+    // ── Multi-select (WhatsApp's "Select chats") ────────────────────────────
+    const [selecting, setSelecting] = useState(false);
+    const [picked, setPicked] = useState<Set<string>>(new Set());
+    const [bulkBusy, setBulkBusy] = useState(false);
+    const setNavSelecting = useChatOpen((s) => s.setSelecting);
+    useEffect(() => { setNavSelecting(selecting); }, [selecting, setNavSelecting]);
+    useEffect(() => () => setNavSelecting(false), [setNavSelecting]);
+    // Chats that vanished (deleted elsewhere) drop out of the selection.
+    const selectedIds = [...picked].filter((id) => storeConversations.has(id));
+    const startSelecting = (first?: string) => {
+      setRowMenu(null); setFiltersOpen(false); setSwipeOpen(null);
+      setPicked(new Set(first ? [first] : []));
+      setSelecting(true);
+      try { navigator.vibrate?.(10); } catch { /* unsupported */ }
+    };
+    const stopSelecting = useCallback(() => { setSelecting(false); setPicked(new Set()); }, []);
+    const togglePick = (id: string) => setPicked((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+    useEffect(() => {
+      if (!selecting) return;
+      const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') stopSelecting(); };
+      document.addEventListener('keydown', onKey);
+      return () => document.removeEventListener('keydown', onKey);
+    }, [selecting, stopSelecting]);
+
+    async function readSelected() {
+      if (selectedIds.length === 0) return;
+      setBulkBusy(true);
+      for (const id of selectedIds) patchConversation(id, { unreadCount: 0 });
+      try { await api.put('/api/conversations/bulk-read', { ids: selectedIds }); stopSelecting(); }
+      catch { void fetchRef.current(); }
+      finally { setBulkBusy(false); }
+    }
+
+    function deleteSelected() {
+      if (selectedIds.length === 0) return;
+      if (selectedIds.length === 1) {
+        const conv = storeConversations.get(selectedIds[0]);
+        if (conv) askDelete(conv);
+        return;
+      }
+      setDeleteTarget({ conversationId: selectedIds[0], conversationIds: selectedIds, name: '' });
+    }
     const anyUnread = storeOrder.some((id) => (storeConversations.get(id)?.unreadCount ?? 0) > 0);
 
     async function markAllRead() {
@@ -374,6 +422,28 @@ const ConversationList = forwardRef<ConversationListHandle, ConversationListProp
 
     return (
       <div className="flex h-full flex-col bg-surface">
+        {selecting ? (
+          <div className="flex shrink-0 items-center justify-between gap-2 px-2 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] md:pt-4">
+            <button type="button" onClick={stopSelecting} className="press h-10 rounded-full px-3 text-[16px] font-medium text-[rgb(var(--wa-badge))] hover:bg-raised">
+              {t('common:actions.cancel')}
+            </button>
+            <p className="min-w-0 truncate text-[17px] font-semibold text-ink" aria-live="polite">
+              {selectedIds.length > 0 ? t('list.selectedCount', { count: selectedIds.length }) : t('list.selectChats')}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                const visible = sorted.map((c) => c.id);
+                const all = visible.length > 0 && visible.every((id) => picked.has(id));
+                setPicked(all ? new Set() : new Set(visible));
+              }}
+              className="press h-10 rounded-full px-3 text-[16px] font-medium text-[rgb(var(--wa-badge))] hover:bg-raised"
+            >
+              {sorted.length > 0 && sorted.every((c) => picked.has(c.id)) ? t('list.deselectAll') : t('list.selectAll')}
+            </button>
+          </div>
+        ) : (
+        <>
         {/* ── Header: WhatsApp's large "Chats" title ── */}
         <div className="flex shrink-0 items-end justify-between gap-2 px-4 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] md:pt-4">
           <h1 className="text-[32px] font-bold leading-tight tracking-[-0.02em] text-ink md:text-[22px]">
@@ -400,6 +470,14 @@ const ConversationList = forwardRef<ConversationListHandle, ConversationListProp
                   transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
                   className="absolute end-0 top-[calc(100%+6px)] z-40 w-72 rounded-xl bg-surface p-3 shadow-pop"
                 >
+                  <button
+                    type="button"
+                    onClick={() => startSelecting()}
+                    className="-mx-1 flex w-[calc(100%+0.5rem)] items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-start text-[14px] font-medium text-ink transition-colors hover:bg-raised"
+                  >
+                    <ListChecks className="h-[18px] w-[18px] text-[rgb(var(--wa-badge))]" aria-hidden="true" />
+                    <span className="flex-1">{t('list.selectChats')}</span>
+                  </button>
                   <button
                     type="button"
                     onClick={markAllRead}
@@ -480,6 +558,8 @@ const ConversationList = forwardRef<ConversationListHandle, ConversationListProp
             </AnimatePresence>
           </div>
         </div>
+        </>
+        )}
 
         {/* ── Search + quick chips ── */}
         <div className="shrink-0 space-y-3 px-4 pb-2">
@@ -524,7 +604,7 @@ const ConversationList = forwardRef<ConversationListHandle, ConversationListProp
         </div>
 
         {/* ── Rows ── own scroll; reserves the phone tab bar's footprint (0 on sm+). */}
-        <div className="flex-1 overflow-y-auto pb-[var(--bottom-nav-space)]">
+        <div className={cn('flex-1 overflow-y-auto', !selecting && 'pb-[var(--bottom-nav-space)]')}>
           {loading && sorted.length === 0 && <ConversationListSkeleton />}
 
           {!loading && sorted.length === 0 && (
@@ -542,6 +622,7 @@ const ConversationList = forwardRef<ConversationListHandle, ConversationListProp
               const isSnoozed = Boolean(conv.snoozedUntil);
               const isTyping = (typingStore.get(conv.id)?.activeUserIds.size ?? 0) > 0;
               const selected = selectedId === conv.id;
+              const isPicked = picked.has(conv.id);
               const assigneeName = (conv as any).assignedUser
                 ? (isAssignedToMe ? t('list.mine') : ((conv as any).assignedUser.name || (conv as any).assignedUser.email))
                 : null;
@@ -560,10 +641,10 @@ const ConversationList = forwardRef<ConversationListHandle, ConversationListProp
                 <li key={conv.id} className="relative">
                   <SwipeRow
                     rtl={rtl}
-                    fullSwipe={canDelete}
-                    open={swipeOpen === conv.id}
+                    fullSwipe={canDelete && !selecting}
+                    open={!selecting && swipeOpen === conv.id}
                     onOpenChange={(o) => setSwipeOpen(o ? conv.id : null)}
-                    actions={[
+                    actions={selecting ? [] : [
                       {
                         key: 'pin',
                         label: conv.isPinned ? t('list.unpinShort') : t('list.pinShort'),
@@ -590,10 +671,14 @@ const ConversationList = forwardRef<ConversationListHandle, ConversationListProp
                   <div
                     role="button"
                     tabIndex={0}
-                    onClick={() => { if (holdRef.current.fired) { holdRef.current.fired = false; return; } onSelect(conv.id); }}
-                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(conv.id); } }}
+                    onClick={() => {
+                      if (holdRef.current.fired) { holdRef.current.fired = false; return; }
+                      if (selecting) togglePick(conv.id); else onSelect(conv.id);
+                    }}
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (selecting) togglePick(conv.id); else onSelect(conv.id); } }}
+                    aria-pressed={selecting ? isPicked : undefined}
                     // Press-and-hold (or right-click) opens the chat options, as in WhatsApp.
-                    onContextMenu={(e) => { e.preventDefault(); setSwipeOpen(null); setRowMenu(conv.id); }}
+                    onContextMenu={(e) => { e.preventDefault(); if (selecting) { togglePick(conv.id); return; } setSwipeOpen(null); setRowMenu(conv.id); }}
                     onPointerDown={(e) => {
                       if (e.pointerType !== 'touch') return;
                       const h = holdRef.current;
@@ -602,7 +687,7 @@ const ConversationList = forwardRef<ConversationListHandle, ConversationListProp
                       h.timer = setTimeout(() => {
                         h.timer = null; h.fired = true;
                         try { navigator.vibrate?.(12); } catch { /* unsupported */ }
-                        setRowMenu(conv.id);
+                        if (selecting) togglePick(conv.id); else setRowMenu(conv.id);
                       }, 450);
                     }}
                     onPointerMove={(e) => {
@@ -614,9 +699,28 @@ const ConversationList = forwardRef<ConversationListHandle, ConversationListProp
                     aria-current={selected ? 'true' : undefined}
                     className={cn(
                       'group flex w-full cursor-pointer items-center gap-3 ps-4 text-start outline-none transition-colors duration-fast focus-visible:bg-raised active:bg-raised',
-                      selected ? 'bg-raised' : 'md:hover:bg-raised/60',
+                      selecting && isPicked ? 'bg-[rgb(var(--wa-badge)/0.08)]' : selected && !selecting ? 'bg-raised' : 'md:hover:bg-raised/60',
                     )}
                   >
+                    <AnimatePresence initial={false}>
+                      {selecting && (
+                        <motion.span
+                          initial={{ width: 0, opacity: 0 }}
+                          animate={{ width: 24, opacity: 1 }}
+                          exit={{ width: 0, opacity: 0 }}
+                          transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                          className="flex shrink-0 items-center overflow-hidden"
+                          aria-hidden="true"
+                        >
+                          <span className={cn(
+                            'flex h-6 w-6 items-center justify-center rounded-full border-2 transition-colors duration-fast',
+                            isPicked ? 'border-transparent bg-[rgb(var(--wa-badge))] text-white' : 'border-line-strong',
+                          )}>
+                            {isPicked && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
+                          </span>
+                        </motion.span>
+                      )}
+                    </AnimatePresence>
                     <div className="relative shrink-0 py-2.5">
                       <Avatar src={contact.customFields?.avatarUrl} name={displayName} contactId={contact.id} size={52} silhouette />
                       {isSnoozed && (
@@ -666,6 +770,7 @@ const ConversationList = forwardRef<ConversationListHandle, ConversationListProp
                               'flex h-5 w-5 items-center justify-center overflow-hidden rounded text-ink-3 transition-all duration-fast hover:text-ink',
                               'w-0 opacity-0 group-hover:w-5 group-hover:opacity-100 [@media(hover:none)]:hidden',
                               rowMenu === conv.id && '!w-5 !opacity-100',
+                              selecting && '!hidden',
                             )}
                           >
                             <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -694,6 +799,11 @@ const ConversationList = forwardRef<ConversationListHandle, ConversationListProp
 
                   {rowMenu === conv.id && (
                     <div ref={rowMenuRef} className="pop-enter absolute end-3 top-12 z-30 w-48 rounded-lg bg-surface p-1 shadow-pop">
+                      <button type="button" onClick={() => startSelecting(conv.id)} className={menuItem}>
+                        <ListChecks className="h-4 w-4 text-ink-3" />
+                        {t('list.select')}
+                      </button>
+                      <div className="my-1 h-px bg-line" />
                       <button type="button" onClick={() => togglePin(conv)} className={menuItem}>
                         {conv.isPinned ? <PinOff className="h-4 w-4 text-ink-3" /> : <Pin className="h-4 w-4 text-ink-3" />}
                         {conv.isPinned ? t('list.unpin') : t('list.pin')}
@@ -741,10 +851,47 @@ const ConversationList = forwardRef<ConversationListHandle, ConversationListProp
           </ul>
         </div>
 
+        <AnimatePresence>
+          {selecting && (
+            <motion.div
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ type: 'spring', stiffness: 520, damping: 44 }}
+              className="flex shrink-0 items-center gap-2 border-t border-line bg-surface px-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-2.5"
+            >
+              <button
+                type="button"
+                onClick={readSelected}
+                disabled={selectedIds.length === 0 || bulkBusy}
+                className="press flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-raised text-[14px] font-semibold text-ink transition-colors hover:bg-line disabled:opacity-40"
+              >
+                {bulkBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <CheckCheck className="h-4 w-4" aria-hidden="true" />}
+                {t('list.markRead')}
+              </button>
+              {canDelete && (
+                <button
+                  type="button"
+                  onClick={deleteSelected}
+                  disabled={selectedIds.length === 0}
+                  className="press flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-red-600 text-[14px] font-semibold text-white transition-colors hover:bg-red-700 disabled:opacity-40"
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  {selectedIds.length > 0 ? t('list.deleteMany', { count: selectedIds.length }) : t('list.deleteShort')}
+                </button>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         <DeleteChatSheet
           target={deleteTarget}
           onClose={() => setDeleteTarget(null)}
-          onDeleted={(id) => onRemoved?.(id)}
+          onDeleted={(id) => {
+            onRemoved?.(id);
+            setPicked((prev) => { if (!prev.has(id)) return prev; const next = new Set(prev); next.delete(id); return next; });
+            if (selecting) setSelecting(false);
+          }}
         />
       </div>
     );

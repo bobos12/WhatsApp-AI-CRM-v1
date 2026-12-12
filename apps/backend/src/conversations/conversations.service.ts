@@ -334,6 +334,37 @@ export class ConversationsService {
     return conversation;
   }
 
+  /** Delete several chats at once (multi-select). Same rules as one. */
+  static async deleteConversations(ids: string[], userId?: string) {
+    const found = await prisma.conversation.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, teamId: true, contactId: true },
+    });
+    if (found.length === 0) return [];
+    const foundIds = found.map((c) => c.id);
+    await prisma.$transaction(async (tx) => {
+      await tx.internalNote.deleteMany({ where: { conversationId: { in: foundIds } } });
+      await tx.message.deleteMany({ where: { conversationId: { in: foundIds } } });
+      await tx.notification.deleteMany({ where: { conversationId: { in: foundIds } } });
+      await tx.conversation.deleteMany({ where: { id: { in: foundIds } } });
+    });
+    for (const c of found) emitRealtime('conversation:deleted', { conversationId: c.id }, c.teamId);
+    await logActivity('conversations_deleted', 'conversation', { count: found.length, conversationIds: foundIds }, userId).catch(() => {});
+    return found;
+  }
+
+  /** Mark several chats read (multi-select). */
+  static async markManyAsRead(ids: string[]) {
+    const rows = await prisma.conversation.findMany({
+      where: { id: { in: ids }, unreadCount: { gt: 0 } },
+      select: { id: true, teamId: true },
+    });
+    if (rows.length === 0) return [];
+    await prisma.conversation.updateMany({ where: { id: { in: rows.map((r) => r.id) } }, data: { unreadCount: 0 } });
+    for (const r of rows) emitRealtime('conversation:updated', { conversationId: r.id, unreadCount: 0 }, r.teamId);
+    return rows.map((r) => r.id);
+  }
+
   /**
    * Mark every chat read in one go — including older duplicate threads the list
    * folds away per contact, which otherwise kept the inbox badge up with

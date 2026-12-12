@@ -117,6 +117,54 @@ router.put('/:id/status', checkPermission('update', 'conversations'), async (req
   }
 });
 
+// ── Bulk (multi-select) ──────────────────────────────────────────────────────
+const MAX_BULK = 500;
+function bulkIds(body: any): string[] | null {
+  const ids = Array.isArray(body?.ids) ? body.ids.filter((x: unknown): x is string => typeof x === 'string' && x.length > 0) : [];
+  const unique = [...new Set<string>(ids)];
+  return unique.length > 0 && unique.length <= MAX_BULK ? unique : null;
+}
+
+// Body: { ids: string[], contacts?: boolean } — contacts also removes each contact.
+router.post('/bulk-delete', checkPermission('delete', 'conversations'), async (req, res) => {
+  try {
+    const ids = bulkIds(req.body);
+    if (!ids) return res.status(400).json({ error: `Select between 1 and ${MAX_BULK} chats.` });
+    const user = (req as any).user;
+    const deleted = await ConversationsService.deleteConversations(ids, user?.id);
+    let contactsDeleted = 0;
+    if (req.body?.contacts === true && deleted.length > 0) {
+      const { ContactsService } = await import('../../contacts/contacts.service');
+      const actor = { id: user?.id, role: user?.role, teamId: user?.teamId ?? null };
+      for (const contactId of new Set(deleted.map((d) => d.contactId))) {
+        try { await ContactsService.deleteContact(contactId, actor); contactsDeleted++; }
+        catch (err) { if (!(err instanceof HttpError && err.status === 404)) throw err; }
+      }
+    }
+    res.json({ success: true, deleted: deleted.length, contactsDeleted });
+  } catch (error) {
+    if (error instanceof HttpError) return res.status(error.status).json({ error: error.message });
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+  }
+});
+
+router.put('/bulk-read', async (req, res) => {
+  try {
+    const ids = bulkIds(req.body);
+    if (!ids) return res.status(400).json({ error: `Select between 1 and ${MAX_BULK} chats.` });
+    const read = await ConversationsService.markManyAsRead(ids);
+    const userId = (req as any).user?.id as string | undefined;
+    if (userId) {
+      let cleared = 0;
+      for (const id of ids) cleared += await notificationsService.markConversationRead(userId, id).catch(() => 0);
+      if (cleared > 0) emitToUser(userId, 'notifications:changed', {});
+    }
+    res.json({ success: true, read: read.length });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+  }
+});
+
 // ── Read all ─────────────────────────────────────────────────────────────────
 router.put('/read-all', async (req, res) => {
   try {
