@@ -61,7 +61,9 @@ export async function uploadMedia(params: {
   phoneNumberId: string;
   accessToken: string;
 }): Promise<string> {
-  const { buffer, mimetype, filename, phoneNumberId, accessToken } = params;
+  const { buffer, filename, phoneNumberId, accessToken } = params;
+  // Meta refuses a bare audio/ogg for voice notes; it names "audio/ogg; codecs=opus" as the accepted type.
+  const mimetype = params.mimetype.split(';')[0].trim().toLowerCase() === 'audio/ogg' ? 'audio/ogg; codecs=opus' : params.mimetype;
 
   const form = new FormData();
   form.append('messaging_product', 'whatsapp');

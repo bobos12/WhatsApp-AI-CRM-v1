@@ -619,9 +619,9 @@ export class MetaWhatsAppProvider implements MessagingProvider {
       payload = { ...base, type: 'video', video: { ...ref, ...(caption ? { caption } : {}) } };
       mediaType = 'video';
     } else if (mime.startsWith('audio/')) {
-      // Meta has no caption on audio and no separate voice-note type — a voice
-      // note is simply an audio message with an OGG/Opus body.
-      payload = { ...base, type: 'audio', audio: ref };
+      // Meta has no caption on audio. A voice note is an OGG/Opus audio message
+      // flagged voice: true (shown with the mic icon and transcribable).
+      payload = { ...base, type: 'audio', audio: { ...ref, ...(media.isVoiceNote ? { voice: true } : {}) } };
       mediaType = media.isVoiceNote ? 'voice' : 'audio';
     } else {
       payload = {
