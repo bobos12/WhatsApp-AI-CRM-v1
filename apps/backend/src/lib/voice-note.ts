@@ -28,7 +28,10 @@ async function toOggOpus(buffer: Buffer): Promise<{ buffer: Buffer; seconds: num
     await writeFile(input, buffer);
     // Mono Opus in an Ogg container is what WhatsApp shows as a voice message
     // (with the waveform and mic icon) rather than as an audio file.
-    const log = await runFfmpeg(['-nostdin', '-y', '-i', input, '-vn', '-map_metadata', '-1', '-af', 'volumedetect', '-ac', '1', '-ar', '48000', '-c:a', 'libopus', '-b:a', '32k', '-application', 'voip', '-f', 'ogg', output]);
+    // asetpts restarts the clock at 0. Browser webm starts a few ms before zero; carried into
+    // the Ogg, that makes the first page's granule smaller than its samples (invalid under
+    // RFC 7845), and Meta refuses the file: 131053 "media file scrutiny failed".
+    const log = await runFfmpeg(['-nostdin', '-y', '-i', input, '-vn', '-map_metadata', '-1', '-af', 'asetpts=N/SR/TB,volumedetect', '-ac', '1', '-ar', '48000', '-c:a', 'libopus', '-b:a', '32k', '-application', 'voip', '-f', 'ogg', output]);
     const times = [...log.matchAll(/time=(\d+):(\d+):(\d+(?:\.\d+)?)/g)];
     const last = times[times.length - 1];
     const seconds = last ? Number(last[1]) * 3600 + Number(last[2]) * 60 + Number(last[3]) : 0;
