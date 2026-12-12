@@ -1,7 +1,6 @@
 import { HttpError } from '../../auth/authorize';
 import { Router } from 'express';
 import { singleUpload } from '../upload-guard';
-import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { ConversationsService } from '../../conversations/conversations.service';
@@ -9,6 +8,8 @@ import { NotesService } from '../../conversations/notes.service';
 import { notificationsService } from '../../notifications/notifications.service';
 import { emitToUser } from '../../realtime/socket';
 import { prepareOutboundAudio } from '../../lib/voice-note';
+import { uploadFile } from '../../lib/storage';
+import { logger } from '../../lib/logger';
 import { authMiddleware, checkPermission } from '../../auth/auth.middleware';
 import { getOrCreateConversationByPhone } from '../../conversations/conversation-resolver';
 import interactiveMessageService from '../../services/interactive-message.service';
@@ -16,7 +17,6 @@ import interactiveMessageService from '../../services/interactive-message.servic
 const router = Router();
 // Size limits shared with the browser: see api/upload-guard.ts.
 const mediaUpload = singleUpload('media');
-const uploadsDir = path.resolve(process.cwd(), 'uploads');
 
 router.use(authMiddleware);
 
@@ -598,7 +598,6 @@ router.post('/:id/reply', checkPermission('create', 'messages'), mediaUpload, as
 
     let mediaInfo;
     if (req.file) {
-      if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir, { recursive: true });
       const isVoiceNote = req.file.originalname.startsWith('voice-note-')
         && (req.file.mimetype.startsWith('audio/') || req.file.mimetype.startsWith('video/webm'));
       // Recorded audio arrives as webm/mp4; WhatsApp needs Ogg/Opus for a voice note.
@@ -610,14 +609,15 @@ router.post('/:id/reply', checkPermission('create', 'messages'), mediaUpload, as
       });
       const ext = path.extname(file.originalname) || '';
       const fileName = `${crypto.randomUUID()}${ext}`;
-      const filePath = path.join(uploadsDir, fileName);
-      fs.writeFileSync(filePath, file.buffer);
+      // Through the storage layer: production serves media from S3, not the local /uploads folder.
+      const stored = await uploadFile(file.buffer, fileName, file.mimetype.split(';')[0]);
+      if (isVoiceNote) logger.info('voice_note.stored', { url: stored.url, bytes: file.buffer.length });
       mediaInfo = {
         mediaBuffer: file.buffer,
         mediaMimeType: file.mimetype,
         mediaFileName: file.originalname,
         mediaCaption: mediaCaption ?? message ?? '',
-        mediaUrl: `/uploads/${fileName}`,
+        mediaUrl: stored.url,
         mediaIsVoiceNote: isVoiceNote,
       };
     }
