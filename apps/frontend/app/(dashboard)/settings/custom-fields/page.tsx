@@ -237,7 +237,7 @@ export default function CustomFieldsSettingsPage() {
                     onClick={() => move(index, index - 1)}
                     disabled={index === 0}
                     aria-label={t('customFields.moveUp', { defaultValue: 'Move up' })}
-                    className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-400 transition hover:bg-raised hover:text-ink disabled:opacity-30"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-3 transition hover:bg-raised hover:text-ink disabled:opacity-30"
                   >
                     ↑
                   </button>
@@ -246,7 +246,7 @@ export default function CustomFieldsSettingsPage() {
                     onClick={() => move(index, index + 1)}
                     disabled={index === ordered.length - 1}
                     aria-label={t('customFields.moveDown', { defaultValue: 'Move down' })}
-                    className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-400 transition hover:bg-raised hover:text-ink disabled:opacity-30"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-3 transition hover:bg-raised hover:text-ink disabled:opacity-30"
                   >
                     ↓
                   </button>
@@ -256,7 +256,7 @@ export default function CustomFieldsSettingsPage() {
                   type="button"
                   onClick={() => toggleActive(definition)}
                   aria-label={definition.isActive ? 'Hide field' : 'Show field'}
-                  className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-400 transition hover:bg-raised hover:text-ink"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-3 transition hover:bg-raised hover:text-ink"
                 >
                   {definition.isActive ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
                 </button>
@@ -264,7 +264,7 @@ export default function CustomFieldsSettingsPage() {
                   type="button"
                   onClick={() => setEditing(definition)}
                   aria-label="Edit field"
-                  className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-400 transition hover:bg-raised hover:text-ink"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-3 transition hover:bg-raised hover:text-ink"
                 >
                   <Pencil className="h-4 w-4" />
                 </button>
@@ -272,7 +272,7 @@ export default function CustomFieldsSettingsPage() {
                   type="button"
                   onClick={() => setDeleting(definition)}
                   aria-label="Delete field"
-                  className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-400 transition hover:bg-red-500/10 hover:text-red-400"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-3 transition hover:bg-red-500/10 hover:text-red-400"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -282,7 +282,6 @@ export default function CustomFieldsSettingsPage() {
         )}
       </div>
 
-      <div aria-hidden="true" className="h-[var(--bottom-nav-space)] sm:hidden" />
 
       {editing !== undefined && (
         <CustomFieldEditor definition={editing} onSave={save} onCancel={() => setEditing(undefined)} />

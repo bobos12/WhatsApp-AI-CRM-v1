@@ -12,6 +12,7 @@ import { useSocket } from '@/hooks/useSocket';
 import { notificationHref, useNotifications, useNotificationStore, type AppNotification } from '@/hooks/useNotifications';
 import { NotificationAvatar } from './NotificationBanner';
 import { OPEN_INBOX_EVENT } from '@/components/providers/NotificationProvider';
+import { useOverlay, useOutsidePress } from '@/lib/overlay';
 
 const SCORE_COLOR = (s: number) =>
   s >= 80 ? '#ef4444' : s >= 65 ? '#f59e0b' : '#25D366';
@@ -103,19 +104,9 @@ export default function NotificationBell({ placement = 'bar' }: { placement?: 'n
     if (open) fetchHotLeads();
   }, [open, fetchHotLeads]));
 
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown',   onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown',   onKey);
-    };
-  }, [open]);
+  // One overlay stack app-wide: Escape closes only the top-most thing open.
+  useOverlay(open, () => setOpen(false), { lockScroll: false });
+  useOutsidePress(open, [ref], () => setOpen(false));
 
   // Refresh reloads what the panel shows. It used to fire a fresh alert for
   // every unhandled lead, which cascaded banner after banner across the screen.
@@ -162,16 +153,18 @@ export default function NotificationBell({ placement = 'bar' }: { placement?: 'n
         type="button"
         aria-label={tCommon('header.notifications')}
         onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-haspopup="dialog"
         className={cn(
-          'relative flex h-8 w-8 items-center justify-center rounded-lg transition-colors duration-fast',
+          'press-icon relative flex items-center justify-center transition-colors duration-fast',
           placement === 'nav'
-            ? (open ? 'bg-nav-hover text-nav-ink' : 'text-nav-muted hover:bg-nav-hover hover:text-nav-ink')
-            : (open ? 'bg-raised text-ink' : 'text-ink-3 hover:bg-raised hover:text-ink'),
+            ? cn('h-8 w-8 rounded-lg', open ? 'bg-nav-hover text-nav-ink' : 'text-nav-muted hover:bg-nav-hover hover:text-nav-ink')
+            : cn('h-10 w-10 rounded-full', open ? 'bg-ink/[0.07] text-ink' : 'text-ink-2 active:bg-ink/[0.06]'),
         )}
       >
-        <Bell className="h-[18px] w-[18px]" aria-hidden="true" />
+        <Bell className={placement === 'nav' ? 'h-[18px] w-[18px]' : 'h-[19px] w-[19px]'} aria-hidden="true" />
         {unread > 0 && (
-          <span className={cn('absolute -end-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold tabular-nums text-white ring-2', placement === 'nav' ? 'ring-nav' : 'ring-surface')}>
+          <span className={cn('absolute flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold tabular-nums text-white ring-2', placement === 'nav' ? '-end-1 -top-1 ring-nav' : 'end-0.5 top-0.5 ring-canvas')}>
             {unread > 99 ? '99+' : unread}
           </span>
         )}
@@ -181,12 +174,14 @@ export default function NotificationBell({ placement = 'bar' }: { placement?: 'n
       {open && (placement !== 'nav' || anchor) && (
         <div
           style={anchor ? { top: anchor.top, [isAr ? 'right' : 'left']: anchor.side } : undefined}
+          role="dialog"
+          aria-label={t('notifications.title')}
           className={cn(
-            'pop-enter z-[9999] flex w-[min(360px,calc(100vw-24px))] flex-col overflow-hidden rounded-xl bg-surface shadow-pop',
+            'menu menu-enter z-[9999] flex w-[min(380px,calc(100vw-24px))] flex-col p-0',
             placement === 'nav'
-              ? 'fixed'
-              // Mobile header: a fixed card under the bar, end-aligned.
-              : cn('fixed top-[60px]', isAr ? 'left-3' : 'right-3'),
+              ? 'fixed [--menu-origin:left_top] rtl:[--menu-origin:right_top]'
+              // Mobile header: a floating glass card under the bar, end-aligned.
+              : cn('fixed top-[calc(env(safe-area-inset-top)+60px)] [--menu-origin:right_top]', isAr ? 'left-3' : 'right-3'),
           )}
         >
           {/* ── Header ────────────────────────────────── */}
@@ -210,14 +205,15 @@ export default function NotificationBell({ placement = 'bar' }: { placement?: 'n
                 disabled={refreshing}
                 title={tCommon('actions.refresh')}
                 aria-label={tCommon('actions.refresh')}
-                className="flex h-6 w-6 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-raised hover:text-ink disabled:opacity-60"
+                className="press-icon flex h-7 w-7 items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-ink/[0.07] hover:text-ink disabled:opacity-60"
               >
                 <RefreshCw className={cn('h-3.5 w-3.5', refreshing && 'animate-spin')} />
               </button>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="flex h-6 w-6 items-center justify-center rounded-lg text-gray-400 hover:bg-raised transition-colors"
+                aria-label={tCommon('actions.close')}
+                className="press-icon flex h-7 w-7 items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-ink/[0.07] hover:text-ink"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -225,7 +221,7 @@ export default function NotificationBell({ placement = 'bar' }: { placement?: 'n
           </div>
 
           {/* ── Scrollable body ───────────────────────── */}
-          <div className="max-h-[min(60vh,480px)] overflow-y-auto overscroll-contain divide-y divide-black/[0.04] dark:divide-white/[0.05]">
+          <div className="max-h-[min(60vh,480px)] overflow-y-auto overscroll-contain divide-y divide-ink/[0.06]">
 
             {/* Hot / Qualified leads */}
             {(loadingLeads || hotLeads.length > 0) && (
@@ -240,13 +236,13 @@ export default function NotificationBell({ placement = 'bar' }: { placement?: 'n
                 {loadingLeads ? (
                   <div className="space-y-1.5">
                     {[0, 1, 2].map((i) => (
-                      <div key={i} className="flex animate-pulse items-center gap-2.5 rounded-xl p-2">
-                        <div className="h-8 w-8 shrink-0 rounded-full bg-gray-200 dark:bg-white/8" />
+                      <div key={i} className="flex items-center gap-2.5 rounded-xl p-2">
+                        <div className="skeleton h-8 w-8 shrink-0 rounded-full" />
                         <div className="flex-1 space-y-1.5">
-                          <div className="h-2.5 w-2/5 rounded bg-gray-200 dark:bg-white/8" />
-                          <div className="h-2 w-1/4 rounded bg-raised" />
+                          <div className="skeleton h-2.5 w-2/5 rounded" />
+                          <div className="skeleton h-2 w-1/4 rounded" />
                         </div>
-                        <div className="h-6 w-8 shrink-0 rounded-lg bg-gray-200 dark:bg-white/8" />
+                        <div className="skeleton h-6 w-8 shrink-0 rounded-lg" />
                       </div>
                     ))}
                   </div>
@@ -266,7 +262,7 @@ export default function NotificationBell({ placement = 'bar' }: { placement?: 'n
                           key={lead.id}
                           type="button"
                           onClick={() => openLead(lead)}
-                          className="group flex w-full items-center gap-2.5 rounded-xl px-2 py-2 text-start transition-colors hover:bg-raised"
+                          className="group flex w-full items-center gap-2.5 rounded-xl px-2 py-2 text-start transition-colors hover:bg-ink/[0.05] active:bg-ink/[0.08]"
                         >
                           {/* Avatar with score ring */}
                           <div className="relative shrink-0">
@@ -327,7 +323,7 @@ export default function NotificationBell({ placement = 'bar' }: { placement?: 'n
                       type="button"
                       onClick={() => handleNotifClick(n)}
                       className={cn(
-                        'flex w-full items-start gap-3 px-4 py-2.5 text-start transition-colors hover:bg-raised',
+                        'flex w-full items-start gap-3 px-4 py-2.5 text-start transition-colors hover:bg-ink/[0.05] active:bg-ink/[0.08]',
                         freshIds.has(n.id) && 'bg-brand/[0.05]',
                       )}
                     >
@@ -343,7 +339,7 @@ export default function NotificationBell({ placement = 'bar' }: { placement?: 'n
                         )}
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-1.5 pt-0.5">
-                        <span className="text-[10px] text-ink-4/50">{timeAgo(n.createdAt)}</span>
+                        <span className="text-[10px] tabular-nums text-ink-4">{timeAgo(n.createdAt)}</span>
                         {freshIds.has(n.id) && <span className="h-2 w-2 rounded-full bg-brand" />}
                       </div>
                     </button>
@@ -356,10 +352,10 @@ export default function NotificationBell({ placement = 'bar' }: { placement?: 'n
             {!hasContent && (
               <div className="px-4 py-10 text-center">
                 <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-raised">
-                  <Bell className="h-5 w-5 text-gray-300 dark:text-ink-3/50" />
+                  <Bell className="h-5 w-5 text-ink-4" />
                 </div>
                 <p className="text-sm font-semibold text-ink-2">{t('notifications.empty')}</p>
-                <p className="mt-1 text-xs text-ink-4/60">{t('notifications.emptyHint')}</p>
+                <p className="mt-1 text-xs text-ink-3">{t('notifications.emptyHint')}</p>
               </div>
             )}
           </div>
@@ -368,7 +364,7 @@ export default function NotificationBell({ placement = 'bar' }: { placement?: 'n
           <button
             type="button"
             onClick={() => { setOpen(false); router.push('/leads'); }}
-            className="flex w-full items-center justify-center gap-1.5 border-t border-black/[0.04] dark:border-white/[0.05] px-4 py-2.5 text-[12px] font-semibold text-brand transition-colors hover:bg-brand/5"
+            className="flex w-full items-center justify-center gap-1.5 border-t border-ink/[0.06] px-4 py-3 text-[12px] font-semibold text-brand transition-colors hover:bg-brand/5"
           >
             {t('notifications.viewAll')}
             <ChevronRight className={cn('h-3.5 w-3.5', isAr && 'rotate-180')} />

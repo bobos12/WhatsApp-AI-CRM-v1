@@ -717,7 +717,7 @@ export default function BroadcastForm({
                     'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-all',
                     active
                       ? 'border-transparent text-white'
-                      : 'border-line bg-raised text-ink-3 hover:border-gray-300 dark:hover:border-white/20 hover:text-ink',
+                      : 'border-line bg-raised text-ink-3 hover:border-line-strong hover:text-ink',
                   )}
                   style={active ? { backgroundColor: tag.color, borderColor: tag.color } : undefined}
                 >
@@ -728,7 +728,7 @@ export default function BroadcastForm({
                   {tag.name}
                   {tag._count !== undefined && (
                     <span className={cn('rounded-full px-1.5 py-0.5 text-[9px] font-bold',
-                      active ? 'bg-white/20 text-white' : 'bg-white/10 text-ink-3')}>
+                      active ? 'bg-white/20 text-white' : 'bg-ink/[0.06] text-ink-3')}>
                       {tag._count.contacts}
                     </span>
                   )}
@@ -862,7 +862,7 @@ export default function BroadcastForm({
           )}
         </div>
 
-        <div className="max-h-72 overflow-y-auto rounded-xl border border-line bg-gray-50 dark:bg-canvas">
+        <div className="max-h-72 overflow-y-auto rounded-xl border border-line bg-raised">
           {filterLoading && filteredContacts.length === 0 ? (
             <p className="flex items-center justify-center gap-2 py-8 text-center text-xs text-ink-3">
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -886,11 +886,11 @@ export default function BroadcastForm({
                   aria-pressed={selected}
                   className={cn(
                     'flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors',
-                    selected ? 'bg-brand/8' : 'hover:bg-gray-50 dark:hover:bg-white/4',
+                    selected ? 'bg-brand/8' : 'hover:bg-raised',
                   )}
                 >
                   <span className={cn('flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-all',
-                    selected ? 'border-brand bg-brand text-brand-fg' : 'border-gray-300 dark:border-white/25 bg-transparent')}>
+                    selected ? 'border-brand bg-brand text-brand-fg' : 'border-line-strong bg-transparent')}>
                     {selected && <Check className="h-3 w-3" strokeWidth={3} />}
                   </span>
                   <div className={cn('flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold transition-all',
@@ -975,7 +975,7 @@ export default function BroadcastForm({
         )}
       </div>
 
-      <div className="rounded-xl border border-line bg-gray-50 dark:bg-canvas p-4">
+      <div className="rounded-xl border border-line bg-raised p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs font-semibold text-ink">{t('form.resolvedAudience')}</p>
           <span className={cn('rounded-full border px-2.5 py-1 text-xs font-bold',
@@ -1028,7 +1028,7 @@ export default function BroadcastForm({
           onClick={() => setFormData({ ...formData, sendNow: true })}
           className={cn(
             'flex items-start gap-3 rounded-xl border p-4 text-left transition-all',
-            formData.sendNow ? 'border-brand/40 bg-brand/10' : 'border-line bg-white dark:bg-raised hover:border-gray-300 dark:hover:border-white/20',
+            formData.sendNow ? 'border-brand/40 bg-brand/10' : 'border-line bg-surface hover:border-line-strong',
           )}
         >
           <Zap className={cn('mt-0.5 h-5 w-5 shrink-0', formData.sendNow ? 'text-brand' : 'text-ink-3')} />
@@ -1046,7 +1046,7 @@ export default function BroadcastForm({
           onClick={() => setFormData({ ...formData, sendNow: false })}
           className={cn(
             'flex items-start gap-3 rounded-xl border p-4 text-left transition-all',
-            !formData.sendNow ? 'border-brand/40 bg-brand/10' : 'border-line bg-white dark:bg-raised hover:border-gray-300 dark:hover:border-white/20',
+            !formData.sendNow ? 'border-brand/40 bg-brand/10' : 'border-line bg-surface hover:border-line-strong',
           )}
         >
           <Clock className={cn('mt-0.5 h-5 w-5 shrink-0', !formData.sendNow ? 'text-brand' : 'text-ink-3')} />
@@ -1194,7 +1194,7 @@ export default function BroadcastForm({
                   autoFocus
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  className="w-full rounded-xl border-2 border-line bg-white dark:bg-raised py-4 ps-12 pe-4 text-base font-semibold text-ink placeholder:text-ink-4/70 outline-none transition focus:border-brand/60 focus:ring-[3px] focus:ring-brand/15"
+                  className="w-full rounded-xl border-2 border-line bg-surface py-4 ps-12 pe-4 text-base font-semibold text-ink placeholder:text-ink-4/70 outline-none transition focus:border-brand/60 focus:ring-[3px] focus:ring-brand/15"
                   placeholder={t('form.namePlaceholder2')}
                 />
               </div>
@@ -1285,7 +1285,7 @@ export default function BroadcastForm({
               mobileStep < TOTAL_STEPS ? 'hidden sm:flex' : 'flex',
             )}>
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
-              <p className="text-sm text-red-300">{error}</p>
+              <p className="text-sm text-red-600 dark:text-red-300">{error}</p>
             </div>
           )}
 
@@ -1383,7 +1383,7 @@ export default function BroadcastForm({
                 <div className="flex items-center justify-between gap-2">
                   <span className="flex items-center gap-1.5">
                     {preflightLoading
-                      ? <Loader2 className="h-3.5 w-3.5 animate-spin text-gray-400" />
+                      ? <Loader2 className="h-3.5 w-3.5 animate-spin text-ink-3" />
                       : preflight.canSend
                         ? <ShieldCheck className="h-3.5 w-3.5 text-brand dark:text-brand" />
                         : <AlertCircle className="h-3.5 w-3.5 text-red-500" />}

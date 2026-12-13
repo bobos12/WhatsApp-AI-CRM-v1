@@ -90,13 +90,13 @@ export default function RecentConversations() {
   useSocket('conversation:updated', onConversationUpdated);
 
   return (
-    <section className="flex h-full flex-col rounded-xl bg-white/80 backdrop-blur-xl border border-gray-100 shadow-[0_2px_20px_rgba(0,0,0,0.05)] p-5 dark:bg-raised dark:border-transparent dark:shadow-[0_4px_24px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.05)]">
+    <section className="flex h-full flex-col rounded-xl bg-white/80 backdrop-blur-xl border border-line shadow-[0_2px_20px_rgba(0,0,0,0.05)] p-5 dark:bg-raised dark:shadow-[0_4px_24px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.05)]">
       {/* Header */}
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 className="text-[15px] font-bold text-ink">{t('recentConversations.title')}</h2>
         <Link
           href="/conversations"
-          className="inline-flex items-center gap-1 rounded-full border border-gray-200 px-3 py-1.5 text-[11px] font-semibold text-gray-600 transition-colors hover:border-brand/40 hover:bg-brand/5 hover:text-brand dark:border-white/10 dark:text-ink-3 dark:hover:border-brand/40 dark:hover:bg-brand/10 dark:hover:text-brand"
+          className="inline-flex items-center gap-1 rounded-full border border-line px-3 py-1.5 text-[11px] font-semibold text-ink-2 transition-colors hover:border-brand/40 hover:bg-brand/5 hover:text-brand dark:hover:border-brand/40 dark:hover:bg-brand/10 dark:hover:text-brand"
         >
           {t('recentConversations.viewAll')}
           <ArrowRight className="h-3.5 w-3.5 icon-mirror" aria-hidden="true" />
@@ -108,13 +108,13 @@ export default function RecentConversations() {
         {loading ? (
           [...Array(5)].map((_, i) => (
             <div key={i} className="flex items-center gap-3 px-2 py-3">
-              <div className="h-11 w-11 shrink-0 animate-pulse rounded-full bg-gray-200 dark:bg-white/5" />
+              <div className="h-11 w-11 shrink-0 animate-pulse rounded-full bg-line" />
               <div className="flex-1 space-y-2">
                 <div className="flex justify-between gap-2">
-                  <div className="h-3 w-1/3 animate-pulse rounded bg-gray-200 dark:bg-white/5" />
-                  <div className="h-3 w-10 animate-pulse rounded bg-gray-200 dark:bg-white/5" />
+                  <div className="h-3 w-1/3 animate-pulse rounded bg-line" />
+                  <div className="h-3 w-10 animate-pulse rounded bg-line" />
                 </div>
-                <div className="h-2.5 w-3/4 animate-pulse rounded bg-gray-200 dark:bg-white/5" />
+                <div className="h-2.5 w-3/4 animate-pulse rounded bg-line" />
               </div>
             </div>
           ))
@@ -134,7 +134,7 @@ export default function RecentConversations() {
               <Link
                 key={conv.id}
                 href={`/conversations?phone=${encodeURIComponent(conv.contact.phone)}`}
-                className="flex items-center gap-3 rounded-xl px-2 py-2.5 transition-colors hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 dark:hover:bg-white/5"
+                className="flex items-center gap-3 rounded-xl px-2 py-2.5 transition-colors hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
               >
                 {/* Avatar — circular with initial, no icon */}
                 <span

@@ -1,203 +1,242 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { AnimatePresence, motion, useReducedMotion, type PanInfo } from 'motion/react';
 import { X, CheckCircle2, AlertCircle, Info, AlertTriangle } from 'lucide-react';
 import { useToastStore, type Toast } from '../../hooks/useToast';
+import { useIsMobile } from '../../hooks/useMediaQuery';
 import { cn } from '../../lib/utils';
 
-// ── Static icons per type ─────────────────────────────────────────────────────
-const ICONS = {
-  success: CheckCircle2,
-  error:   AlertCircle,
-  info:    Info,
-  warning: AlertTriangle,
-  message: null,
-} as const;
+/**
+ * Toasts as a glass stack, the way phone notifications behave:
+ * - newest in front, up to three visible; older ones tuck behind it
+ * - hover (desktop) fans the stack out and pauses every countdown
+ * - swipe the front card away — up on a phone, sideways on desktop
+ * - the countdown runs only while a toast is actually visible and unpaused,
+ *   so nothing disappears while you are reading it
+ */
 
-// ── ToastShell: gives the static analyser literal role strings ────────────────
-interface ShellProps {
-  children: React.ReactNode;
-  className?: string;
-  onClick?: React.MouseEventHandler<HTMLDivElement>;
-  'data-tf-card': '';
-  'data-tf-type': string;
-  'data-from-top': 'true' | 'false';
-  'data-exiting'?: '';
-  style: React.CSSProperties;
+const ICONS = { success: CheckCircle2, error: AlertCircle, info: Info, warning: AlertTriangle, message: null } as const;
+const TONE: Record<Toast['type'], string> = {
+  success: 'text-brand',
+  message: 'text-brand',
+  error: 'text-red-500 dark:text-red-400',
+  info: 'text-blue-500 dark:text-blue-400',
+  warning: 'text-amber-500 dark:text-amber-400',
+};
+const BAR: Record<Toast['type'], string> = {
+  success: 'bg-brand',
+  message: 'bg-brand',
+  error: 'bg-red-500',
+  info: 'bg-blue-500',
+  warning: 'bg-amber-500',
+};
+
+const VISIBLE = 3;
+const GAP = 8;
+const PEEK = 9;
+
+function initials(name: string) {
+  return name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('') || '?';
 }
 
-function ToastShell({ isError, ...rest }: ShellProps & { isError: boolean }) {
-  if (isError) return <div role="alert"  aria-live="assertive" {...rest} />;
-  return           <div role="status" aria-live="polite"     {...rest} />;
-}
-
-// ── Avatar ────────────────────────────────────────────────────────────────────
-function Avatar({ name }: { name: string }) {
-  const initials = name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase() ?? '')
-    .join('') || '?';
-
-  return (
-    <div className="tf-avatar flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full text-[13px] font-black tracking-tight text-slate-950">
-      {initials}
-    </div>
-  );
-}
-
-// ── Single toast card ─────────────────────────────────────────────────────────
-function ToastItem({
+function ToastCard({
   toast,
-  onRemove,
+  index,
+  offset,
+  expanded,
+  paused,
   fromTop,
+  frontHeight,
+  onHeight,
+  onRemove,
 }: {
   toast: Toast;
-  onRemove: (id: string) => void;
+  index: number;
+  offset: number;
+  expanded: boolean;
+  paused: boolean;
   fromTop: boolean;
+  frontHeight: number;
+  onHeight: (id: string, h: number) => void;
+  onRemove: (id: string) => void;
 }) {
-  const [exiting, setExiting] = useState(false);
   const router = useRouter();
+  const reduce = useReducedMotion();
+  const ref = useRef<HTMLDivElement>(null);
+  const [dragging, setDragging] = useState(false);
   const duration = toast.duration ?? 4500;
-  const clickable = !!toast.href;
-  const isMessage = toast.type === 'message';
-  const IconComp = ICONS[toast.type];
+  const Icon = ICONS[toast.type];
+  const front = index === 0;
+  const isError = toast.type === 'error';
+  const stopped = paused || dragging;
 
-  // Start exit animation just before the store auto-removes
+  // Countdown that survives pauses: remember what's left, resume from there.
+  const remaining = useRef(duration);
+  const startedAt = useRef(0);
+  useEffect(() => { remaining.current = duration; }, [toast.rev, duration]);
   useEffect(() => {
-    if (duration < 400) return;
-    const id = setTimeout(() => setExiting(true), duration - 350);
-    return () => clearTimeout(id);
-  }, [duration]);
+    if (stopped) return;
+    startedAt.current = Date.now();
+    const t = setTimeout(() => onRemove(toast.id), remaining.current);
+    return () => {
+      clearTimeout(t);
+      remaining.current = Math.max(400, remaining.current - (Date.now() - startedAt.current));
+    };
+  }, [stopped, toast.id, toast.rev, onRemove]);
 
-  const dismiss = () => {
-    setExiting(true);
-    setTimeout(() => onRemove(toast.id), 340);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const report = () => onHeight(toast.id, el.offsetHeight);
+    report();
+    const ro = new ResizeObserver(report);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [toast.id, onHeight]);
+
+  const collapsedBehind = !expanded && !front;
+  const scale = collapsedBehind ? 1 - index * 0.045 : 1;
+  const dir = fromTop ? 1 : -1;
+
+  const onDragEnd = (_: unknown, info: PanInfo) => {
+    setDragging(false);
+    if (fromTop ? info.offset.y < -36 || info.velocity.y < -400 : Math.abs(info.offset.x) > 90 || Math.abs(info.velocity.x) > 600) {
+      onRemove(toast.id);
+    }
   };
 
-  const handleClick = () => {
-    if (!clickable) return;
-    router.push(toast.href!);
-    dismiss();
-  };
-
+  // The motion element *is* the glass: an ancestor with opacity < 1 would make
+  // the blur sample nothing during the fade, and the material would pop in.
   return (
-    <ToastShell
-      isError={toast.type === 'error'}
-      data-tf-card=""
-      data-tf-type={toast.type}
-      data-from-top={fromTop ? 'true' : 'false'}
-      {...(exiting ? { 'data-exiting': '' } : {})}
-      onClick={clickable ? handleClick : undefined}
-      style={{ '--tf-dur': `${duration}ms` } as React.CSSProperties}
+    <motion.div
+      role={isError ? 'alert' : 'status'}
+      aria-live={isError ? 'assertive' : 'polite'}
+      data-paused={stopped ? 'true' : 'false'}
+      initial={reduce ? { opacity: 0 } : { opacity: 0, y: fromTop ? -24 : 24, scale: 0.96 }}
+      animate={{ opacity: index < VISIBLE ? 1 : 0, y: offset * dir, scale }}
+      exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.94, transition: { duration: 0.18, ease: [0.4, 0, 1, 1] } }}
+      transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 36, mass: 0.8 }}
+      drag={front ? (fromTop ? 'y' : 'x') : false}
+      dragConstraints={{ top: 0, bottom: 0, left: 0, right: 0 }}
+      dragElastic={fromTop ? { top: 0.9, bottom: 0.1 } : 0.7}
+      dragSnapToOrigin
+      onDragStart={() => setDragging(true)}
+      onDragEnd={onDragEnd}
+      onClick={toast.href && !dragging ? () => { router.push(toast.href!); onRemove(toast.id); } : undefined}
+      style={{
+        zIndex: VISIBLE + 1 - index,
+        transformOrigin: fromTop ? 'top center' : 'bottom center',
+        height: collapsedBehind && frontHeight ? frontHeight : undefined,
+        '--tf-dur': `${duration}ms`,
+      } as React.CSSProperties}
       className={cn(
-        'relative w-full overflow-hidden rounded-xl backdrop-blur-2xl',
-        'bg-white/[0.97] dark:bg-[#161D22]/[0.94]',
-        'border border-black/[0.06] dark:border-white/[0.07]',
-        'shadow-[0_8px_40px_rgba(0,0,0,0.13),_0_1px_0_rgba(0,0,0,0.04)]',
-        'dark:shadow-[0_12px_48px_rgba(0,0,0,0.55),_0_1px_0_rgba(255,255,255,0.05)_inset]',
-        clickable && 'cursor-pointer',
+        'lg lg-strong pointer-events-auto absolute inset-x-0 touch-none select-none overflow-hidden rounded-float',
+        fromTop ? 'top-0' : 'bottom-0',
+        toast.href && 'cursor-pointer',
       )}
     >
-      {/* Top-edge shimmer */}
-      <div className="tf-shimmer pointer-events-none absolute inset-x-0 top-0 h-px" />
-
-      {/* Left accent bar */}
-      <div className="tf-bar absolute start-0 top-[10%] h-[80%] w-[3.5px] rounded-full" />
-
-      {/* Content row */}
-      <div className="flex items-center gap-3 px-4 py-3.5 ps-[18px]">
-
-        {/* Left graphic */}
-        {isMessage && toast.title ? (
-          <Avatar name={toast.title} />
-        ) : IconComp ? (
-          <div className="tf-icon-wrap flex h-9 w-9 shrink-0 items-center justify-center rounded-full">
-            <IconComp className="h-4 w-4" />
-          </div>
+      <div ref={ref} className={cn('flex w-full items-start gap-3 px-3.5 py-3 transition-opacity duration-base', collapsedBehind && 'opacity-0')}>
+        {toast.type === 'message' && toast.title ? (
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-[12px] font-bold text-brand-fg">
+            {initials(toast.title)}
+          </span>
+        ) : Icon ? (
+          <Icon className={cn('mt-px h-5 w-5 shrink-0', TONE[toast.type])} aria-hidden="true" />
         ) : null}
-
-        {/* Text */}
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center justify-between gap-2">
-            {toast.title && (
-              <p dir="auto" className="truncate text-[13.5px] font-bold leading-snug text-ink">
-                {toast.title}
-              </p>
-            )}
-            {isMessage && (
-              <span className="shrink-0 text-[10px] font-medium uppercase tracking-wide text-gray-300 dark:text-white/20">
-                WhatsApp
-              </span>
-            )}
-          </div>
-          <p className="mt-[3px] line-clamp-2 text-[12.5px] leading-[1.4] text-gray-500 dark:text-white/55">
+        <div className="min-w-0 flex-1 pt-px">
+          {toast.title && (
+            <p dir="auto" className="truncate text-[13px] font-semibold leading-5 text-ink">{toast.title}</p>
+          )}
+          <p dir="auto" className={cn('line-clamp-3 text-[13px] leading-5', toast.title ? 'text-ink-2' : 'font-medium text-ink')}>
             {toast.message}
           </p>
         </div>
-
-        {/* Dismiss */}
         <button
           type="button"
-          onClick={(e) => { e.stopPropagation(); dismiss(); }}
+          onClick={(e) => { e.stopPropagation(); onRemove(toast.id); }}
           aria-label="Dismiss"
-          className={cn(
-            'ms-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full',
-            'bg-black/[0.04] text-gray-400 hover:bg-black/[0.08] hover:text-gray-700',
-            'dark:bg-white/[0.05] dark:text-white/25 dark:hover:bg-white/[0.1] dark:hover:text-white/60',
-            'transition-colors',
-          )}
+          className="press-icon -me-1 -mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-ink/[0.07] hover:text-ink"
         >
-          <X className="h-3 w-3" />
+          <X className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       </div>
-
-      {/* Countdown progress bar */}
-      <div className="absolute bottom-0 start-[3.5px] end-0 h-[2.5px] overflow-hidden rounded-full bg-black/[0.04] dark:bg-white/[0.05]">
-        <div className="tf-prog-fill" />
-      </div>
-    </ToastShell>
+      {front && (
+        <span key={toast.rev} className="absolute inset-x-3 bottom-0 h-[2px] overflow-hidden rounded-full opacity-60" aria-hidden="true">
+          <span className={cn('tf-countdown block h-full w-full', BAR[toast.type])} />
+        </span>
+      )}
+    </motion.div>
   );
 }
 
-// ── Root container ────────────────────────────────────────────────────────────
 export default function Toaster() {
-  const { toasts, remove } = useToastStore();
-  const [isMobile, setIsMobile] = useState(false);
+  const toasts = useToastStore((s) => s.toasts);
+  const remove = useToastStore((s) => s.remove);
+  const mobile = useIsMobile();
+  const [hover, setHover] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const [heights, setHeights] = useState<Record<string, number>>({});
 
-  useLayoutEffect(() => {
-    const mq = window.matchMedia('(max-width: 639px)');
-    setIsMobile(mq.matches);
-    const onChange = (e: MediaQueryListEvent) => setIsMobile(e.matches);
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
+  useEffect(() => {
+    const onVis = () => setHidden(document.visibilityState === 'hidden');
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+  // Nothing left to fan out: collapse, so the next toast arrives stacked.
+  useEffect(() => { if (!toasts.length) setHover(false); }, [toasts.length]);
+
+  const onHeight = useCallback((id: string, h: number) => {
+    setHeights((prev) => (prev[id] === h ? prev : { ...prev, [id]: h }));
   }, []);
 
-  if (!toasts.length) return null;
+  const ordered = [...toasts].reverse().slice(0, VISIBLE + 1); // newest first
+  const expanded = hover;
+  const fromTop = mobile;
+  const frontHeight = heights[ordered[0]?.id] ?? 0;
+
+  let acc = 0;
+  const offsets = ordered.map((t, i) => {
+    const o = expanded ? acc : i * PEEK;
+    acc += (heights[t.id] ?? 64) + GAP;
+    return o;
+  });
+  const stackHeight = expanded ? Math.max(0, acc - GAP) : frontHeight + Math.min(ordered.length - 1, VISIBLE - 1) * PEEK;
 
   return (
     <div
       aria-label="Notifications"
       className={cn(
-        'pointer-events-none fixed z-[300] flex flex-col gap-2.5',
-        isMobile
-          ? 'inset-x-0 top-3 items-center px-4'
-          : 'bottom-6 end-6 w-full max-w-[360px]',
+        'pointer-events-none fixed z-[300]',
+        fromTop
+          ? 'inset-x-3 top-[calc(env(safe-area-inset-top)+8px)] mx-auto max-w-[440px]'
+          : 'bottom-6 end-6 w-[360px]',
       )}
     >
-      {toasts.map((toast) => (
-        <div
-          key={toast.id}
-          className={cn(
-            'pointer-events-auto',
-            isMobile ? 'w-full max-w-[440px]' : 'w-full',
-          )}
-        >
-          <ToastItem toast={toast} onRemove={remove} fromTop={isMobile} />
-        </div>
-      ))}
+      <div
+        className="relative"
+        style={{ height: ordered.length ? stackHeight : 0 }}
+        onMouseEnter={() => setHover(true)}
+        onMouseLeave={() => setHover(false)}
+      >
+        <AnimatePresence initial={false}>
+          {ordered.map((toast, i) => (
+            <ToastCard
+              key={toast.id}
+              toast={toast}
+              index={i}
+              offset={offsets[i]}
+              expanded={expanded}
+              paused={hover || hidden || i >= VISIBLE}
+              fromTop={fromTop}
+              frontHeight={frontHeight}
+              onHeight={onHeight}
+              onRemove={remove}
+            />
+          ))}
+        </AnimatePresence>
+      </div>
     </div>
   );
 }

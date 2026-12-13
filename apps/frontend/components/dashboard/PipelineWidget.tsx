@@ -58,7 +58,7 @@ export default function PipelineWidget({ stats }: { stats: PipelineStats | null 
             {stats.stages.map(({ stage, count }) => count > 0 && (
               <span
                 key={stage}
-                className={cn('grow-x h-full first:rounded-s-full last:rounded-e-full', STAGE_TONE[stage]?.bar ?? 'bg-gray-300')}
+                className={cn('grow-x h-full first:rounded-s-full last:rounded-e-full', STAGE_TONE[stage]?.bar ?? 'bg-line-strong')}
                 style={{ width: `${(count / total) * 100}%` }}
               />
             ))}
@@ -67,7 +67,7 @@ export default function PipelineWidget({ stats }: { stats: PipelineStats | null 
           <ul className="mt-4 space-y-2">
             {stats.stages.map(({ stage, count, value }) => (
               <li key={stage} className="flex items-center gap-2.5 text-xs">
-                <span className={cn('h-2 w-2 shrink-0 rounded-sm', STAGE_TONE[stage]?.dot ?? 'bg-gray-300')} aria-hidden="true" />
+                <span className={cn('h-2 w-2 shrink-0 rounded-sm', STAGE_TONE[stage]?.dot ?? 'bg-line-strong')} aria-hidden="true" />
                 <span className="min-w-0 flex-1 truncate text-ink-2">{tDeals(`stages.${stage}`, { defaultValue: stage })}</span>
                 <span className="w-8 text-end font-semibold tabular-nums text-ink">{formatNumber(count, locale)}</span>
                 <span className="w-20 text-end tabular-nums text-ink-3">{formatMoney(value, locale, true)}</span>

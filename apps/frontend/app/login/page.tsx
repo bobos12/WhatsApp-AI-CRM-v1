@@ -174,7 +174,7 @@ export default function LoginPage() {
             <div className="rounded-xl border border-gray-200/60 dark:border-white/10 bg-white/80 dark:bg-surface/80 backdrop-blur-xl shadow-lg dark:shadow-[0_8px_32px_rgba(0,0,0,0.5)] p-8 space-y-6">
               {/* Error alert */}
               {error && (
-                <div className="animate-in fade-in slide-in-from-top-2 rounded-xl border border-red-200/50 dark:border-red-500/30 bg-red-50/80 dark:bg-red-500/10 backdrop-blur px-4 py-3">
+                <div className="pop-enter rounded-xl border border-red-200/50 dark:border-red-500/30 bg-red-50/80 dark:bg-red-500/10 backdrop-blur px-4 py-3">
                   <p className="text-sm font-medium text-red-800 dark:text-red-300">{error}</p>
                 </div>
               )}

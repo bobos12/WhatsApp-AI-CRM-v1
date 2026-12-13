@@ -113,7 +113,7 @@ function CompactPreview({ template, vars }: { template: CanonicalTemplate; vars:
   const isEmpty = !r.body.trim() && !r.media;
 
   return (
-    <div className="overflow-hidden rounded-xl border border-line bg-chat bg-[radial-gradient(circle_at_1px_1px,rgba(255,255,255,0.03)_1px,transparent_0)] [background-size:16px_16px]">
+    <div className="overflow-hidden rounded-xl border border-line bg-chat bg-[radial-gradient(circle_at_1px_1px,rgb(var(--ink)/0.05)_1px,transparent_0)] [background-size:16px_16px]">
       <div className="flex items-center gap-2 border-b border-line bg-raised px-4 py-2.5">
         <div className="flex h-6 w-6 items-center justify-center rounded-full bg-brand/20 text-[11px]">💬</div>
         <p className="flex-1 text-[11px] font-semibold text-ink">{t('builder.previewTitle', { defaultValue: 'WhatsApp Preview' })}</p>
@@ -145,17 +145,17 @@ function WhatsAppPreview({ template, vars, onVarChange }: {
       <div className="flex flex-shrink-0 items-center gap-2 border-b border-line bg-raised px-4 py-3">
         <div className="flex h-7 w-7 items-center justify-center rounded-full bg-brand/20 text-xs">💬</div>
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-semibold text-white">{t('builder.previewTitle', { defaultValue: 'WhatsApp Preview' })}</p>
-          <p className="text-[10px] text-white/40">{t('builder.previewExact', { defaultValue: 'Sent exactly as shown here' })}</p>
+          <p className="text-xs font-semibold text-ink">{t('builder.previewTitle', { defaultValue: 'WhatsApp Preview' })}</p>
+          <p className="text-[10px] text-ink-3">{t('builder.previewExact', { defaultValue: 'Sent exactly as shown here' })}</p>
         </div>
-        <span className="rounded-full bg-green-500/20 px-1.5 py-0.5 text-[10px] font-medium text-green-300">
+        <span className="rounded-full bg-brand/15 px-1.5 py-0.5 text-[10px] font-medium text-brand">
           ✓ {t('builder.previewLive', { defaultValue: 'Live' })}
         </span>
       </div>
 
-      <div className="flex-1 overflow-y-auto bg-canvas bg-[radial-gradient(circle_at_1px_1px,rgba(255,255,255,0.025)_1px,transparent_0)] p-4 [background-size:18px_18px]">
+      <div className="flex-1 overflow-y-auto bg-chat bg-[radial-gradient(circle_at_1px_1px,rgb(var(--ink)/0.05)_1px,transparent_0)] p-4 [background-size:18px_18px]">
         {isEmpty ? (
-          <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-sm text-white/20">
+          <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-sm text-ink-4">
             <Smartphone className="h-8 w-8" />
             <p>{t('builder.previewEmpty', { defaultValue: 'Start typing to see your message' })}</p>
           </div>
@@ -166,7 +166,7 @@ function WhatsAppPreview({ template, vars, onVarChange }: {
 
       {varNames.length > 0 && (
         <div className="max-h-48 flex-shrink-0 space-y-2 overflow-y-auto border-t border-line bg-surface px-4 py-3">
-          <p className="text-[10px] uppercase tracking-wider text-white/30">{t('builder.previewVariables', { defaultValue: 'Preview values' })}</p>
+          <p className="text-[10px] uppercase tracking-wider text-ink-3">{t('builder.previewVariables', { defaultValue: 'Preview values' })}</p>
           {varNames.map(v => (
             <div key={v} className="flex items-center gap-2">
               <span className="w-24 flex-shrink-0 font-mono text-[10px] text-brand">{`{{${v}}}`}</span>
@@ -174,7 +174,7 @@ function WhatsAppPreview({ template, vars, onVarChange }: {
                 value={vars[v] ?? ''}
                 onChange={e => onVarChange(v, e.target.value)}
                 placeholder={v}
-                className="flex-1 rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-[11px] text-white/70 placeholder:text-white/20 focus:border-brand/50 focus:outline-none"
+                className="field field-sm flex-1"
               />
             </div>
           ))}
@@ -1036,8 +1036,6 @@ function BuilderContent() {
           </button>
         )}
       </div>
-      {/* Mobile bottom-nav spacer */}
-      <div aria-hidden="true" className="h-[var(--bottom-nav-space)] sm:hidden" />
     </div>
   );
 }

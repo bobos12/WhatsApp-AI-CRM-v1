@@ -131,7 +131,7 @@ export default function KpiCards({ data }: { data: OverviewData }) {
           <Link
             key={card.key}
             href={card.href}
-            className="group relative flex flex-col overflow-hidden rounded-xl bg-white/80 backdrop-blur-xl border border-gray-100 shadow-[0_2px_20px_rgba(0,0,0,0.05)] p-4 sm:p-5 transition-all duration-200 hover:shadow-[0_8px_32px_rgba(0,0,0,0.10)] hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 dark:bg-raised dark:border-transparent dark:shadow-[0_4px_24px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.05)] dark:hover:shadow-[0_8px_32px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.05)]"
+            className="group relative flex flex-col overflow-hidden rounded-xl bg-white/80 backdrop-blur-xl border border-line shadow-[0_2px_20px_rgba(0,0,0,0.05)] p-4 sm:p-5 transition-all duration-200 hover:shadow-[0_8px_32px_rgba(0,0,0,0.10)] hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 dark:bg-raised dark:shadow-[0_4px_24px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.05)] dark:hover:shadow-[0_8px_32px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.05)]"
           >
             {/* Top gradient accent bar */}
             <div className={`absolute inset-x-0 top-0 h-[3px] rounded-t-[20px] bg-gradient-to-r ${card.accentGradient}`} />
@@ -145,7 +145,7 @@ export default function KpiCards({ data }: { data: OverviewData }) {
                 {t(card.labelKey)}
               </p>
               <span
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-gray-200 text-gray-400 transition-all group-hover:scale-110 dark:border-white/10 dark:text-ink-3"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-line text-ink-3 transition-all group-hover:scale-110"
                 aria-hidden="true"
               >
                 <ArrowUpRight className="h-3.5 w-3.5" />
@@ -169,7 +169,7 @@ export default function KpiCards({ data }: { data: OverviewData }) {
                   caption.direction === 'down'
                     ? 'text-ink-4'
                     : caption.direction === 'flat'
-                      ? 'text-gray-300 dark:text-white/25'
+                      ? 'text-ink-4'
                       : card.trendColor
                 }`}
                 aria-hidden="true"

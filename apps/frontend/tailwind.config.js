@@ -124,6 +124,10 @@ module.exports = {
         lift:  '0 2px 4px rgb(16 24 20 / 0.06), 0 8px 24px -8px rgb(16 24 20 / 0.14)',
         pop:   '0 0 0 1px rgb(var(--line) / 1), 0 12px 32px -8px rgb(10 16 12 / 0.22), 0 4px 8px -4px rgb(10 16 12 / 0.10)',
         brand: '0 1px 2px rgb(18 130 69 / 0.25), inset 0 1px 0 rgb(255 255 255 / 0.12)',
+        'elev-1': 'var(--elev-1)',
+        'elev-2': 'var(--elev-2)',
+        'elev-3': 'var(--elev-3)',
+        glass: 'var(--glass-shadow)',
         'wa-sm': '0 1px 2px rgb(16 24 20 / 0.06)',
         'wa-md': '0 2px 4px rgb(16 24 20 / 0.06), 0 8px 24px -8px rgb(16 24 20 / 0.14)',
       },
@@ -134,11 +138,17 @@ module.exports = {
         '2xl':'1rem',
         '3xl':'1.25rem',
         '4xl':'1.5rem',
+        // Semantic tiers (globals.css): control · panel · floating · sheet.
+        control: 'var(--r-control)',
+        panel: 'var(--r-panel)',
+        float: 'var(--r-float)',
+        sheet: 'var(--r-sheet)',
       },
       transitionTimingFunction: {
         out: 'cubic-bezier(0.16, 1, 0.3, 1)',
         spring: 'cubic-bezier(0.34, 1.45, 0.64, 1)',
         swift: 'cubic-bezier(0.65, 0, 0.35, 1)',
+        sheet: 'cubic-bezier(0.32, 0.72, 0, 1)',
       },
       transitionDuration: {
         fast: '140ms',

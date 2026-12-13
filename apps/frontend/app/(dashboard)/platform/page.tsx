@@ -8,7 +8,8 @@ import {
   Play, Pause, LogIn, Copy, ShieldCheck, RefreshCw, X, Circle, Pencil,
 } from 'lucide-react';
 import { api, startImpersonation } from '../../../lib/api';
-import { Modal } from '../../../components/ui/modal';
+import { Modal, ModalHeader, ModalBody, ModalFooter } from '../../../components/ui/modal';
+import { Copyable } from '../../../components/ui/copy';
 import { cn } from '../../../lib/utils';
 import { useToast } from '../../../hooks/useToast';
 import { useOperatorAccess } from '../../../hooks/useOperatorAccess';
@@ -34,7 +35,7 @@ const emptyForm = { name: '', ownerName: '', ownerEmail: '', ownerPassword: '' }
 
 function StatCard({ icon: Icon, label, value, tint }: { icon: React.ElementType; label: string; value: number | string; tint: string }) {
   return (
-    <div className="rounded-xl border border-line bg-white dark:bg-raised p-5">
+    <div className="rounded-xl border border-line bg-surface p-5">
       <div className="flex items-center gap-3">
         <div className={cn('flex h-10 w-10 items-center justify-center rounded-xl', tint)}>
           <Icon className="h-5 w-5" />
@@ -304,14 +305,14 @@ export default function PlatformPage() {
                 [...Array(4)].map((_, i) => (
                   <tr key={i} className="animate-pulse">
                     {[...Array(7)].map((_, j) => (
-                      <td key={j} className="px-5 py-4"><div className="h-4 w-24 rounded bg-gray-200 dark:bg-white/8" /></td>
+                      <td key={j} className="px-5 py-4"><div className="h-4 w-24 rounded bg-line" /></td>
                     ))}
                   </tr>
                 ))
               ) : filtered.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-5 py-16 text-center">
-                    <Building2 className="mx-auto mb-3 h-8 w-8 text-gray-300 dark:text-ink-3/30" />
+                    <Building2 className="mx-auto mb-3 h-8 w-8 text-ink-4" />
                     <p className="text-sm text-ink-3">{search ? 'No clients match your search.' : 'No clients yet. Create your first one.'}</p>
                   </td>
                 </tr>
@@ -409,101 +410,83 @@ export default function PlatformPage() {
       </div>
 
       {/* ── Edit client modal ── */}
-      <Modal
-        open={editing !== null}
-        onClose={() => setEditing(null)}
-        aria-label="Edit client"
-        overlayClassName="bg-black/70"
-        className="w-full max-w-md rounded-xl border border-line bg-surface p-6 shadow-pop"
-      >
-        <form onSubmit={handleEdit}>
-          <div className="mb-5 flex items-center gap-3">
-            <Pencil className="h-5 w-5 text-brand" />
-            <h2 className="text-lg font-semibold text-white">Edit client</h2>
-          </div>
-          <div className="space-y-4">
+      <Modal open={editing !== null} onClose={() => setEditing(null)} size="md">
+        <form onSubmit={handleEdit} className="flex min-h-0 flex-1 flex-col">
+          <ModalHeader icon={Pencil} tone="brand" title="Edit client" />
+          <ModalBody className="space-y-4">
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-ink-3">Business name</label>
-              <input required value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} className="field w-full" />
+              <label htmlFor="client-name" className="label">Business name</label>
+              <input id="client-name" required data-autofocus value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} className="field" />
             </div>
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-ink-3">Handle</label>
-              <input value={editForm.slug} onChange={(e) => setEditForm({ ...editForm, slug: e.target.value })} placeholder="acme-dental" dir="ltr" className="field w-full" />
-              <p className="mt-1 text-[11px] text-ink-4">Lowercase letters, numbers and dashes. Used in logs and links.</p>
+              <label htmlFor="client-slug" className="label">Handle</label>
+              <input id="client-slug" value={editForm.slug} onChange={(e) => setEditForm({ ...editForm, slug: e.target.value })} placeholder="acme-dental" dir="ltr" className="field" />
+              <p className="hint">Lowercase letters, numbers and dashes. Used in logs and links.</p>
             </div>
-          </div>
-          {editError && <p className="mt-3 text-xs text-red-400">{editError}</p>}
-          <div className="mt-6 flex justify-end gap-3">
+            {editError && <p role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">{editError}</p>}
+          </ModalBody>
+          <ModalFooter>
             <button type="button" onClick={() => setEditing(null)} className="btn btn-secondary">Cancel</button>
-            <button type="submit" disabled={editSaving} className="btn btn-primary disabled:opacity-50">{editSaving ? 'Saving…' : 'Save'}</button>
-          </div>
+            <button type="submit" disabled={editSaving} className="btn btn-primary">{editSaving ? 'Saving…' : 'Save'}</button>
+          </ModalFooter>
         </form>
       </Modal>
 
       {/* ── Create client modal ── */}
-      <Modal
-        open={showForm}
-        onClose={() => { setShowForm(false); setCreated(null); }}
-        aria-label="Create client"
-        overlayClassName="bg-black/70"
-        className="w-full max-w-md rounded-xl border border-line bg-surface p-6 shadow-pop"
-      >
+      <Modal open={showForm} onClose={() => { setShowForm(false); setCreated(null); }} size="md">
         {created ? (
-          <div>
-            <div className="mb-4 flex items-center gap-3">
-              <CheckCircle2 className="h-5 w-5 text-brand" />
-              <h2 className="text-lg font-semibold text-white">Client is ready</h2>
-            </div>
-            <p className="mb-4 text-sm text-ink-3">Share these login details with the client. They log in at the same app and see only their own business.</p>
-            <div className="space-y-2 rounded-xl border border-line bg-raised p-4">
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-xs text-ink-3">Email</span>
-                <span className="flex items-center gap-2 text-sm text-white"><code>{created.email}</code>
-                  <button type="button" onClick={() => copy(created.email)} className="text-ink-3 hover:text-white"><Copy className="h-3.5 w-3.5" /></button>
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-xs text-ink-3">Password</span>
-                <span className="flex items-center gap-2 text-sm text-white"><code>{created.password}</code>
-                  <button type="button" onClick={() => copy(created.password)} className="text-ink-3 hover:text-white"><Copy className="h-3.5 w-3.5" /></button>
-                </span>
-              </div>
-            </div>
-            <div className="mt-6 flex justify-end">
-              <button type="button" onClick={() => { setShowForm(false); setCreated(null); }} className="btn btn-primary">Done</button>
-            </div>
-          </div>
-        ) : (
-          <form onSubmit={handleCreate}>
-            <div className="mb-5 flex items-center gap-3">
-              <Building2 className="h-5 w-5 text-brand" />
-              <h2 className="text-lg font-semibold text-white">New client</h2>
-            </div>
-            <div className="space-y-4">
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-ink-3">Business name</label>
-                <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Acme Dental" className="field w-full" />
-              </div>
-              <div className="rounded-xl border border-line bg-canvas p-3">
-                <p className="mb-3 text-xs font-medium text-ink-3">Owner login (optional — you can add members later)</p>
-                <div className="space-y-3">
-                  <input value={form.ownerName} onChange={(e) => setForm({ ...form, ownerName: e.target.value })} placeholder="Owner name" className="field w-full" />
-                  <input type="email" value={form.ownerEmail} onChange={(e) => setForm({ ...form, ownerEmail: e.target.value })} placeholder="owner@business.com" className="field w-full" />
-                  <input type="text" value={form.ownerPassword} onChange={(e) => setForm({ ...form, ownerPassword: e.target.value })} placeholder="Temporary password" className="field w-full" />
+          <>
+            <ModalHeader
+              icon={CheckCircle2}
+              tone="brand"
+              title="Client is ready"
+              description="Share these login details with the client. They log in at the same app and see only their own business."
+            />
+            <ModalBody>
+              <dl className="divide-y divide-line overflow-hidden rounded-[12px] border border-line bg-raised/60">
+                <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                  <dt className="text-xs text-ink-3">Email</dt>
+                  <dd className="min-w-0 text-sm font-medium text-ink"><Copyable value={created.email} label="Email" mono /></dd>
                 </div>
+                <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                  <dt className="text-xs text-ink-3">Password</dt>
+                  <dd className="min-w-0 font-mono text-sm font-medium text-ink"><Copyable value={created.password} label="Password" mono /></dd>
+                </div>
+              </dl>
+            </ModalBody>
+            <ModalFooter>
+              <button type="button" onClick={() => copy(`${created.email}\n${created.password}`)} className="btn btn-secondary">
+                <Copy aria-hidden="true" /> Copy both
+              </button>
+              <button type="button" onClick={() => { setShowForm(false); setCreated(null); }} className="btn btn-primary">Done</button>
+            </ModalFooter>
+          </>
+        ) : (
+          <form onSubmit={handleCreate} className="flex min-h-0 flex-1 flex-col">
+            <ModalHeader icon={Building2} tone="brand" title="New client" />
+            <ModalBody className="space-y-4">
+              <div>
+                <label htmlFor="new-client-name" className="label">Business name</label>
+                <input id="new-client-name" required data-autofocus value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Acme Dental" className="field" />
               </div>
-            </div>
-            {formError && <p className="mt-3 text-xs text-red-400">{formError}</p>}
-            <div className="mt-6 flex justify-end gap-3">
+              <fieldset className="rounded-[12px] border border-line bg-raised/50 p-3.5">
+                <legend className="px-1 text-xs font-medium text-ink-2">Owner login <span className="font-normal text-ink-3">— optional, you can add members later</span></legend>
+                <div className="space-y-2.5">
+                  <input value={form.ownerName} onChange={(e) => setForm({ ...form, ownerName: e.target.value })} placeholder="Owner name" autoComplete="off" className="field" />
+                  <input type="email" dir="ltr" value={form.ownerEmail} onChange={(e) => setForm({ ...form, ownerEmail: e.target.value })} placeholder="owner@business.com" autoComplete="off" className="field" />
+                  <input type="text" dir="ltr" value={form.ownerPassword} onChange={(e) => setForm({ ...form, ownerPassword: e.target.value })} placeholder="Temporary password" autoComplete="off" className="field" />
+                </div>
+              </fieldset>
+              {formError && <p role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">{formError}</p>}
+            </ModalBody>
+            <ModalFooter>
               <button type="button" onClick={() => setShowForm(false)} className="btn btn-secondary">Cancel</button>
-              <button type="submit" disabled={saving} className="btn btn-primary disabled:opacity-50">{saving ? 'Creating…' : 'Create client'}</button>
-            </div>
+              <button type="submit" disabled={saving} className="btn btn-primary">{saving ? 'Creating…' : 'Create client'}</button>
+            </ModalFooter>
           </form>
         )}
       </Modal>
 
-      {/* Mobile bottom-nav spacer */}
-      <div aria-hidden="true" className="h-[var(--bottom-nav-space)] sm:hidden" />
     </div>
   );
 }

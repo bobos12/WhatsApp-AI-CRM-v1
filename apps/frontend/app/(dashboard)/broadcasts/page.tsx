@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import {
   Plus, Megaphone, Trash2, Clock, AlertCircle,
   SlidersHorizontal, ArrowUpDown, ArrowUp, ArrowDown, X, Info,
-  Search, Users,
+  Search, Users, Loader2,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -28,6 +28,7 @@ import DailyLimit from '../../../components/broadcasts/DailyLimit';
 import FailureInsight from '../../../components/broadcasts/FailureInsight';
 import { useRemembered } from '@/hooks/useRemembered';
 import { useLiveData } from '../../../hooks/useLiveData';
+import { BulkBar } from '../../../components/ui/bulk-bar';
 
 type BroadcastSortKey = 'name' | 'status' | 'recipientCount' | 'totalSent' | 'progress' | 'createdAt';
 
@@ -530,7 +531,7 @@ export default function BroadcastsPage() {
                   type="button"
                   onClick={() => { setSearch(''); setPage(1); }}
                   aria-label={t('clearFilters')}
-                  className="absolute end-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-ink"
+                  className="absolute end-2 top-1/2 -translate-y-1/2 text-ink-3 hover:text-ink"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -560,7 +561,7 @@ export default function BroadcastsPage() {
 
         {/* Advanced filter panel */}
         {showFilters && (
-          <div className="border-b border-line bg-gray-100 dark:bg-canvas px-4 sm:px-6 py-4">
+          <div className="border-b border-line bg-raised px-4 sm:px-6 py-4">
             <div className="flex flex-wrap items-end gap-3 sm:gap-4">
               <div className="w-full sm:w-auto">
                 <p className="mb-1.5 text-xs font-medium text-ink-3">{t('common:labels.status')}</p>
@@ -605,12 +606,12 @@ export default function BroadcastsPage() {
         )}
 
         {/* ── Card list — phones and small tablets, where a 7-column table can't fit ── */}
-        <div className="divide-y divide-gray-100 md:hidden dark:divide-white/5">
+        <div className="divide-y divide-line md:hidden">
           {loading ? (
             [...Array(3)].map((_, i) => (
               <div key={i} className="animate-pulse px-4 py-4 space-y-2">
-                <div className="h-4 w-2/3 rounded bg-gray-100 dark:bg-white/8" />
-                <div className="h-5 w-20 rounded-full bg-gray-100 dark:bg-white/8" />
+                <div className="h-4 w-2/3 rounded bg-raised" />
+                <div className="h-5 w-20 rounded-full bg-raised" />
                 <div className="flex gap-4">
                   <div className="h-3 w-14 rounded bg-raised" />
                   <div className="h-3 w-14 rounded bg-raised" />
@@ -652,7 +653,7 @@ export default function BroadcastsPage() {
                     <div className="flex items-center gap-2 flex-wrap">
                       <Link
                         href={`/broadcasts/${broadcast.id}`}
-                        className="truncate text-sm font-semibold text-gray-900 hover:text-brand dark:text-white dark:hover:text-brand"
+                        className="truncate text-sm font-semibold text-ink hover:text-brand dark:hover:text-brand"
                       >
                         {broadcast.name}
                       </Link>
@@ -662,7 +663,7 @@ export default function BroadcastsPage() {
                         </span>
                       )}
                       <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium', STATUS_STYLES[broadcast.status] ?? STATUS_STYLES.DRAFT)}>
-                        <span className={cn('h-1.5 w-1.5 rounded-full', STATUS_DOTS[broadcast.status] ?? 'bg-gray-400')} />
+                        <span className={cn('h-1.5 w-1.5 rounded-full', STATUS_DOTS[broadcast.status] ?? 'bg-ink-4')} />
                         {t(`status.${broadcast.status}`, { defaultValue: broadcast.status })}
                       </span>
                       <RiskBadge canSend={(broadcast as any).preflight?.canSend} />
@@ -740,7 +741,7 @@ export default function BroadcastsPage() {
                 <SortTh k="recipientCount" label={t('table.audience', { defaultValue: 'Audience' })} className="hidden xl:table-cell" />
                 <SortTh k="progress"       label={t('table.delivery', { defaultValue: 'Delivery' })} />
                 <SortTh k="createdAt"      label={t('table.when', { defaultValue: 'When' })} className="hidden lg:table-cell" />
-                <th scope="col" className="px-3 py-4 text-end text-xs font-semibold uppercase tracking-wider text-gray-500 lg:px-5 xl:px-6 dark:text-ink-3">
+                <th scope="col" className="px-3 py-4 text-end text-xs font-semibold uppercase tracking-wider text-ink-3 lg:px-5 xl:px-6">
                   {t('table.actions')}
                 </th>
               </tr>
@@ -749,9 +750,9 @@ export default function BroadcastsPage() {
               {loading ? (
                 [...Array(3)].map((_, i) => (
                   <tr key={i} className="animate-pulse">
-                    <td className="px-3 py-4 lg:px-5 xl:px-6"><div className="h-4 w-4 rounded bg-gray-100 dark:bg-white/8" /></td>
-                    <td className="px-3 py-4 lg:px-5 xl:px-6"><div className="h-4 w-40 rounded bg-gray-100 dark:bg-white/8" /></td>
-                    <td className="px-3 py-4 lg:px-5 xl:px-6"><div className="h-5 w-20 rounded-full bg-gray-100 dark:bg-white/8" /></td>
+                    <td className="px-3 py-4 lg:px-5 xl:px-6"><div className="h-4 w-4 rounded bg-raised" /></td>
+                    <td className="px-3 py-4 lg:px-5 xl:px-6"><div className="h-4 w-40 rounded bg-raised" /></td>
+                    <td className="px-3 py-4 lg:px-5 xl:px-6"><div className="h-5 w-20 rounded-full bg-raised" /></td>
                     <td className="hidden px-3 py-4 lg:px-5 xl:table-cell xl:px-6"><div className="h-3 w-8 rounded bg-raised" /></td>
                     <td className="px-3 py-4 lg:px-5 xl:px-6"><div className="h-3 w-8 rounded bg-raised" /></td>
                     <td className="hidden px-3 py-4 lg:table-cell lg:px-5 xl:px-6"><div className="h-3 w-20 rounded bg-raised" /></td>
@@ -806,7 +807,7 @@ export default function BroadcastsPage() {
                       <div className="flex items-center gap-2">
                         <Link
                           href={`/broadcasts/${broadcast.id}`}
-                          className="truncate text-sm font-medium text-gray-900 hover:text-brand dark:text-white dark:hover:text-brand"
+                          className="truncate text-sm font-medium text-ink hover:text-brand dark:hover:text-brand"
                         >
                           {broadcast.name}
                         </Link>
@@ -829,7 +830,7 @@ export default function BroadcastsPage() {
                     <td className="px-3 py-3 lg:px-5 xl:px-6">
                       <div className="flex flex-col items-start gap-1">
                         <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium', STATUS_STYLES[broadcast.status] ?? STATUS_STYLES.DRAFT)}>
-                          <span className={cn('h-1.5 w-1.5 rounded-full', STATUS_DOTS[broadcast.status] ?? 'bg-gray-400')} />
+                          <span className={cn('h-1.5 w-1.5 rounded-full', STATUS_DOTS[broadcast.status] ?? 'bg-ink-4')} />
                           {t(`status.${broadcast.status}`, { defaultValue: broadcast.status })}
                         </span>
                         <RiskBadge canSend={(broadcast as any).preflight?.canSend} />
@@ -844,7 +845,7 @@ export default function BroadcastsPage() {
                     <td className="px-3 py-3 lg:px-5 xl:px-6">
                       <DeliveryCell broadcast={broadcast} />
                     </td>
-                    <td className="hidden px-3 py-3 text-sm text-gray-500 lg:table-cell lg:px-5 xl:px-6 dark:text-ink-3">
+                    <td className="hidden px-3 py-3 text-sm text-ink-3 lg:table-cell lg:px-5 xl:px-6">
                       <WhenCell broadcast={broadcast} now={now} />
                     </td>
                     <td className="px-3 py-3 lg:px-5 xl:px-6">
@@ -886,34 +887,34 @@ export default function BroadcastsPage() {
       </div>
 
       {/* ── Bulk action bar ── */}
-      {selectedIds.size > 0 && (
-        <div className="fixed bottom-[var(--bottom-nav-space)] sm:bottom-6 left-1/2 z-40 -translate-x-1/2 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-white dark:bg-raised px-5 py-3 shadow-[0_8px_30px_rgba(0,0,0,0.5)]">
-          <span className="text-sm font-medium text-ink">
-            {t('selectedCount', { count: selectedIds.size })}
-          </span>
-          <div className="h-5 w-px bg-gray-200 dark:bg-white/15" />
-          {showBulkConfirm ? (
-            <>
-              <span className="text-xs text-red-300">{t('deleteConfirm.title')} {selectedIds.size}?</span>
-              <button type="button" onClick={handleBulkDelete} disabled={bulkDeleting} className="btn btn-sm bg-red-600 text-white hover:bg-red-700 disabled:opacity-50">
-                {bulkDeleting ? t('status.SENDING') : t('deleteConfirm.confirm')}
-              </button>
-              <button type="button" onClick={() => setShowBulkConfirm(false)} className="btn btn-secondary btn-sm">
-                {t('deleteConfirm.cancel')}
-              </button>
-            </>
-          ) : (
-            <>
-              <button type="button" onClick={() => setShowBulkConfirm(true)} className="inline-flex items-center gap-1.5 rounded-lg bg-red-500/90 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-600 transition-colors">
-                <Trash2 className="h-3.5 w-3.5" /> {t('common:actions.bulkDelete')}
-              </button>
-              <button type="button" onClick={() => setSelectedIds(new Set())} className="btn btn-secondary btn-sm">
-                {t('common:actions.deselectAll')}
-              </button>
-            </>
-          )}
-        </div>
-      )}
+      <BulkBar
+        count={selectedIds.size}
+        label={t('selectedCount', { count: selectedIds.size })}
+        onClear={() => { setSelectedIds(new Set()); setShowBulkConfirm(false); }}
+      >
+        {showBulkConfirm ? (
+          <>
+            <button type="button" onClick={() => setShowBulkConfirm(false)} className="btn btn-ghost btn-sm rounded-full">
+              {t('deleteConfirm.cancel')}
+            </button>
+            <button type="button" onClick={handleBulkDelete} disabled={bulkDeleting} className="btn btn-destructive btn-sm rounded-full">
+              {bulkDeleting ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Trash2 aria-hidden="true" />}
+              {t('deleteConfirm.confirm')}
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" onClick={() => setSelectedIds(new Set())} className="btn btn-ghost btn-sm rounded-full" aria-label={t('common:actions.deselectAll')}>
+              <X aria-hidden="true" />
+              <span className="hidden sm:inline">{t('common:actions.deselectAll')}</span>
+            </button>
+            <button type="button" onClick={() => setShowBulkConfirm(true)} className="btn btn-destructive btn-sm rounded-full">
+              <Trash2 aria-hidden="true" />
+              {t('common:actions.bulkDelete')}
+            </button>
+          </>
+        )}
+      </BulkBar>
 
       <ConfirmRiskDialog
         open={riskConfirm !== null}
@@ -927,8 +928,6 @@ export default function BroadcastsPage() {
         }}
       />
 
-      {/* Mobile bottom-nav spacer */}
-      <div aria-hidden="true" className="h-[var(--bottom-nav-space)] sm:hidden" />
     </div>
   );
 }

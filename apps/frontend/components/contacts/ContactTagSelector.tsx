@@ -127,7 +127,7 @@ export default function ContactTagSelector({ contactId, initialTags = [], onChan
 
       {/* Dropdown — fixed list only, no inline create */}
       {open && (
-        <div className="absolute left-0 top-full z-50 mt-1 w-56 rounded-xl border border-line bg-white dark:bg-raised shadow-lg">
+        <div className="absolute left-0 top-full z-50 mt-1 w-56 rounded-xl border border-line bg-surface shadow-lg">
           {/* Search within existing tags */}
           <div className="p-2 border-b border-line">
             <div className="relative">
@@ -158,7 +158,7 @@ export default function ContactTagSelector({ contactId, initialTags = [], onChan
                 key={tag.id}
                 type="button"
                 onClick={() => { addTag(tag); setSearch(''); }}
-                className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs text-gray-700 dark:text-gray-300 hover:bg-raised transition-colors"
+                className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs text-ink-2 hover:bg-raised transition-colors"
               >
                 <span className="h-3 w-3 rounded-full shrink-0" style={{ backgroundColor: tag.color }} />
                 <span className="flex-1 truncate">{tag.name}</span>

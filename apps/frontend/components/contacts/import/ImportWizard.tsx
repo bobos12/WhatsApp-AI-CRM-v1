@@ -8,7 +8,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { api } from '../../../lib/api';
 import { cn } from '../../../lib/utils';
-import { Modal } from '../../ui/modal';
+import { Modal, ModalBody } from '../../ui/modal';
 import {
   ACCEPT_ATTRIBUTE, ImportParseError, buildErrorReport, downloadCsv, parseFile,
   type ParsedFile, type ParsedSheet,
@@ -62,7 +62,7 @@ const OUTCOME_STYLES: Record<ValidationRowResult['outcome'], { label: string; cl
   create: { label: 'New', className: 'bg-brand/15 text-brand' },
   update: { label: 'Update', className: 'bg-sky-500/15 text-sky-400' },
   merge: { label: 'Merge', className: 'bg-violet-500/15 text-violet-400' },
-  skip: { label: 'Skip', className: 'bg-gray-500/15 text-gray-400' },
+  skip: { label: 'Skip', className: 'bg-gray-500/15 text-ink-3' },
   error: { label: 'Error', className: 'bg-red-500/15 text-red-400' },
 };
 
@@ -76,7 +76,7 @@ function StepDots({ step }: { step: Step }) {
           key={index}
           className={cn(
             'h-1.5 rounded-full transition-all',
-            index === current ? 'w-6 bg-brand' : index < current ? 'w-1.5 bg-brand/50' : 'w-1.5 bg-white/15',
+            index === current ? 'w-6 bg-brand' : index < current ? 'w-1.5 bg-brand/50' : 'w-1.5 bg-line-strong',
           )}
         />
       ))}
@@ -325,7 +325,7 @@ export default function ImportWizard({ onClose, onImported }: { onClose: () => v
       }}
       className={cn(
         'flex flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed px-6 py-14 text-center transition',
-        dragging ? 'border-brand bg-brand/5' : 'border-gray-300 dark:border-white/15 bg-gray-50 dark:bg-canvas',
+        dragging ? 'border-brand bg-brand/5' : 'border-line-strong bg-raised',
       )}
     >
       <input
@@ -408,7 +408,7 @@ export default function ImportWizard({ onClose, onImported }: { onClose: () => v
             type="checkbox"
             checked={hasHeaderRow}
             onChange={(event) => void toggleHeaderRow(event.target.checked)}
-            className="h-3.5 w-3.5 rounded border-gray-300 text-brand focus:ring-brand"
+            className="h-3.5 w-3.5 rounded border-line-strong text-brand focus:ring-brand"
           />
           {t('import.hasHeader', { defaultValue: 'First row contains column names' })}
         </label>
@@ -467,7 +467,7 @@ export default function ImportWizard({ onClose, onImported }: { onClose: () => v
                             return next;
                           });
                         }}
-                        className="w-full rounded-lg border border-line bg-white dark:bg-raised px-2 py-1.5 text-xs text-ink outline-none focus:border-brand"
+                        className="w-full rounded-lg border border-line bg-surface px-2 py-1.5 text-xs text-ink outline-none focus:border-brand"
                       >
                         <option value={SKIP}>{t('import.dontImport', { defaultValue: "Don't import" })}</option>
                         {targets.map((target) => (
@@ -520,13 +520,13 @@ export default function ImportWizard({ onClose, onImported }: { onClose: () => v
                 'flex items-start gap-2.5 rounded-xl border p-3 text-left transition',
                 strategy === entry.id
                   ? 'border-brand/50 bg-brand/10'
-                  : 'border-line bg-white dark:bg-raised hover:border-gray-300 dark:hover:border-white/20',
+                  : 'border-line bg-surface hover:border-line-strong',
               )}
             >
               <span
                 className={cn(
                   'mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border',
-                  strategy === entry.id ? 'border-brand bg-brand text-brand-fg' : 'border-gray-300 dark:border-white/25',
+                  strategy === entry.id ? 'border-brand bg-brand text-brand-fg' : 'border-line-strong',
                 )}
               >
                 {strategy === entry.id && <Check className="h-2.5 w-2.5" strokeWidth={4} />}
@@ -549,7 +549,7 @@ export default function ImportWizard({ onClose, onImported }: { onClose: () => v
           ['create', stats.create], ['update', stats.update], ['merge', stats.merge],
           ['skip', stats.skip], ['error', stats.error],
         ] as const).map(([key, value]) => (
-          <div key={key} className="rounded-xl border border-line bg-white dark:bg-canvas p-3 text-center">
+          <div key={key} className="rounded-xl border border-line bg-surface p-3 text-center">
             <p className={cn('text-xl font-bold', value > 0 && key === 'error' ? 'text-red-400' : 'text-ink')}>
               {value}
             </p>
@@ -728,11 +728,11 @@ export default function ImportWizard({ onClose, onImported }: { onClose: () => v
   return (
     <Modal
       open
-      onClose={step === 'running' ? () => {} : onClose}
-      aria-label={t('import.title', { defaultValue: 'Import contacts' })}
-      overlayClassName="items-start overflow-y-auto bg-black/70 p-4"
-      className="relative mx-auto my-8 w-full max-w-3xl rounded-xl border border-line bg-surface shadow-xl"
+      onClose={onClose}
+      dismissible={step !== 'running'}
+      size="2xl"
     >
+      <ModalBody className="p-0 sm:px-0">
       <div className="flex items-center justify-between border-b border-line px-5 py-4">
         <div>
           <h2 className="text-lg font-semibold text-ink">
@@ -749,7 +749,7 @@ export default function ImportWizard({ onClose, onImported }: { onClose: () => v
               type="button"
               onClick={onClose}
               aria-label={t('import.close', { defaultValue: 'Close' })}
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-400 transition hover:bg-raised hover:text-ink"
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-3 transition hover:bg-raised hover:text-ink"
             >
               <X className="h-4 w-4" />
             </button>
@@ -761,7 +761,7 @@ export default function ImportWizard({ onClose, onImported }: { onClose: () => v
         {error && (
           <div className="mb-4 flex items-start gap-2 rounded-xl border border-red-400/30 bg-red-400/10 px-3 py-2.5">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
-            <p className="text-xs text-red-300">{error}</p>
+            <p className="text-xs text-red-600 dark:text-red-300">{error}</p>
           </div>
         )}
 
@@ -775,6 +775,7 @@ export default function ImportWizard({ onClose, onImported }: { onClose: () => v
       {footer() && (
         <div className="flex justify-end border-t border-line px-5 py-4">{footer()}</div>
       )}
+      </ModalBody>
     </Modal>
   );
 }

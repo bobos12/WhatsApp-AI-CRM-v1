@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useTranslation } from 'react-i18next';
 import { UsersRound, Plus, Pencil, Trash2, ShieldCheck, UserMinus, UserPlus } from 'lucide-react';
 import { api } from '../../../../lib/api';
-import { Modal } from '../../../../components/ui/modal';
+import { Modal, ModalHeader, ModalBody, ModalFooter } from '../../../../components/ui/modal';
 import { isManager, roleLabel } from '../../../../lib/roles';
 import { useLiveData } from '../../../../hooks/useLiveData';
 
@@ -175,7 +175,7 @@ export default function AdminTeamsPage() {
                     className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
                       team.autoAssign
                         ? 'border-brand/40 bg-brand/10 text-brand'
-                        : 'border-line bg-white dark:bg-raised text-gray-500 dark:text-gray-400 hover:bg-raised'
+                        : 'border-line bg-surface text-ink-3 hover:bg-raised'
                     }`}
                   >
                     {team.autoAssign ? t('teams.autoAssignOn') : t('teams.autoAssignOff')}
@@ -258,46 +258,38 @@ export default function AdminTeamsPage() {
       <Modal
         open={showForm}
         onClose={() => { setShowForm(false); setEditing(null); }}
-        aria-label={editing ? t('teams.form.renameTitle') : t('teams.form.createTitle')}
-        overlayClassName="bg-black/70"
-        className="w-full max-w-sm rounded-xl border border-line bg-surface p-6 shadow-pop"
+        size="sm"
       >
-          <form onSubmit={handleSubmit}>
-            <div className="flex items-center gap-3 mb-5">
-              <UsersRound className="h-5 w-5 text-amber-400" />
-              <h2 className="text-lg font-semibold text-white">{editing ? t('teams.form.renameTitle') : t('teams.form.createTitle')}</h2>
-            </div>
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-ink-3">{t('teams.form.teamName')}</label>
-              <input
-                required
-                value={teamName}
-                onChange={(e) => setTeamName(e.target.value)}
-                className="field w-full"
-                placeholder={t('teams.form.teamNamePlaceholder')}
-              />
-            </div>
-            {error && <p className="mt-3 text-xs text-red-400">{error}</p>}
-            <div className="mt-6 flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => { setShowForm(false); setEditing(null); }}
-                className="btn btn-secondary"
-              >
-                {t('teams.form.cancel')}
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="btn btn-primary disabled:opacity-50"
-              >
-                {saving ? t('teams.form.saving') : editing ? t('teams.form.rename') : t('teams.form.createTeam')}
-              </button>
-            </div>
-          </form>
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+          <ModalHeader
+            icon={UsersRound}
+            tone="brand"
+            title={editing ? t('teams.form.renameTitle') : t('teams.form.createTitle')}
+          />
+          <ModalBody>
+            <label htmlFor="team-name" className="label">{t('teams.form.teamName')}</label>
+            <input
+              id="team-name"
+              required
+              data-autofocus
+              value={teamName}
+              onChange={(e) => setTeamName(e.target.value)}
+              className="field"
+              placeholder={t('teams.form.teamNamePlaceholder')}
+              aria-invalid={!!error}
+            />
+            {error && <p role="alert" className="mt-2 text-xs font-medium text-red-600 dark:text-red-400">{error}</p>}
+          </ModalBody>
+          <ModalFooter>
+            <button type="button" onClick={() => { setShowForm(false); setEditing(null); }} className="btn btn-secondary">
+              {t('teams.form.cancel')}
+            </button>
+            <button type="submit" disabled={saving} className="btn btn-primary">
+              {saving ? t('teams.form.saving') : editing ? t('teams.form.rename') : t('teams.form.createTeam')}
+            </button>
+          </ModalFooter>
+        </form>
       </Modal>
-      {/* Mobile bottom-nav spacer */}
-      <div aria-hidden="true" className="h-[var(--bottom-nav-space)] sm:hidden" />
     </div>
   );
 }

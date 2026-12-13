@@ -51,7 +51,7 @@ function FieldInput({
         className="field w-full transition disabled:opacity-50"
       />
       {maxLength && (
-        <span className="pointer-events-none absolute end-2.5 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 dark:text-white/20">
+        <span className="pointer-events-none absolute end-2.5 top-1/2 -translate-y-1/2 text-[10px] text-ink-3">
           {value.length}/{maxLength}
         </span>
       )}
@@ -79,7 +79,7 @@ function FieldTextarea({
         className="field w-full resize-none transition"
       />
       {maxLength && (
-        <span className="pointer-events-none absolute bottom-2.5 end-2.5 text-[10px] text-gray-400 dark:text-white/20">
+        <span className="pointer-events-none absolute bottom-2.5 end-2.5 text-[10px] text-ink-3">
           {value.length}/{maxLength}
         </span>
       )}
@@ -182,7 +182,7 @@ function MediaUploader({
               'rounded-lg border px-3 py-1 text-xs transition-colors',
               mode === m
                 ? 'border-brand/40 bg-brand/10 text-brand'
-                : 'border-line text-ink-3 hover:border-gray-300 dark:hover:border-white/20',
+                : 'border-line text-ink-3 hover:border-line-strong',
             )}
           >
             {m === 'upload' ? t('interactive.upload') : t('interactive.uploadUrl')}
@@ -272,7 +272,7 @@ function HeaderEditor({
   return (
     <div className="space-y-2">
       <FieldLabel hint={t('interactive.optional')}>{t('interactive.headerLabel')}</FieldLabel>
-      <div className="flex gap-1 rounded-xl border border-line bg-gray-50 dark:bg-canvas p-1">
+      <div className="flex gap-1 rounded-xl border border-line bg-raised p-1">
         {KINDS.map(({ value, label }) => (
           <button
             key={value}
@@ -321,7 +321,7 @@ export function InteractiveValidationPanel({ content }: { content: InteractiveCo
           className={cn(
             'flex items-start gap-2 rounded-lg border px-3 py-2',
             issue.level === 'error'
-              ? 'border-red-400/20 bg-red-400/8 text-red-300'
+              ? 'border-red-400/20 bg-red-400/8 text-red-600 dark:text-red-300'
               : 'border-amber-400/20 bg-amber-400/8 text-amber-300',
           )}
         >
@@ -649,7 +649,7 @@ function CtaTab({
         />
       </div>
 
-      <div className="space-y-3 rounded-xl border border-line bg-gray-50 dark:bg-canvas p-4">
+      <div className="space-y-3 rounded-xl border border-line bg-raised p-4">
         <FieldLabel>{t('interactive.ctaButtonLabel')}</FieldLabel>
         <div className="space-y-1.5">
           <p className="text-[10px] text-ink-3">{t('interactive.ctaDisplayLabel', { max: 20 })}</p>
@@ -746,7 +746,7 @@ export default function InteractiveBuilder({ onChange }: InteractiveBuilderProps
   return (
     <div>
       {/* Tab bar */}
-      <div className="mb-5 grid grid-cols-3 gap-1 rounded-xl border border-line bg-gray-50 dark:bg-canvas p-1">
+      <div className="mb-5 grid grid-cols-3 gap-1 rounded-xl border border-line bg-raised p-1">
         {(Object.entries(TAB_LABELS) as [Tab, { label: string; description: string }][]).map(
           ([tabKey, { label, description }]) => (
             <button
@@ -760,10 +760,10 @@ export default function InteractiveBuilder({ onChange }: InteractiveBuilderProps
                   : 'text-ink-3 hover:bg-raised hover:text-ink',
               )}
             >
-              <p className={cn('text-xs font-semibold', tab === tabKey ? 'text-slate-950' : 'text-ink')}>
+              <p className={cn('text-xs font-semibold', tab === tabKey ? 'text-ink' : 'text-ink')}>
                 {label}
               </p>
-              <p className={cn('mt-0.5 text-[9px]', tab === tabKey ? 'text-slate-800' : 'text-ink-3')}>
+              <p className={cn('mt-0.5 text-[9px]', tab === tabKey ? 'text-ink' : 'text-ink-3')}>
                 {description}
               </p>
             </button>

@@ -96,7 +96,7 @@ function Metric({ label, value, sub, icon: Icon, pulse }: {
   pulse?: boolean;
 }) {
   return (
-    <div className="rounded-xl border border-gray-200 bg-white px-3.5 py-3 dark:border-white/10 dark:bg-canvas">
+    <div className="rounded-xl border border-line bg-surface px-3.5 py-3">
       <div className="flex items-center gap-1.5">
         <Icon className={cn('h-3 w-3 text-brand', pulse && 'animate-pulse')} />
         <p className="text-[10px] uppercase tracking-wider text-ink-3">{label}</p>
@@ -292,13 +292,13 @@ export default function CampaignMonitor({
             {/* The gate: why sending can or cannot happen this second. This is
                 what makes the panel track the campaign instead of the save. */}
             {gate && !gate.ok && gate.reason && (
-              <p className="mt-3 rounded-lg bg-white/60 px-3 py-2 text-xs font-medium leading-relaxed text-gray-800 dark:bg-black/20 dark:text-white/85">
+              <p className="mt-3 rounded-lg bg-white/60 px-3 py-2 text-xs font-medium leading-relaxed text-ink dark:bg-black/20">
                 {gate.reason}
               </p>
             )}
 
             {(measured || pushback > 0) && (
-              <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-gray-200/70 pt-3 text-center dark:border-white/10">
+              <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-line/70 pt-3 text-center">
                 {[
                   {
                     label: t('monitor.attempted', { defaultValue: 'Attempted' }),
@@ -318,7 +318,7 @@ export default function CampaignMonitor({
                 ].map((cell) => (
                   <div key={cell.label} className="min-w-0">
                     <dd className={cn('text-sm font-bold tabular-nums', cell.tone)}>{cell.value}</dd>
-                    <dt className="mt-0.5 text-[9px] uppercase leading-tight tracking-wide text-gray-500 break-words dark:text-ink-3">
+                    <dt className="mt-0.5 text-[9px] uppercase leading-tight tracking-wide text-ink-3 break-words">
                       {cell.label}
                     </dt>
                   </div>
@@ -373,7 +373,7 @@ export default function CampaignMonitor({
 
       {/* ── Waiting between batches ─────────────────────────────────────────── */}
       {live.nextBatchAt && status === 'SENDING' && (
-        <p className="flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-[11px] text-gray-500 dark:border-white/10 dark:bg-canvas dark:text-ink-3">
+        <p className="flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[11px] text-ink-3">
           <Clock className="h-3 w-3 shrink-0" />
           {t('monitor.waiting', {
             defaultValue: 'Pausing between batches — delivery resumes at {{time}}.',

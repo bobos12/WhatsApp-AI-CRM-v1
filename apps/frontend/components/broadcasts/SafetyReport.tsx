@@ -54,7 +54,7 @@ export default function SafetyReport({ report, compact, onApplyFix }: SafetyRepo
   // generate, must not blank the page.
   if (!report || !report.audience) {
     return (
-      <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 text-xs text-gray-500 dark:border-white/10 dark:bg-white/5 dark:text-ink-3">
+      <div className="rounded-xl border border-line bg-raised p-4 text-xs text-ink-3">
         {t('safety.noReport')}
       </div>
     );
@@ -97,9 +97,9 @@ export default function SafetyReport({ report, compact, onApplyFix }: SafetyRepo
       ))}
 
       {/* ── Audience ──────────────────────────────────────────────────────── */}
-      <div className="rounded-xl border border-gray-200 p-4 dark:border-white/10">
+      <div className="rounded-xl border border-line p-4">
         <div className="flex items-center gap-2">
-          <Users className="h-4 w-4 text-gray-400" />
+          <Users className="h-4 w-4 text-ink-3" />
           <p className="text-xs font-bold uppercase tracking-wide text-ink-3">
             {t('safety.audience')}
           </p>
@@ -118,9 +118,9 @@ export default function SafetyReport({ report, compact, onApplyFix }: SafetyRepo
       {/* ── Number + template ─────────────────────────────────────────────── */}
       {!compact && (
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-xl border border-gray-200 p-4 dark:border-white/10">
+          <div className="rounded-xl border border-line p-4">
             <div className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-gray-400" />
+              <ShieldCheck className="h-4 w-4 text-ink-3" />
               <p className="text-xs font-bold uppercase tracking-wide text-ink-3">
                 {t('safety.yourNumber')}
               </p>
@@ -148,9 +148,9 @@ export default function SafetyReport({ report, compact, onApplyFix }: SafetyRepo
             </dl>
           </div>
 
-          <div className="rounded-xl border border-gray-200 p-4 dark:border-white/10">
+          <div className="rounded-xl border border-line p-4">
             <div className="flex items-center gap-2">
-              <Info className="h-4 w-4 text-gray-400" />
+              <Info className="h-4 w-4 text-ink-3" />
               <p className="text-xs font-bold uppercase tracking-wide text-ink-3">
                 {t('safety.template')}
               </p>
@@ -258,7 +258,7 @@ function FindingRow({
           <button
             type="button"
             onClick={() => onApplyFix(finding)}
-            className="mt-2 rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-gray-900 shadow-sm transition-colors hover:bg-gray-50 dark:bg-white/10 dark:text-white dark:hover:bg-white/15"
+            className="mt-2 rounded-lg bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink shadow-sm transition-colors hover:bg-raised"
           >
             {fixLabel}
           </button>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'motion/react';
 import { useSession, signOut } from 'next-auth/react';
@@ -15,6 +15,7 @@ import { hardRefresh } from '@/lib/hard-refresh';
 import { toSimpleRole } from '@/lib/roles';
 import { useOperatorAccess } from '@/hooks/useOperatorAccess';
 import { Switch } from '@/components/ui/page';
+import { useOverlay, useOutsidePress } from '@/lib/overlay';
 
 /**
  * The account control: who you are, plus the per-person preferences (theme,
@@ -51,16 +52,11 @@ export default function AccountMenu({
   const role = isOwner ? 'PLATFORM_OWNER' : toSimpleRole(user?.role);
   const initials = name.split(/\s+/).map((p) => p[0]).join('').slice(0, 2).toUpperCase();
 
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
-  }, [open]);
+  // Escape closes the top-most overlay only; a press anywhere outside closes it.
+  useOverlay(open, () => setOpen(false), { lockScroll: false });
+  useOutsidePress(open, [ref], () => setOpen(false));
 
-  const item = 'flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] text-ink-2 transition-colors hover:bg-raised hover:text-ink';
+  const item = 'menu-item';
 
   return (
     <div className="relative" ref={ref}>
@@ -106,12 +102,13 @@ export default function AccountMenu({
         {open && (
           <motion.div
             role="menu"
-            initial={{ opacity: 0, y: up ? 6 : -6, scale: 0.98 }}
+            initial={{ opacity: 0, y: up ? 6 : -6, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: up ? 4 : -4, scale: 0.98, transition: { duration: 0.12 } }}
-            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            exit={{ opacity: 0, y: up ? 4 : -4, scale: 0.97, transition: { duration: 0.12 } }}
+            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            style={{ transformOrigin: up ? 'bottom center' : 'top right' }}
             className={cn(
-              'absolute z-50 w-64 rounded-xl bg-surface p-1 shadow-pop',
+              'menu absolute z-50 w-64',
               variant === 'nav'
                 ? (railAlways ? 'bottom-0 start-[calc(100%+8px)]'
                   : railBelowLg ? 'bottom-0 start-[calc(100%+8px)] lg:bottom-[calc(100%+6px)] lg:start-0'
@@ -119,39 +116,42 @@ export default function AccountMenu({
                 : railAlways ? 'end-0 top-[calc(100%+6px)]' : 'inset-x-0 bottom-[calc(100%+6px)] w-auto',
             )}
           >
-            <div className="px-2.5 pb-2 pt-1.5">
-              <p className="truncate text-[13px] font-semibold text-ink">{name}</p>
-              {email && <p className="truncate text-2xs text-ink-3">{email}</p>}
+            <div className="flex items-center gap-2.5 px-2.5 pb-2 pt-1.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand/12 text-[12px] font-semibold text-brand">{initials}</span>
+              <div className="min-w-0">
+                <p className="truncate text-[13px] font-semibold text-ink">{name}</p>
+                {email && <p className="truncate text-2xs text-ink-3" dir="ltr">{email}</p>}
+              </div>
             </div>
-            <div className="my-1 h-px bg-line" />
+            <div className="menu-sep" />
             <Link href="/settings" role="menuitem" onClick={() => setOpen(false)} className={item}>
-              <Settings className="h-4 w-4 text-ink-3" aria-hidden="true" />
+              <Settings aria-hidden="true" />
               {t('account.settings')}
             </Link>
-            <div className={cn(item, 'cursor-default justify-between hover:bg-transparent')}>
+            <button type="button" role="menuitemcheckbox" aria-checked={theme === 'dark'} data-no-guard onClick={toggle} className={cn(item, 'justify-between')}>
               <span className="flex items-center gap-2.5">
-                <Moon className="h-4 w-4 text-ink-3" aria-hidden="true" />
+                <Moon aria-hidden="true" />
                 {t('account.theme')}
               </span>
-              <Switch size="sm" checked={theme === 'dark'} onChange={toggle} label={t('account.theme')} />
-            </div>
+              <span className="pointer-events-none"><Switch size="sm" checked={theme === 'dark'} onChange={() => {}} label={t('account.theme')} /></span>
+            </button>
             <button type="button" role="menuitem" onClick={() => { setLanguage(language === 'en' ? 'ar' : 'en'); setOpen(false); }} className={item}>
-              <Globe className="h-4 w-4 text-ink-3" aria-hidden="true" />
+              <Globe aria-hidden="true" />
               <span className="flex-1 text-start">{language === 'en' ? 'العربية' : 'English'}</span>
               <span className="kbd">{language === 'en' ? 'AR' : 'EN'}</span>
             </button>
-            <div className="my-1 h-px bg-line" />
+            <div className="menu-sep" />
             <button type="button" role="menuitem" onClick={() => sync()} disabled={syncing} className={cn(item, 'disabled:opacity-60')}>
-              <RefreshCw className={cn('h-4 w-4 text-ink-3', syncing && 'animate-spin')} aria-hidden="true" />
+              <RefreshCw className={cn(syncing && 'animate-spin')} aria-hidden="true" />
               {syncing ? tCommon('header.syncing') : t('account.sync')}
             </button>
             <button type="button" role="menuitem" onClick={() => { void hardRefresh(); }} className={item}>
-              <RotateCw className="h-4 w-4 text-ink-3" aria-hidden="true" />
+              <RotateCw aria-hidden="true" />
               {t('account.refresh')}
             </button>
-            <div className="my-1 h-px bg-line" />
-            <button type="button" role="menuitem" onClick={() => void releaseDeviceAndSignOut(signOut)} className={cn(item, 'text-red-600 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-500/10')}>
-              <LogOut className="h-4 w-4" aria-hidden="true" />
+            <div className="menu-sep" />
+            <button type="button" role="menuitem" onClick={() => void releaseDeviceAndSignOut(signOut)} className={cn(item, 'menu-item-danger')}>
+              <LogOut aria-hidden="true" />
               {t('account.signOut')}
             </button>
           </motion.div>

@@ -18,6 +18,8 @@ import NotificationBell from '../notifications/NotificationBell';
 import AccountMenu from './AccountMenu';
 import { visibleGroups, isActive, type NavItem, type LiveKey } from './nav-config';
 import { openCommandPalette } from './CommandPalette';
+import { Tip } from '../ui/tooltip';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 
 const COLLAPSE_KEY = 'nx-sidebar-collapsed';
 
@@ -60,6 +62,9 @@ export default function Sidebar() {
 
   // Label visibility: hidden on the tablet rail; on lg+ shown unless collapsed.
   const wide = !collapsed;
+  const large = useMediaQuery('(min-width: 1024px)');
+  // Icon-only (rail): every item needs a real tooltip to name it.
+  const rail = !large || collapsed;
   const label = cn('hidden truncate', wide && 'lg:block');
 
   function Item({ item }: { item: NavItem }) {
@@ -68,12 +73,13 @@ export default function Sidebar() {
     const name = t(`nav.${item.key}`);
     return (
       <li>
+        <Tip label={name} disabled={!rail}>
         <Link
           href={item.href}
           aria-current={active ? 'page' : undefined}
-          title={name}
+          aria-label={rail ? name : undefined}
           className={cn(
-            'group relative flex h-9 items-center justify-center gap-3 rounded-lg px-2.5 text-[13px] font-medium outline-none transition-colors duration-fast',
+            'group relative flex h-9 items-center justify-center gap-3 rounded-[10px] px-2.5 text-[13px] font-medium outline-none transition-colors duration-fast active:scale-[0.98]',
             'focus-visible:ring-2 focus-visible:ring-brand-400/60',
             wide && 'lg:justify-start',
             active ? 'text-nav-ink' : 'text-nav-muted hover:bg-nav-hover hover:text-nav-ink',
@@ -83,7 +89,7 @@ export default function Sidebar() {
             <motion.span
               layoutId="nav-active"
               aria-hidden="true"
-              className="absolute inset-0 rounded-lg bg-nav-hover ring-1 ring-inset ring-white/[0.06]"
+              className="absolute inset-0 rounded-[10px] bg-gradient-to-r from-brand-400/[0.16] to-white/[0.04] ring-1 ring-inset ring-white/[0.07] rtl:bg-gradient-to-l"
               transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 40 }}
             >
               <span className="absolute inset-y-2 start-0 w-[3px] rounded-e-full bg-brand-400" />
@@ -108,6 +114,7 @@ export default function Sidebar() {
             </>
           )}
         </Link>
+        </Tip>
       </li>
     );
   }
@@ -144,7 +151,7 @@ export default function Sidebar() {
         </Link>
         <div className={cn('ms-auto hidden items-center gap-0.5', wide && 'lg:flex')}>
           <NotificationBell placement="nav" />
-          <button type="button" onClick={toggleCollapsed} aria-label={t('collapse')} title={t('collapse')} className="flex h-8 w-8 items-center justify-center rounded-lg text-nav-muted transition-colors hover:bg-nav-hover hover:text-nav-ink">
+          <button type="button" onClick={toggleCollapsed} aria-label={t('collapse')} className="flex h-8 w-8 items-center justify-center rounded-lg text-nav-muted transition-colors hover:bg-nav-hover hover:text-nav-ink">
             <PanelLeftClose className="h-4 w-4 icon-mirror" aria-hidden="true" />
           </button>
         </div>
@@ -153,7 +160,7 @@ export default function Sidebar() {
       {/* Rail: notifications and the expand toggle stack under the logo. */}
       <div className={cn('flex flex-col items-center gap-1 pb-2', wide && 'lg:hidden')}>
         {collapsed && (
-          <button type="button" onClick={toggleCollapsed} aria-label={t('expand')} title={t('expand')} className="hidden h-8 w-8 items-center justify-center rounded-lg text-nav-muted transition-colors hover:bg-nav-hover hover:text-nav-ink lg:flex">
+          <button type="button" onClick={toggleCollapsed} aria-label={t('expand')} className="hidden h-8 w-8 items-center justify-center rounded-lg text-nav-muted transition-colors hover:bg-nav-hover hover:text-nav-ink lg:flex">
             <PanelLeftOpen className="h-4 w-4 icon-mirror" aria-hidden="true" />
           </button>
         )}
@@ -162,12 +169,13 @@ export default function Sidebar() {
 
       {/* Search / command palette */}
       <div className="px-3 pb-2">
+        <Tip label={t('search')} disabled={!rail}>
         <button
           type="button"
           onClick={openCommandPalette}
-          title={t('search')}
+          aria-label={t('search')}
           className={cn(
-            'flex h-9 w-full items-center justify-center gap-2.5 rounded-lg border border-nav-line bg-white/[0.03] px-2.5 text-[13px] text-nav-muted',
+            'flex h-9 w-full items-center justify-center gap-2.5 rounded-[10px] border border-nav-line bg-white/[0.03] px-2.5 text-[13px] text-nav-muted',
             'transition-colors hover:border-white/15 hover:text-nav-ink',
             wide && 'lg:justify-start',
           )}
@@ -176,6 +184,7 @@ export default function Sidebar() {
           <span className={cn('flex-1 text-start', label)}>{t('search')}</span>
           <kbd className={cn('hidden rounded border border-nav-line px-1 font-mono text-[10px] text-nav-muted', wide && 'lg:inline')}>⌘K</kbd>
         </button>
+        </Tip>
       </div>
 
       {/* Navigation */}
@@ -195,18 +204,20 @@ export default function Sidebar() {
             </ul>
           </div>
         ))}
+        <Tip label={t('askAi')} disabled={!rail}>
         <button
           type="button"
           onClick={() => document.dispatchEvent(new CustomEvent('toggle-crm-assistant'))}
-          title={t('askAi')}
+          aria-label={t('askAi')}
           className={cn(
-            'mt-5 flex h-9 w-full items-center justify-center gap-3 rounded-lg px-2.5 text-[13px] font-medium text-nav-muted transition-colors hover:bg-nav-hover hover:text-nav-ink',
+            'mt-5 flex h-9 w-full items-center justify-center gap-3 rounded-[10px] px-2.5 text-[13px] font-medium text-nav-muted transition-colors hover:bg-nav-hover hover:text-nav-ink',
             wide && 'lg:justify-start',
           )}
         >
           <Sparkles className="h-[18px] w-[18px] shrink-0 text-brand-400" strokeWidth={1.9} aria-hidden="true" />
           <span className={cn('flex-1 text-start', label)}>{t('askAi')}</span>
         </button>
+        </Tip>
       </nav>
 
       {/* Footer: connection, account */}

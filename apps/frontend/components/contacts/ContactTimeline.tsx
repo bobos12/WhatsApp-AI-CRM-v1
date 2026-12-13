@@ -87,7 +87,7 @@ export default function ContactTimeline({ contactId }: Props) {
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-baseline gap-2">
-                <span className="text-xs font-semibold text-gray-700 dark:text-gray-300">{cfg.label}</span>
+                <span className="text-xs font-semibold text-ink-2">{cfg.label}</span>
                 <span className="flex items-center gap-1 text-[11px] text-ink-4">
                   <Clock className="h-3 w-3" />
                   {formatRelative(event.at)}

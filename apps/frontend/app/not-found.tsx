@@ -7,8 +7,8 @@ import { Home, MessageCircle } from 'lucide-react';
  */
 export default function NotFound() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-50 px-4 dark:bg-canvas">
-      <div className="w-full max-w-md rounded-xl border border-gray-200 bg-white p-8 text-center shadow-sm dark:border-white/10 dark:bg-surface">
+    <div className="flex min-h-screen items-center justify-center bg-raised px-4">
+      <div className="w-full max-w-md rounded-xl border border-line bg-surface p-8 text-center shadow-sm">
         <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-xl bg-brand shadow-[0_4px_20px_rgba(37,211,102,0.25)]">
           <MessageCircle className="h-7 w-7 text-white" fill="white" strokeWidth={0} />
         </div>

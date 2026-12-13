@@ -35,11 +35,11 @@ export function DataTableBulkBar<TData>({
 
   return (
     <div className="fixed bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-3 rounded-xl border border-line bg-raised px-5 py-3 shadow-xl z-40">
-      <span className="text-sm font-medium text-white">
+      <span className="text-sm font-medium text-ink">
         {selectedCount} row{selectedCount !== 1 ? 's' : ''} selected
       </span>
 
-      <div className="h-6 w-px bg-white/10" />
+      <div className="h-6 w-px bg-line" />
 
       {onBulkDelete && (
         <Button

@@ -29,7 +29,7 @@ export default function LanguageSwitcher({ variant = 'compact', className }: Lan
               'flex items-center gap-3 rounded-xl border px-4 py-3 text-start transition-all duration-150',
               language === lang.code
                 ? 'border-brand/50 bg-brand/10 text-brand'
-                : 'border-gray-200 bg-white text-gray-700 hover:border-brand/30 hover:bg-brand/5',
+                : 'border-line bg-surface text-ink-2 hover:border-brand/30 hover:bg-brand/5',
               'dark:border-white/10 dark:bg-white/5 dark:text-white',
               language === lang.code && 'dark:border-brand/40 dark:bg-brand/15 dark:text-brand',
             )}
@@ -65,7 +65,7 @@ export default function LanguageSwitcher({ variant = 'compact', className }: Lan
         title={`Switch to ${next.nativeLabel}`}
         className={cn(
           'flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors duration-150',
-          'border-gray-200 bg-white text-gray-600 hover:border-brand/30 hover:bg-brand/5 hover:text-brand',
+          'border-line bg-surface text-ink-2 hover:border-brand/30 hover:bg-brand/5 hover:text-brand',
           'dark:border-white/5 dark:bg-white/5 dark:text-ink-3 dark:hover:border-brand/30 dark:hover:bg-brand/10 dark:hover:text-brand',
           className,
         )}
@@ -86,7 +86,7 @@ export default function LanguageSwitcher({ variant = 'compact', className }: Lan
       aria-label={`Switch to ${next.nativeLabel}`}
       className={cn(
         'rounded-lg border p-2 transition-colors duration-150',
-        'border-gray-200 bg-white text-gray-500 hover:bg-gray-50 hover:text-brand',
+        'border-line bg-surface text-ink-3 hover:bg-raised hover:text-brand',
         'dark:border-white/5 dark:bg-transparent dark:text-ink-3 dark:hover:bg-white/8 dark:hover:text-brand',
         className,
       )}

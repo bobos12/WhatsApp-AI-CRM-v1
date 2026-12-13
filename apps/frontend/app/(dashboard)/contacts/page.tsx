@@ -6,7 +6,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import {
   Plus, Upload, Search, Users2, Filter, X, BriefcaseBusiness,
   CheckSquare, MessageSquare, PlusCircle, SlidersHorizontal,
-  Trash2, CalendarRange, UserCheck, Tag as TagIcon, StickyNote, Check, Download,
+  Trash2, CalendarRange, UserCheck, Tag as TagIcon, StickyNote, Check, Download, Pencil, Loader2,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import ContactsTable, { type ContactSortKey } from '../../../components/contacts/ContactsTable';
@@ -31,12 +31,15 @@ import {
   EMPTY_FILTER,
   type AudienceFilter,
 } from '../../../lib/audience-filter';
-import { Modal } from '../../../components/ui/modal';
+import { Modal, ModalHeader, ModalBody } from '../../../components/ui/modal';
+import { Copyable } from '../../../components/ui/copy';
+import { Segmented } from '../../../components/ui/segmented';
 import { cn } from '../../../lib/utils';
 import { AnimatePresence, motion } from 'motion/react';
 import { PageHeader, SearchField } from '../../../components/ui/page';
 import { peek, remember } from '@/lib/api-cache';
 import { useLiveData } from '../../../hooks/useLiveData';
+import { BulkBar } from '../../../components/ui/bulk-bar';
 
 interface ContactTagRef {
   tag: { id: string; name: string; color: string };
@@ -55,6 +58,16 @@ interface Contact {
   customFields?: (CustomFieldValues & { avatarUrl?: string | null }) | null;
 }
 
+/** One label/value line in the contact drawer. */
+function DetailRow({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-4 px-3.5 py-2.5">
+      <dt className="shrink-0 pt-px text-xs text-ink-3">{label}</dt>
+      <dd className="min-w-0 break-words text-end text-[13px] text-ink">{children}</dd>
+    </div>
+  );
+}
+
 /** A contact is "saved" when it carries a real name — vs. an unknown WhatsApp number. */
 const isSavedContact = (c: Contact) => !!(c.name && c.name.trim());
 
@@ -70,10 +83,10 @@ function FilterToggle({
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        'inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-sm font-medium transition-colors',
+        'inline-flex h-9 items-center gap-1.5 rounded-control border px-3 text-[13px] font-medium transition-colors active:scale-[0.98]',
         active
           ? 'border-brand/40 bg-brand/10 text-brand'
-          : 'border-line bg-white dark:bg-raised text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/10',
+          : 'border-line bg-surface text-ink-2 hover:border-line-strong hover:bg-raised hover:text-ink',
       )}
     >
       {active ? <Check className="h-3.5 w-3.5" /> : icon}
@@ -334,19 +347,7 @@ export default function ContactsPage() {
     }
   };
 
-  useEffect(() => {
-    if (!selectedContact && !showForm) return;
-    const handler = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setSelectedContact(null);
-        setDetails(null);
-        setShowForm(false);
-        setEditingContact(null);
-      }
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [selectedContact, showForm]);
+  const closeDetails = () => { setSelectedContact(null); setDetails(null); };
 
   // ─── Derived helpers ──────────────────────────────────────────────────────
 
@@ -417,25 +418,16 @@ export default function ContactsPage() {
       <div className="panel overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 border-b border-line p-3">
           {/* Saved / unsaved — the quick filter people reach for first */}
-          <div className="seg max-w-full overflow-x-auto scrollbar-none">
-            {([
-              { key: 'all', label: t('segments.all'), count: segmentCounts.all },
-              { key: 'saved', label: t('segments.saved'), count: segmentCounts.saved },
-              { key: 'unsaved', label: t('segments.unsaved'), count: segmentCounts.unsaved },
-            ] as const).map(({ key, label, count }) => (
-              <button
-                key={key}
-                type="button"
-                data-active={segment === key}
-                onClick={() => { setSegment(key); setPage(1); }}
-                title={key === 'saved' ? t('segments.savedHint') : key === 'unsaved' ? t('segments.unsavedHint') : undefined}
-                className="seg-item"
-              >
-                {label}
-                <span className="tabular-nums text-ink-4">{count}</span>
-              </button>
-            ))}
-          </div>
+          <Segmented
+            aria-label={t('segments.all')}
+            value={segment}
+            onChange={(v) => { setSegment(v); setPage(1); }}
+            options={[
+              { value: 'all', label: t('segments.all'), count: segmentCounts.all },
+              { value: 'saved', label: t('segments.saved'), count: segmentCounts.saved },
+              { value: 'unsaved', label: t('segments.unsaved'), count: segmentCounts.unsaved },
+            ]}
+          />
           <SearchField value={search} onChange={setSearch} placeholder={t('searchPlaceholder')} className="min-w-[200px] flex-1" />
           <button
             type="button"
@@ -605,56 +597,36 @@ export default function ContactsPage() {
         )}
       </div>
 
-      {/* ── Bulk action bar ── */}
-      {selectedIds.size > 0 && (
-        <div className="fixed bottom-[var(--bottom-nav-space)] sm:bottom-6 left-1/2 z-40 -translate-x-1/2 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-raised px-5 py-3 shadow-[0_8px_30px_rgba(0,0,0,0.5)]">
-          <span className="text-sm font-medium text-white">
-            {t('bulkActions.selected', { count: selectedIds.size })}
-          </span>
-          <div className="h-5 w-px bg-white/15" />
-          {showBulkConfirm ? (
-            <>
-              <span className="text-xs text-red-300">{t('deleteBulk', { count: selectedIds.size })}</span>
-              <button
-                type="button"
-                onClick={handleBulkDelete}
-                disabled={bulkDeleting}
-                className="btn btn-sm bg-red-600 text-white hover:bg-red-700 disabled:opacity-50"
-              >
-                {bulkDeleting ? '…' : t('yesDelete')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowBulkConfirm(false)}
-                className="rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-ink-3 hover:bg-white/10 transition-colors"
-              >
-                {tc('actions.cancel')}
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                onClick={() => setShowBulkConfirm(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-red-500/90 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-600 transition-colors"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                {t('bulkActions.delete')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedIds(new Set())}
-                className="rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-ink-3 hover:bg-white/10 transition-colors"
-              >
-                {tc('actions.deselectAll')}
-              </button>
-            </>
-          )}
-        </div>
-      )}
+      {/* ── Bulk action bar: floats over the list until the selection is cleared ── */}
+      <BulkBar
+        count={selectedIds.size}
+        label={t('bulkActions.selected', { count: selectedIds.size })}
+        onClear={() => { setSelectedIds(new Set()); setShowBulkConfirm(false); }}
+      >
+        {showBulkConfirm ? (
+          <>
+            <button type="button" onClick={() => setShowBulkConfirm(false)} className="btn btn-ghost btn-sm rounded-full">
+              {tc('actions.cancel')}
+            </button>
+            <button type="button" onClick={handleBulkDelete} disabled={bulkDeleting} className="btn btn-destructive btn-sm rounded-full">
+              {bulkDeleting ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Trash2 aria-hidden="true" />}
+              {t('yesDelete')}
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" onClick={() => setSelectedIds(new Set())} className="btn btn-ghost btn-sm rounded-full" aria-label={tc('actions.deselectAll')}>
+              <X aria-hidden="true" />
+              <span className="hidden sm:inline">{tc('actions.deselectAll')}</span>
+            </button>
+            <button type="button" onClick={() => setShowBulkConfirm(true)} className="btn btn-destructive btn-sm rounded-full">
+              <Trash2 aria-hidden="true" />
+              {t('bulkActions.delete')}
+            </button>
+          </>
+        )}
+      </BulkBar>
 
-      {/* Mobile bottom-nav spacer */}
-      <div aria-hidden="true" className="h-[var(--bottom-nav-space)] sm:hidden" />
 
       {/* ── Create / Edit modal (ContactForm renders its own accessible Modal) ── */}
       {showForm && (
@@ -673,191 +645,151 @@ export default function ContactsPage() {
       )}
 
       {/* ── Contact detail drawer ── */}
-      {selectedContact && (
-        <Modal
-          open
-          onClose={() => { setSelectedContact(null); setDetails(null); }}
-          aria-label={t('contactDetails')}
-          overlayClassName="items-stretch justify-end p-0 bg-black/60"
-          className="h-full w-full max-w-xl overflow-y-auto border-l border-line bg-canvas p-6 shadow-pop"
-        >
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="text-xs uppercase tracking-wider text-brand/70">{t('contactDetails')}</p>
-                <h2 className="mt-2 text-2xl font-semibold text-white">
-                  {selectedContact.name
-                    ? <bdi>{selectedContact.name}</bdi>
-                    : <span dir="ltr">{'‎'}{selectedContact.phone}</span>}
-                </h2>
-                <p className="mt-1 text-sm text-ink-3" dir="ltr">{'‎'}{selectedContact.phone}</p>
-              </div>
+      <Modal open={!!selectedContact} onClose={closeDetails} variant="drawer" size="lg">
+        {selectedContact && (
+          <>
+            <ModalHeader
+              title={selectedContact.name
+                ? <bdi>{selectedContact.name}</bdi>
+                : <span dir="ltr">{'\u200E'}{selectedContact.phone}</span>}
+              description={<Copyable value={selectedContact.phone} label={tc('labels.phone')} mono>{'\u200E'}{selectedContact.phone}</Copyable>}
+            />
+
+            {/* The things people open a contact to do, one tap each. */}
+            <div className="flex shrink-0 gap-2 overflow-x-auto px-5 pb-3 scrollbar-none sm:px-6">
               <button
                 type="button"
-                onClick={() => { setSelectedContact(null); setDetails(null); }}
-                className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white hover:bg-white/10 transition-colors"
+                onClick={() => { router.push(`/conversations?phone=${encodeURIComponent(selectedContact.phone)}`); }}
+                className="btn btn-primary"
               >
-                {tc('actions.close')}
+                <MessageSquare aria-hidden="true" />
+                {t('openConversation')}
               </button>
+              <button
+                type="button"
+                onClick={() => { const c = selectedContact; closeDetails(); setEditingContact(c); setShowForm(true); }}
+                className="btn btn-secondary"
+              >
+                <Pencil aria-hidden="true" />
+                {tc('actions.edit')}
+              </button>
+              <Link href={`/deals?contactId=${encodeURIComponent(selectedContact.id)}`} className="btn btn-secondary">
+                <BriefcaseBusiness aria-hidden="true" />
+                {t('newDeal')}
+              </Link>
+              <Link href={`/tasks?contactId=${encodeURIComponent(selectedContact.id)}`} className="btn btn-secondary">
+                <CheckSquare aria-hidden="true" />
+                {t('newTask')}
+              </Link>
             </div>
 
-            <div className="mt-4 flex gap-1 border-b border-white/10">
-              {(['overview', 'timeline', 'tags'] as const).map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => setDetailTab(tab)}
-                  className={cn(
-                    'border-b-2 px-3 py-2 text-sm font-medium transition-colors',
-                    detailTab === tab
-                      ? 'border-brand text-brand'
-                      : 'border-transparent text-ink-3 hover:text-white',
-                  )}
-                >
-                  {TAB_LABELS[tab]}
-                </button>
-              ))}
+            <div className="shrink-0 border-b border-line px-5 pb-3 sm:px-6">
+              <Segmented
+                size="sm"
+                value={detailTab}
+                onChange={setDetailTab}
+                options={(['overview', 'timeline', 'tags'] as const).map((tab) => ({ value: tab, label: TAB_LABELS[tab] }))}
+              />
             </div>
 
-            {detailTab === 'tags' && (
-              <div className="mt-6">
-                <p className="mb-3 text-sm font-semibold text-white">{tc('labels.tags')}</p>
-                <ContactTagSelector contactId={selectedContact.id} />
-              </div>
-            )}
+            <ModalBody className="pt-4">
+              {detailTab === 'tags' && <ContactTagSelector contactId={selectedContact.id} />}
 
-            {detailTab === 'timeline' && (
-              <div className="mt-6">
-                <ContactTimeline contactId={selectedContact.id} />
-              </div>
-            )}
+              {detailTab === 'timeline' && <ContactTimeline contactId={selectedContact.id} />}
 
-            {detailTab === 'overview' && (
-              loadingDetails ? (
-                <div className="mt-8 rounded-xl border border-white/10 bg-white/5 p-4 text-ink-3">
-                  {t('loadingDetails')}
-                </div>
-              ) : (
-                <div className="mt-6 space-y-6">
-                  {/* Built-in profile fields plus every custom field the business defined. */}
-                  <section className="rounded-xl border border-white/10 bg-white/5 p-4">
-                    <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-white">
-                      <UserCheck className="h-4 w-4 text-brand" />
-                      {t('profileSection', { defaultValue: 'Profile' })}
-                    </div>
-                    <dl className="space-y-2.5">
-                      {[
-                        { label: t('form.email', { defaultValue: 'Email' }), value: details?.contact.email },
-                        { label: t('form.company', { defaultValue: 'Company' }), value: details?.contact.company },
-                        { label: t('form.notes'), value: details?.contact.notes },
-                      ].map(({ label, value }) => (
-                        <div key={label} className="flex items-start justify-between gap-4">
-                          <dt className="shrink-0 text-xs text-ink-3">{label}</dt>
-                          <dd className="min-w-0 break-words text-end text-sm text-white">{value || '—'}</dd>
-                        </div>
-                      ))}
+              {detailTab === 'overview' && (
+                loadingDetails ? (
+                  <div className="space-y-3" aria-busy="true">
+                    {[0, 1, 2, 3].map((i) => <div key={i} className="skeleton h-9 rounded-[10px]" />)}
+                  </div>
+                ) : (
+                  <div className="space-y-6">
+                    {/* Built-in profile fields plus every custom field the business defined. */}
+                    <section>
+                      <h3 className="eyebrow mb-2 flex items-center gap-1.5"><UserCheck className="h-3.5 w-3.5" aria-hidden="true" />{t('profileSection', { defaultValue: 'Profile' })}</h3>
+                      <dl className="divide-y divide-line overflow-hidden rounded-[12px] border border-line">
+                        <DetailRow label={tc('labels.phone')}>
+                          <Copyable value={selectedContact.phone} label={tc('labels.phone')} mono>{'\u200E'}{selectedContact.phone}</Copyable>
+                        </DetailRow>
+                        <DetailRow label={t('form.email', { defaultValue: 'Email' })}>
+                          <Copyable value={details?.contact.email} label={t('form.email', { defaultValue: 'Email' })} mono />
+                        </DetailRow>
+                        <DetailRow label={t('form.company', { defaultValue: 'Company' })}>{details?.contact.company || <span className="text-ink-4">—</span>}</DetailRow>
+                        <DetailRow label={t('form.notes')}>
+                          {details?.contact.notes ? <span className="whitespace-pre-wrap">{details.contact.notes}</span> : <span className="text-ink-4">—</span>}
+                        </DetailRow>
+                        {customFieldDefs.map((definition) => (
+                          <DetailRow key={definition.id} label={definition.label}>
+                            {formatFieldValue(definition, details?.contact.customFields?.[definition.key]) || <span className="text-ink-4">—</span>}
+                          </DetailRow>
+                        ))}
+                      </dl>
+                      {customFieldDefs.length === 0 && (
+                        <Link href="/settings/custom-fields" className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-brand hover:underline">
+                          <SlidersHorizontal className="h-3 w-3" aria-hidden="true" />
+                          {t('addCustomFields', { defaultValue: 'Add custom fields' })}
+                        </Link>
+                      )}
+                    </section>
 
-                      {customFieldDefs.map((definition) => (
-                        <div key={definition.id} className="flex items-start justify-between gap-4">
-                          <dt className="shrink-0 text-xs text-ink-3">{definition.label}</dt>
-                          <dd className="min-w-0 break-words text-end text-sm text-white">
-                            {formatFieldValue(definition, details?.contact.customFields?.[definition.key])}
-                          </dd>
-                        </div>
-                      ))}
-                    </dl>
+                    <section>
+                      <h3 className="eyebrow mb-2 flex items-center gap-1.5"><BriefcaseBusiness className="h-3.5 w-3.5" aria-hidden="true" />{t('dealsSection')}</h3>
+                      {details?.deals?.length ? (
+                        <ul className="divide-y divide-line overflow-hidden rounded-[12px] border border-line">
+                          {details.deals.map((deal) => (
+                            <li key={deal.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                              <div className="min-w-0">
+                                <p className="truncate text-[13px] font-medium text-ink">{deal.title}</p>
+                                <p className="text-2xs text-ink-3">{deal.stage}</p>
+                              </div>
+                              <span className="shrink-0 text-[13px] font-semibold tabular-nums text-ink">${Number(deal.value || 0).toLocaleString()}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : <p className="text-[13px] text-ink-3">{t('noDeals')}</p>}
+                    </section>
 
-                    {customFieldDefs.length === 0 && (
-                      <Link
-                        href="/settings/custom-fields"
-                        className="mt-3 inline-flex items-center gap-1.5 text-xs text-brand hover:underline"
-                      >
-                        <SlidersHorizontal className="h-3 w-3" />
-                        {t('addCustomFields', { defaultValue: 'Add custom fields' })}
-                      </Link>
-                    )}
-                  </section>
+                    <section>
+                      <h3 className="eyebrow mb-2 flex items-center gap-1.5"><CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />{t('tasksSection')}</h3>
+                      {details?.tasks?.length ? (
+                        <ul className="divide-y divide-line overflow-hidden rounded-[12px] border border-line">
+                          {details.tasks.map((task) => (
+                            <li key={task.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                              <p className="min-w-0 truncate text-[13px] font-medium text-ink">{task.title}</p>
+                              <span className="shrink-0 text-2xs text-ink-3">
+                                {task.status}{task.dueDate ? ` · ${new Date(task.dueDate).toLocaleDateString()}` : ''}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : <p className="text-[13px] text-ink-3">{t('noTasks')}</p>}
+                    </section>
 
-                  <section className="rounded-xl border border-white/10 bg-white/5 p-4">
-                    <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-white">
-                      <BriefcaseBusiness className="h-4 w-4 text-orange-400" />
-                      {t('dealsSection')}
-                    </div>
-                    <div className="mb-3">
-                      <Link
-                        href={`/deals?contactId=${encodeURIComponent(selectedContact.id)}`}
-                        className="btn btn-primary btn-sm inline-flex"
-                      >
-                        <PlusCircle className="mr-1.5 h-3.5 w-3.5" />
-                        {t('newDeal')}
-                      </Link>
-                    </div>
-                    <div className="space-y-2">
-                      {(details?.deals || []).map((deal) => (
-                        <div key={deal.id} className="rounded-lg border border-white/10 bg-white/5 p-3">
-                          <p className="font-medium text-white">{deal.title}</p>
-                          <p className="text-sm text-ink-3">{deal.stage} · ${Number(deal.value || 0).toLocaleString()}</p>
-                        </div>
-                      ))}
-                      {!details?.deals?.length && <p className="text-sm text-ink-3">{t('noDeals')}</p>}
-                    </div>
-                  </section>
-
-                  <section className="rounded-xl border border-white/10 bg-white/5 p-4">
-                    <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-white">
-                      <CheckSquare className="h-4 w-4 text-brand" />
-                      {t('tasksSection')}
-                    </div>
-                    <div className="mb-3">
-                      <Link
-                        href={`/tasks?contactId=${encodeURIComponent(selectedContact.id)}`}
-                        className="inline-flex items-center rounded-full bg-cyan-400 px-3 py-1.5 text-xs font-semibold text-slate-950"
-                      >
-                        <PlusCircle className="mr-1.5 h-3.5 w-3.5" />
-                        {t('newTask')}
-                      </Link>
-                    </div>
-                    <div className="space-y-2">
-                      {(details?.tasks || []).map((task) => (
-                        <div key={task.id} className="rounded-xl border border-white/10 bg-slate-950/60 p-3">
-                          <p className="font-medium text-white">{task.title}</p>
-                          <p className="text-sm text-slate-400">
-                            {task.status}{task.dueDate ? ` · ${new Date(task.dueDate).toLocaleDateString()}` : ''}
-                          </p>
-                        </div>
-                      ))}
-                      {!details?.tasks?.length && <p className="text-sm text-slate-400">{t('noTasks')}</p>}
-                    </div>
-                  </section>
-
-                  <section className="rounded-xl border border-white/10 bg-white/5 p-4">
-                    <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-white">
-                      <MessageSquare className="h-4 w-4 text-emerald-300" />
-                      {t('conversationsSection')}
-                    </div>
-                    <div className="mb-3">
-                      <button
-                        type="button"
-                        onClick={() => { router.push(`/conversations?phone=${encodeURIComponent(selectedContact.phone)}`); }}
-                        className="inline-flex items-center rounded-full bg-emerald-400 px-3 py-1.5 text-xs font-semibold text-slate-950"
-                      >
-                        {t('openConversation')}
-                      </button>
-                    </div>
-                    <div className="space-y-2">
-                      {(details?.conversations || []).map((conversation) => (
-                        <div key={conversation.id} className="rounded-xl border border-white/10 bg-slate-950/60 p-3">
-                          <p className="font-medium text-white">{conversation.status}</p>
-                          <p className="text-sm text-slate-400">{conversation.lastMessage || 'No last message'}</p>
-                        </div>
-                      ))}
-                      {!details?.conversations?.length && <p className="text-sm text-slate-400">{t('noLinkedConversations')}</p>}
-                    </div>
-                  </section>
-                </div>
-              )
-            )}
-        </Modal>
-      )}
+                    <section>
+                      <h3 className="eyebrow mb-2 flex items-center gap-1.5"><MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />{t('conversationsSection')}</h3>
+                      {details?.conversations?.length ? (
+                        <ul className="divide-y divide-line overflow-hidden rounded-[12px] border border-line">
+                          {details.conversations.map((conversation) => (
+                            <li key={conversation.id}>
+                              <Link
+                                href={`/conversations?conversationId=${encodeURIComponent(conversation.id)}`}
+                                className="flex items-center justify-between gap-3 px-3.5 py-2.5 transition-colors hover:bg-raised"
+                              >
+                                <p className="min-w-0 truncate text-[13px] text-ink-2">{conversation.lastMessage || '—'}</p>
+                                <span className="chip chip-neutral">{conversation.status}</span>
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : <p className="text-[13px] text-ink-3">{t('noLinkedConversations')}</p>}
+                    </section>
+                  </div>
+                )
+              )}
+            </ModalBody>
+          </>
+        )}
+      </Modal>
     </div>
   );
 }

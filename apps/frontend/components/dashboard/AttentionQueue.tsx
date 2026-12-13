@@ -126,7 +126,7 @@ export default function AttentionQueue({ onSummary }: { onSummary?: (s: { waitin
                   </span>
                   <span className={cn(
                     'btn btn-sm shrink-0',
-                    unread ? 'btn-primary' : 'btn-secondary opacity-0 transition-opacity group-hover:opacity-100 max-sm:hidden',
+                    unread ? 'btn-primary' : 'btn-secondary transition-opacity max-sm:hidden [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100',
                   )}>
                     <CornerUpLeft aria-hidden="true" className="icon-mirror" />
                     <span className="hidden sm:inline">{t('today.queue.reply')}</span>

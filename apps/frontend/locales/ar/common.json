@@ -271,5 +271,16 @@
     "placeholder": "رقم الجوال",
     "required": "أدخل رقم الجوال.",
     "invalidFor": "ليس رقمًا صحيحًا في {{country}}. تحقق من الخانات أو الدولة."
+  },
+  "copy": {
+    "copy": "نسخ",
+    "copyValue": "نسخ {{label}}",
+    "copied": "تم النسخ",
+    "copiedValue": "تم نسخ {{label}}",
+    "failed": "تعذّر النسخ — حدّد النص وانسخه يدويًا."
+  },
+  "overlay": {
+    "close": "إغلاق",
+    "dismiss": "إخفاء"
   }
 }

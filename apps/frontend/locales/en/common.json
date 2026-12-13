@@ -271,5 +271,16 @@
     "placeholder": "Phone number",
     "required": "Enter a phone number.",
     "invalidFor": "Not a valid number for {{country}}. Check the digits or the country."
+  },
+  "copy": {
+    "copy": "Copy",
+    "copyValue": "Copy {{label}}",
+    "copied": "Copied",
+    "copiedValue": "{{label}} copied",
+    "failed": "Couldn't copy — select the text and copy it manually."
+  },
+  "overlay": {
+    "close": "Close",
+    "dismiss": "Dismiss"
   }
 }

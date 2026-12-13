@@ -36,7 +36,7 @@ export default function AnalyticsBars({ data }: { data: DayDatum[] }) {
   const peakIdx = weekTotal > 0 ? days.reduce((best, d, i) => (d.total > days[best].total ? i : best), 0) : -1;
 
   return (
-    <section className="flex h-full flex-col rounded-xl border border-gray-200/80 bg-white p-5 dark:border-white/8 dark:bg-surface">
+    <section className="flex h-full flex-col rounded-xl border border-line/80 bg-surface p-5">
       <div className="flex items-start justify-between gap-2">
         <h2 className="text-[15px] font-bold text-ink">{t('analytics.title')}</h2>
         {weekTotal > 0 && (

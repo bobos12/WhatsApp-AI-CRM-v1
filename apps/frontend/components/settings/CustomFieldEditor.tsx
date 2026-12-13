@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { GripVertical, Loader2, Plus, Trash2, X } from 'lucide-react';
-import { Modal } from '../ui/modal';
+import { Modal, ModalBody } from '../ui/modal';
 import { cn } from '../../lib/utils';
 import {
   CUSTOM_FIELD_TYPES,
@@ -16,7 +16,7 @@ import {
 } from '../../lib/custom-fields';
 
 const inputCls =
-  'block w-full rounded-xl border border-line bg-white dark:bg-raised px-3 py-2 text-sm ' +
+  'block w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm ' +
   'text-ink placeholder:text-ink-4 outline-none transition ' +
   'focus:border-brand focus:ring-1 focus:ring-brand/30';
 
@@ -80,7 +80,7 @@ function OptionRows({
           <button
             type="button"
             onClick={() => onChange(options.filter((_, i) => i !== index))}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-gray-400 hover:bg-red-500/10 hover:text-red-400"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-ink-3 hover:bg-red-500/10 hover:text-red-400"
             aria-label="Remove option"
           >
             <X className="h-4 w-4" />
@@ -90,7 +90,7 @@ function OptionRows({
       <button
         type="button"
         onClick={() => onChange([...options, { value: '', label: '', color: '#25D366' }])}
-        className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-gray-300 dark:border-white/15 px-3 py-1.5 text-xs font-medium text-ink-3 hover:border-brand/50 hover:text-brand"
+        className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-line-strong px-3 py-1.5 text-xs font-medium text-ink-3 hover:border-brand/50 hover:text-brand"
       >
         <Plus className="h-3.5 w-3.5" />
         Add option
@@ -149,10 +149,9 @@ export default function CustomFieldEditor({
     <Modal
       open
       onClose={onCancel}
-      aria-label={isEdit ? 'Edit custom field' : 'New custom field'}
-      overlayClassName="items-start overflow-y-auto bg-black/70 p-4"
-      className="relative mx-auto my-10 w-full max-w-lg rounded-xl border border-line bg-surface p-5 shadow-lg"
+      size="lg"
     >
+      <ModalBody className="pt-5 sm:pt-6">
       <h3 className="mb-4 text-lg font-medium text-ink">
         {isEdit ? 'Edit field' : 'New custom field'}
       </h3>
@@ -236,9 +235,9 @@ export default function CustomFieldEditor({
             type="checkbox"
             checked={draft.required}
             onChange={(event) => setDraft({ ...draft, required: event.target.checked })}
-            className="h-4 w-4 rounded border-gray-300 text-brand focus:ring-brand"
+            className="h-4 w-4 rounded border-line-strong text-brand focus:ring-brand"
           />
-          <span className="text-sm text-gray-700 dark:text-gray-200">Required on new contacts</span>
+          <span className="text-sm text-ink-2">Required on new contacts</span>
         </label>
 
         {error && (
@@ -263,6 +262,7 @@ export default function CustomFieldEditor({
           </button>
         </div>
       </form>
+      </ModalBody>
     </Modal>
   );
 }
@@ -284,10 +284,9 @@ export function DeleteFieldDialog({
     <Modal
       open
       onClose={onCancel}
-      aria-label="Delete custom field"
-      overlayClassName="items-center bg-black/70 p-4"
-      className="w-full max-w-md rounded-xl border border-line bg-surface p-5 shadow-lg"
+      size="md"
     >
+      <ModalBody className="pt-5 sm:pt-6">
       <div className="flex items-start gap-3">
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-500/10 text-red-400">
           <Trash2 className="h-5 w-5" />
@@ -306,9 +305,9 @@ export function DeleteFieldDialog({
           type="checkbox"
           checked={purge}
           onChange={(event) => setPurge(event.target.checked)}
-          className="mt-0.5 h-4 w-4 rounded border-gray-300 text-red-500 focus:ring-red-500"
+          className="mt-0.5 h-4 w-4 rounded border-line-strong text-red-500 focus:ring-red-500"
         />
-        <span className="text-xs text-red-300">
+        <span className="text-xs text-red-600 dark:text-red-300">
           Also erase this field&apos;s value from every contact. This cannot be undone.
         </span>
       </label>
@@ -334,11 +333,12 @@ export function DeleteFieldDialog({
           Delete field
         </button>
       </div>
+      </ModalBody>
     </Modal>
   );
 }
 
 /** Drag handle used by the reorderable list on the settings page. */
 export function DragHandle({ className }: { className?: string }) {
-  return <GripVertical className={cn('h-4 w-4 cursor-grab text-gray-400 active:cursor-grabbing', className)} />;
+  return <GripVertical className={cn('h-4 w-4 cursor-grab text-ink-3 active:cursor-grabbing', className)} />;
 }

@@ -35,3 +35,21 @@ try {
   });
   window.addEventListener('appinstalled', function () { window.__installPrompt = null; });
 } catch (e) {}
+try {
+  // Liquid Glass lens: SVG refraction through `backdrop-filter: url()` renders
+  // only in Chromium (WebKit and Gecko parse it but draw nothing), and every
+  // browser on iOS is WebKit. Gate on that plus enough hardware to filter the
+  // backdrop every frame; everywhere else the glass keeps its blur, rim and
+  // sheen layers. localStorage 'crm-glass' = 'on' | 'off' overrides.
+  var pref = localStorage.getItem('crm-glass');
+  var ua = navigator.userAgent || '';
+  var brands = (navigator.userAgentData && navigator.userAgentData.brands) || [];
+  // Edge and Opera are Chromium too; Safari and Firefox never claim Chrome/.
+  var chromium = brands.some(function (b) { return /Chromium/.test(b.brand); }) || /Chrome\/\d+/.test(ua);
+  var ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  var lowEnd = (navigator.hardwareConcurrency || 8) < 4 || (navigator.deviceMemory || 8) < 4;
+  var lessGlass = window.matchMedia('(prefers-reduced-transparency: reduce)').matches;
+  var supports = window.CSS && CSS.supports && CSS.supports('backdrop-filter', 'url(#lg) blur(1px)');
+  var on = pref === 'on' || (pref !== 'off' && chromium && !ios && !lowEnd && !lessGlass && supports);
+  if (on) document.documentElement.classList.add('lg-refract');
+} catch (e) {}

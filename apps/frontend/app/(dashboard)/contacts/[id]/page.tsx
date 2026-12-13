@@ -18,6 +18,7 @@ import ContactForm from '../../../../components/contacts/ContactForm';
 import ContactTagSelector from '../../../../components/contacts/ContactTagSelector';
 import Avatar from '../../../../components/ui/Avatar';
 import { useLiveData } from '../../../../hooks/useLiveData';
+import { CopyButton } from '../../../../components/ui/copy';
 
 interface Contact {
   id: string;
@@ -47,8 +48,8 @@ const STAGE_COLORS: Record<string, string> = {
 const STATUS_COLORS: Record<string, string> = {
   OPEN: 'bg-green-100 text-green-700 dark:bg-green-500/15 dark:text-green-300',
   PENDING: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
-  ON_HOLD: 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-ink-3',
-  RESOLVED: 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-ink-3',
+  ON_HOLD: 'bg-raised text-ink-2',
+  RESOLVED: 'bg-raised text-ink-2',
 };
 
 function StatCard({ icon: Icon, label, value, accent }: { icon: React.ElementType; label: string; value: string; accent: string }) {
@@ -173,7 +174,7 @@ export default function ContactProfilePage() {
       <button
         type="button"
         onClick={() => router.push('/contacts')}
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-500 hover:text-ink-3 dark:hover:text-white transition-colors"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-3 hover:text-ink transition-colors"
       >
         <BackIcon className="h-4 w-4" />
         {t('title')}
@@ -193,9 +194,12 @@ export default function ContactProfilePage() {
                     : <bdi>{name}</bdi>}
                 </h1>
                 <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-3">
-                  <a href={telHref(contact.phone)} dir="ltr" className="inline-flex items-center gap-1.5 rounded transition-colors hover:text-brand">
-                    <Phone className="h-3.5 w-3.5" /> {'‎'}{formatPhone(contact.phone)}
-                  </a>
+                  <span className="inline-flex items-center gap-0.5">
+                    <a href={telHref(contact.phone)} dir="ltr" className="inline-flex items-center gap-1.5 rounded transition-colors hover:text-brand">
+                      <Phone className="h-3.5 w-3.5" /> {'‎'}{formatPhone(contact.phone)}
+                    </a>
+                    <CopyButton value={contact.phone} label={t('table.phone')} />
+                  </span>
                   <span className="inline-flex items-center gap-1.5">
                     <CalendarDays className="h-3.5 w-3.5" /> {new Date(contact.createdAt).toLocaleDateString()}
                   </span>
@@ -302,7 +306,7 @@ export default function ContactProfilePage() {
                         </p>
                       )}
                     </div>
-                    <span className="shrink-0 rounded-full bg-gray-200/80 dark:bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-ink-3">
+                    <span className="shrink-0 rounded-full bg-line/80 px-2.5 py-0.5 text-[11px] font-semibold text-ink-3">
                       {task.status}
                     </span>
                   </div>
@@ -346,7 +350,7 @@ export default function ContactProfilePage() {
                       <span className={cn('rounded-full px-2.5 py-0.5 text-[11px] font-semibold', STATUS_COLORS[conv.status] ?? STATUS_COLORS.ON_HOLD)}>
                         {conv.status}
                       </span>
-                      <ChevronRight className="h-4 w-4 text-gray-300 dark:text-ink-4" />
+                      <ChevronRight className="h-4 w-4 text-ink-4" />
                     </div>
                   </button>
                 ))}
@@ -374,8 +378,6 @@ export default function ContactProfilePage() {
           </SectionCard>
         </div>
       </div>
-      {/* Mobile bottom-nav spacer */}
-      <div aria-hidden="true" className="h-[var(--bottom-nav-space)] sm:hidden" />
       {editing && (
         <ContactForm contact={contact as any} onSave={saveContact as any} onCancel={() => setEditing(false)} />
       )}

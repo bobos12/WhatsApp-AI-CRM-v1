@@ -78,7 +78,7 @@ export default function EditBroadcastPage() {
       <div className="hidden sm:flex items-center gap-4">
         <Link
           href="/broadcasts"
-          className="flex items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-100 dark:border-white/10 dark:bg-white/5 dark:text-white dark:hover:bg-white/10"
+          className="flex items-center gap-2 rounded-xl border border-line bg-raised px-3 py-2 text-sm font-medium text-ink-2 transition hover:bg-line/60"
         >
           <BackIcon className="h-4 w-4" />
           {t('back')}
@@ -121,8 +121,6 @@ export default function EditBroadcastPage() {
       ) : (
         <div className="rounded-lg bg-surface p-6  text-ink">{t('form.loading')}</div>
       )}
-      {/* Mobile bottom-nav spacer */}
-      <div aria-hidden="true" className="h-[var(--bottom-nav-space)] sm:hidden" />
     </div>
   );
 }

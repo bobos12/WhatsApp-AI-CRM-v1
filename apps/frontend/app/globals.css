@@ -75,6 +75,37 @@
   --dur-fast: 140ms;
   --dur-base: 220ms;
   --dur-slow: 400ms;
+  /* Sheets, drawers and dialogs: a critically-damped settle, no bounce. */
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* ─── Shape — one radius per tier, concentric when nested ───────────────
+     control 10 · panel 14 · floating (menus, popovers, toasts) 16 · sheet 22 */
+  --r-control: 10px;
+  --r-panel: 14px;
+  --r-float: 16px;
+  --r-sheet: 22px;
+
+  /* ─── Elevation — hairlines carry structure; shadow means "floats" ─────── */
+  --elev-1: 0 1px 2px rgb(16 24 20 / 0.05);
+  --elev-2: 0 1px 2px rgb(16 24 20 / 0.04), 0 6px 16px -8px rgb(16 24 20 / 0.12);
+  --elev-3: 0 2px 6px rgb(16 24 20 / 0.06), 0 22px 48px -18px rgb(16 24 20 / 0.30);
+
+  /* ─── Liquid Glass material (see LIQUID GLASS below) ────────────────────
+     tint/alpha  the body of the glass        rim-hi/lo  specular edge light
+     edge        outer separation hairline    shade      inner bottom shadow */
+  --glass-tint: 252 253 252;
+  --glass-alpha: 0.6;
+  --glass-alpha-strong: 0.8;
+  --glass-alpha-menu: 0.9;
+  --glass-blur: 20px;
+  --glass-sat: 185%;
+  --glass-rim-hi: 255 255 255 / 0.95;
+  --glass-rim-lo: 255 255 255 / 0.25;
+  --glass-edge: 12 20 16 / 0.09;
+  --glass-shade: 12 20 16 / 0.05;
+  --glass-sheen: 0.55;
+  --glass-shadow: 0 1px 1px rgb(12 20 16 / 0.04), 0 10px 32px -12px rgb(12 20 16 / 0.26);
+  --scrim: 10 16 13 / 0.32;
 
   /* ─── Shadcn UI tokens (light), derived from the palette above ─── */
   --background: 150 9% 96%;
@@ -131,6 +162,23 @@ html.dark {
   --nav-hover: 46 47 47;
 
   --wa-bubble-sent: #144D37;
+
+  /* Dark glass is smoked graphite: lower body alpha, a cooler rim, and a deep
+     shadow — not the light material inverted. */
+  --glass-tint: 38 40 40;
+  --glass-alpha: 0.56;
+  --glass-alpha-strong: 0.8;
+  --glass-alpha-menu: 0.9;
+  --glass-rim-hi: 255 255 255 / 0.26;
+  --glass-rim-lo: 255 255 255 / 0.05;
+  --glass-edge: 0 0 0 / 0.55;
+  --glass-shade: 0 0 0 / 0.3;
+  --glass-sheen: 0.14;
+  --glass-shadow: 0 1px 1px rgb(0 0 0 / 0.3), 0 16px 40px -14px rgb(0 0 0 / 0.75);
+  --scrim: 0 0 0 / 0.55;
+  --elev-1: 0 1px 2px rgb(0 0 0 / 0.3);
+  --elev-2: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 20px -10px rgb(0 0 0 / 0.5);
+  --elev-3: 0 2px 6px rgb(0 0 0 / 0.35), 0 24px 56px -20px rgb(0 0 0 / 0.8);
 
   --background: 180 2% 9%;
   --foreground: 180 2% 94%;
@@ -336,23 +384,136 @@ select:focus {
   }
 }
 
-/* Glass island (bottom nav): WhatsApp-for-iOS material — translucent, blurred,
-   a hairline highlight on top. Dark values sampled from the iOS app. */
-.glass-island {
-  background: rgb(255 255 255 / 0.72);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  backdrop-filter: blur(20px) saturate(180%);
+/* ══════════════════════════════════════════════════════════════════════════
+   LIQUID GLASS
+   ──────────────────────────────────────────────────────────────────────────
+   Apple's Liquid Glass is a platform renderer: it bends the content behind a
+   control through a lens-shaped edge, lights the rim, and adapts its tint. The
+   web can get close, in layers, each of which degrades on its own:
+
+   1. Body      tint + backdrop blur + saturation boost        (every browser)
+   2. Rim       a gradient border, bright where light lands    (every browser)
+   3. Sheen     a soft light falloff inside, pointer-tracked   (every browser)
+   4. Depth     inner top highlight, inner bottom shade, drop  (every browser)
+   5. Lens      SVG displacement of the backdrop at the edges,
+                with R/G/B split for chromatic fringing        (Chromium only:
+                `backdrop-filter: url()`; html.lg-refract is set before paint
+                by bootstrap.js, and <LiquidGlass> builds a map per element)
+
+   Glass is for things that float over content — the tab bar, the mobile app
+   bar, menus, popovers, toasts, floating actions. Content stays on paper.
+
+   .lg          the material               .lg-strong  denser body, for text
+   .lg-thin     lighter, for small chips   .lg-rim     rim + depth only, on a
+                                                       solid surface (dialogs)
+   ══════════════════════════════════════════════════════════════════════════ */
+/* In the components layer so utilities on the same element (fixed, shadow-*,
+   bg-*) still win over the material's defaults. */
+@layer components {
+.lg,
+.lg-rim,
+.menu {
+  position: relative;
+  isolation: isolate;
   box-shadow:
-    inset 0 0.5px 0 rgb(255 255 255 / 0.9),
-    0 0 0 0.5px rgb(0 0 0 / 0.08),
-    0 8px 24px -6px rgb(0 0 0 / 0.18);
+    inset 0 1px 0 0 rgb(var(--glass-rim-hi)),
+    inset 0 -1px 0 0 rgb(var(--glass-shade)),
+    0 0 0 0.5px rgb(var(--glass-edge)),
+    var(--glass-shadow);
 }
-html.dark .glass-island {
-  background: rgb(42 42 42 / 0.78);
-  box-shadow:
-    inset 0 0.5px 0 rgb(255 255 255 / 0.16),
-    0 0 0 0.5px rgb(255 255 255 / 0.05),
-    0 8px 24px -6px rgb(0 0 0 / 0.6);
+.lg,
+.menu {
+  --lg-a: var(--glass-alpha);
+  background-color: rgb(var(--glass-tint) / var(--lg-a));
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+}
+.lg-strong,
+.menu { --lg-a: var(--glass-alpha-menu); }
+.lg-thin   { --lg-a: calc(var(--glass-alpha) * 0.7); }
+
+/* Rim: a 1px gradient ring masked to the border box, so it follows any radius.
+   Light lands top-leading, wraps faintly around, and returns at the far corner. */
+.lg::before,
+.lg-rim::before,
+.menu::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    var(--lg-angle, 160deg),
+    rgb(var(--glass-rim-hi)) 0%,
+    rgb(var(--glass-rim-lo)) 30%,
+    transparent 55%,
+    rgb(var(--glass-rim-lo)) 85%,
+    rgb(var(--glass-rim-lo)) 100%
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+html[dir="rtl"] .lg::before,
+html[dir="rtl"] .lg-rim::before { --lg-angle: 200deg; }
+
+/* Sheen: the liquid body — a light pool that sits under the content (z -1 in
+   the isolated context) and follows the pointer on .lg-interactive. */
+.lg::after,
+.menu::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(
+    140% 90% at var(--lg-x, 30%) var(--lg-y, -10%),
+    rgb(255 255 255 / var(--glass-sheen)) 0%,
+    rgb(255 255 255 / 0) 55%
+  );
+  opacity: 0.6;
+  transition: opacity var(--dur-base) var(--ease-swift);
+  pointer-events: none;
+}
+.lg-interactive:hover::after,
+.lg-interactive:active::after { opacity: 1; }
+}
+
+/* Lens (Chromium): the per-element filter id is set by <LiquidGlass> as
+   --lg-filter. Blur stays light so the refraction reads; the denser tint
+   keeps text on top legible. */
+html.lg-refract .lg[data-lg-lens='on'] {
+  -webkit-backdrop-filter: var(--lg-filter) blur(6px) saturate(var(--glass-sat)) brightness(1.04);
+  backdrop-filter: var(--lg-filter) blur(6px) saturate(var(--glass-sat)) brightness(1.04);
+}
+html.dark.lg-refract .lg[data-lg-lens='on'] {
+  -webkit-backdrop-filter: var(--lg-filter) blur(7px) saturate(150%) brightness(0.92);
+  backdrop-filter: var(--lg-filter) blur(7px) saturate(150%) brightness(0.92);
+}
+
+/* No backdrop rendering, or the user asked for less transparency: the same
+   shape on an opaque body — every layer but the blur still applies. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .lg, .menu { background-color: rgb(var(--surface)); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .lg, .menu { background-color: rgb(var(--surface)); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  html.lg-refract .lg[data-lg-lens='on'] { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (prefers-contrast: more) {
+  .lg { background-color: rgb(var(--surface)); box-shadow: 0 0 0 1px rgb(var(--line-strong)), var(--glass-shadow); }
+}
+
+/* Scrim behind sheets and dialogs: dims and softly defocuses the page so the
+   floating surface is the only sharp thing on screen. */
+@layer components {
+  .scrim {
+    background-color: rgb(var(--scrim));
+    -webkit-backdrop-filter: blur(3px) saturate(120%);
+    backdrop-filter: blur(3px) saturate(120%);
+  }
 }
 
 /* ─── Scrollbar-none utility ─────────────────────────────── */
@@ -368,6 +529,12 @@ html.dark .glass-island {
 :focus-visible {
   outline: 2px solid rgb(var(--brand));
   outline-offset: 2px;
+}
+/* Text fields that opt out with `outline-none` draw their own focus (a border
+   or the wrapper's ring); the global outline only added a clipped second box.
+   The inbox is left exactly as it was. */
+:is(input, textarea, select).outline-none:focus-visible:where(:not(.wa *)) {
+  outline: none;
 }
 
 /* ─── Smooth transitions on theme change ─────────────────── */
@@ -658,97 +825,16 @@ html[dir="rtl"] .animate-slide-in {
 .vn-light::-moz-range-track { height: .35rem; border-radius: 9999px; background: rgba(255, 255, 255, .45); }
 .vn-dark::-moz-range-track { height: .35rem; border-radius: 9999px; background: rgba(255, 255, 255, .15); }
 
-/* ─── Toast notification system ─────────────────────────── */
-
-@keyframes tf_in_top {
-  0%   { transform: translateY(calc(-100% - 28px)) scale(0.88); opacity: 0; }
-  58%  { transform: translateY(9px) scale(1.025); opacity: 1; }
-  76%  { transform: translateY(-4px) scale(0.99); }
-  100% { transform: translateY(0) scale(1); opacity: 1; }
-}
-@keyframes tf_out_top {
-  0%   { transform: translateY(0) scale(1); opacity: 1; }
-  22%  { transform: translateY(6px) scale(1.01); }
-  100% { transform: translateY(calc(-100% - 28px)) scale(0.88); opacity: 0; }
-}
-@keyframes tf_in_btm {
-  0%   { transform: translateY(calc(100% + 28px)) scale(0.88); opacity: 0; }
-  58%  { transform: translateY(-9px) scale(1.025); opacity: 1; }
-  76%  { transform: translateY(4px) scale(0.99); }
-  100% { transform: translateY(0) scale(1); opacity: 1; }
-}
-@keyframes tf_out_btm {
-  0%   { transform: translateY(0) scale(1); opacity: 1; }
-  100% { transform: translateY(calc(100% + 28px)) scale(0.88); opacity: 0; }
-}
-@keyframes tf_prog {
-  from { transform: scaleX(1); }
-  to   { transform: scaleX(0); }
-}
-
-/* Animation routing via data attributes — no inline style needed */
-[data-tf-card][data-from-top="true"]:not([data-exiting]) {
-  animation: tf_in_top  580ms cubic-bezier(0.34,1.56,0.64,1) forwards;
-}
-[data-tf-card][data-from-top="true"][data-exiting] {
-  animation: tf_out_top 340ms cubic-bezier(0.36,0,0.66,0)   forwards;
-}
-[data-tf-card][data-from-top="false"]:not([data-exiting]) {
-  animation: tf_in_btm  580ms cubic-bezier(0.34,1.56,0.64,1) forwards;
-}
-[data-tf-card][data-from-top="false"][data-exiting] {
-  animation: tf_out_btm 340ms cubic-bezier(0.36,0,0.66,0)   forwards;
-}
-
-/* Accent bar colour per type */
-[data-tf-type="message"] .tf-bar,
-[data-tf-type="success"] .tf-bar { background: rgb(var(--brand)); }
-[data-tf-type="error"]   .tf-bar { background: #DC4444; }
-[data-tf-type="info"]    .tf-bar { background: #3B7BE0; }
-[data-tf-type="warning"] .tf-bar { background: #D98E04; }
-
-/* Progress bar fill colour per type */
-[data-tf-type="message"] .tf-prog-fill,
-[data-tf-type="success"] .tf-prog-fill { background: rgb(var(--brand)); }
-[data-tf-type="error"]   .tf-prog-fill { background: #ef4444; }
-[data-tf-type="info"]    .tf-prog-fill { background: #3b82f6; }
-[data-tf-type="warning"] .tf-prog-fill { background: #f59e0b; }
-
-/* Progress fill animation — duration driven by --tf-dur (set via CSS var, one style prop) */
-.tf-prog-fill {
-  width: 100%;
-  height: 100%;
-  border-radius: 9999px;
-  opacity: 0.55;
+/* ─── Toasts ─────────────────────────────────────────────────────────────
+   Motion lives in Toaster.tsx (spring, swipe, stack); this is only the
+   countdown hairline, which runs on the compositor and pauses with the card. */
+@keyframes tfCountdown { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.tf-countdown {
   transform-origin: left;
-  animation: tf_prog var(--tf-dur, 4500ms) linear forwards;
+  animation: tfCountdown var(--tf-dur, 4500ms) linear forwards;
 }
-
-html[dir="rtl"] .tf-prog-fill {
-  transform-origin: right;
-}
-
-/* Icon container bg per type */
-[data-tf-type="success"] .tf-icon-wrap { background: rgb(var(--brand) / 0.12); }
-[data-tf-type="error"]   .tf-icon-wrap { background: rgba(239,68,68,0.12);  }
-[data-tf-type="info"]    .tf-icon-wrap { background: rgba(59,130,246,0.12); }
-[data-tf-type="warning"] .tf-icon-wrap { background: rgba(245,158,11,0.12); }
-
-/* Icon colour per type */
-[data-tf-type="success"] .tf-icon-wrap svg { color: rgb(var(--brand)); }
-[data-tf-type="error"]   .tf-icon-wrap svg { color: #f87171; }
-[data-tf-type="info"]    .tf-icon-wrap svg { color: #60a5fa; }
-[data-tf-type="warning"] .tf-icon-wrap svg { color: #fbbf24; }
-
-/* Avatar gradient */
-.tf-avatar {
-  background: rgb(var(--brand));
-}
-
-/* Top-edge shimmer */
-.tf-shimmer {
-  background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.18) 50%, transparent 100%);
-}
+html[dir="rtl"] .tf-countdown { transform-origin: right; }
+[data-paused='true'] .tf-countdown { animation-play-state: paused; }
 
 /* ═══════════════════════════════════════════════════════════════════════════
    LANDING PAGE — Nexus brand system: ink · signal green · sand
@@ -1361,6 +1447,7 @@ input, textarea, select {
   .btn-secondary { @apply border border-line bg-surface text-ink hover:border-line-strong hover:bg-raised; }
   .btn-ghost { @apply text-ink-2 hover:bg-raised hover:text-ink; }
   .btn-danger { @apply border border-red-200 bg-surface text-red-600 hover:bg-red-50 dark:border-red-500/30 dark:text-red-400 dark:hover:bg-red-500/10; }
+  .btn-destructive { @apply bg-red-600 text-white shadow-sm hover:bg-red-700 dark:bg-red-600 dark:hover:bg-red-500; }
   .btn-sm { @apply h-8 gap-1 px-2.5 text-xs; }
   .btn-lg { @apply h-10 px-4 text-sm; }
   .btn-icon { @apply h-9 w-9 px-0; }
@@ -1412,8 +1499,137 @@ input, textarea, select {
     content: ''; position: absolute; inset: 0; border-radius: inherit; background: inherit;
     animation: nxPing 2.4s var(--ease-out) infinite;
   }
+
+  /* Rail-mode and icon-only controls get a real tooltip, not a title attr. */
+  .tip {
+    @apply pointer-events-none absolute z-[80] whitespace-nowrap rounded-lg bg-ink px-2 py-1 text-2xs font-semibold text-canvas opacity-0 shadow-pop;
+    transition: opacity var(--dur-fast) ease, transform var(--dur-base) var(--ease-out);
+  }
 }
 
+/* ══════════════════════════════════════════════════════════════════════════
+   COMPONENT REFINEMENT — the redesigned look of the shared shapes above.
+   Scoped with :where(:not(.wa *, .ui-legacy *)) so the WhatsApp inbox (and the
+   dialogs it portals out) keep their exact current look; :where() adds no
+   specificity, so a utility on the element still wins.
+   ══════════════════════════════════════════════════════════════════════════ */
+@layer components {
+  .btn:where(:not(.wa *, .ui-legacy *)) {
+    border-radius: var(--r-control);
+    letter-spacing: -0.005em;
+    transition:
+      background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, color var(--dur-fast) ease,
+      box-shadow var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-spring);
+  }
+  .btn:where(:not(.wa *, .ui-legacy *)):active:not(:disabled) { transform: scale(0.97); transition-duration: 60ms; }
+
+  /* Primary: the signal colour with a light-from-above body and a coloured
+     contact shadow, so it is the one thing on a screen that looks pressable. */
+  .btn-primary:where(:not(.wa *, .ui-legacy *)) {
+    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0) 55%);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.2),
+      inset 0 -1px 0 rgb(0 0 0 / 0.08),
+      0 1px 2px rgb(var(--brand-strong) / 0.35),
+      0 6px 16px -8px rgb(var(--brand) / 0.6);
+  }
+  .btn-primary:where(:not(.wa *, .ui-legacy *)):hover {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.22),
+      inset 0 -1px 0 rgb(0 0 0 / 0.08),
+      0 1px 2px rgb(var(--brand-strong) / 0.35),
+      0 10px 22px -10px rgb(var(--brand) / 0.75);
+  }
+  html.dark .btn-primary:where(:not(.wa *, .ui-legacy *)) {
+    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.22), rgb(255 255 255 / 0) 60%);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3), 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 20px -10px rgb(var(--brand) / 0.55);
+  }
+  .btn-secondary:where(:not(.wa *, .ui-legacy *)) { box-shadow: var(--elev-1); }
+  html.dark .btn-secondary:where(:not(.wa *, .ui-legacy *)) { background-color: rgb(var(--raised)); border-color: rgb(var(--line-strong) / 0.7); }
+  html.dark .btn-secondary:where(:not(.wa *, .ui-legacy *)):hover { background-color: rgb(var(--overlay)); }
+
+  /* Busy: the label stays (width doesn't jump), a spinner takes the icon slot. */
+  .btn[data-loading='true'] { pointer-events: none; }
+  .btn[data-loading='true'] > :not(.btn-spinner) { opacity: 0.55; }
+
+  .field:where(:not(.wa *, .ui-legacy *)) {
+    border-radius: var(--r-control);
+    box-shadow: inset 0 1px 1px rgb(16 24 20 / 0.03);
+  }
+  html.dark .field:where(:not(.wa *, .ui-legacy *)) {
+    background-color: rgb(var(--canvas));
+    border-color: rgb(var(--line-strong) / 0.65);
+    box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.25);
+  }
+  html.dark .field:where(:not(.wa *, .ui-legacy *)):hover { border-color: rgb(var(--line-strong)); }
+  html.dark .field:where(:not(.wa *, .ui-legacy *)):focus { border-color: rgb(var(--brand)); }
+  .field[aria-invalid='true'] { border-color: rgb(220 68 68); }
+  .field[aria-invalid='true']:focus { --tw-ring-color: rgb(220 68 68 / 0.18); }
+
+  .chip:where(:not(.wa *, .ui-legacy *)) { border-radius: 6px; }
+
+  .panel:where(:not(.wa *, .ui-legacy *)) {
+    border-radius: var(--r-panel);
+    box-shadow: var(--elev-1);
+  }
+  html.dark .panel:where(:not(.wa *, .ui-legacy *)) { box-shadow: none; }
+
+  .seg:where(:not(.wa *, .ui-legacy *)) { border-radius: var(--r-control); }
+  .seg-item:where(:not(.wa *, .ui-legacy *)) { border-radius: 8px; }
+  .seg-item:where(:not(.wa *, .ui-legacy *))[data-active='true'] { box-shadow: var(--elev-2); }
+  html.dark .seg-item:where(:not(.wa *, .ui-legacy *))[data-active='true'] { background-color: rgb(var(--overlay)); }
+
+  /* ── Menus, popovers, selects: one floating surface ── */
+  .menu {
+    @apply min-w-[12rem] overflow-hidden p-1.5 text-ink outline-none;
+    border-radius: var(--r-float);
+    transform-origin: var(--radix-dropdown-menu-content-transform-origin, var(--radix-select-content-transform-origin, var(--radix-popover-content-transform-origin, var(--menu-origin, top center))));
+  }
+  .menu[data-state='open'], .menu-enter { animation: menuIn var(--dur-base) var(--ease-out) both; }
+  .menu[data-state='closed'] { animation: menuOut 120ms ease-in both; }
+  .menu-item {
+    @apply relative flex min-h-[36px] w-full cursor-pointer select-none items-center gap-2.5 rounded-[10px] px-2.5 text-start text-[13px] font-medium text-ink-2 outline-none;
+    transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease;
+  }
+  .menu-item svg { @apply h-4 w-4 shrink-0 text-ink-3; }
+  .menu-item:hover, .menu-item:focus-visible, .menu-item[data-highlighted] { background-color: rgb(var(--ink) / 0.07); color: rgb(var(--ink)); }
+  .menu-item:active { background-color: rgb(var(--ink) / 0.1); }
+  .menu-item[data-disabled], .menu-item:disabled { pointer-events: none; opacity: 0.5; }
+  .menu-item-danger { color: rgb(220 38 38); }
+  .menu-item-danger svg { color: currentColor; }
+  .menu-item-danger:hover, .menu-item-danger[data-highlighted] { background-color: rgb(220 38 38 / 0.09); color: rgb(185 28 28); }
+  html.dark .menu-item-danger { color: rgb(248 113 113); }
+  html.dark .menu-item-danger:hover, html.dark .menu-item-danger[data-highlighted] { background-color: rgb(248 113 113 / 0.12); color: rgb(252 165 165); }
+  .menu-sep { @apply -mx-1.5 my-1.5 h-px; background-color: rgb(var(--ink) / 0.08); }
+  .menu-label { @apply px-2.5 pb-1 pt-1.5 text-2xs font-semibold uppercase tracking-[0.06em] text-ink-3; }
+}
+
+@keyframes menuIn {
+  from { opacity: 0; transform: translateY(var(--menu-dy, -4px)) scale(0.96); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes menuOut {
+  from { opacity: 1; transform: none; }
+  to   { opacity: 0; transform: scale(0.97); }
+}
+.menu[data-side='top'] { --menu-dy: 4px; }
+
+/* Hover-lift belongs to a mouse: on touch it would stick after the tap. */
+@media (hover: none) {
+  .lift:hover { transform: none; box-shadow: none; border-color: rgb(var(--line)); }
+}
+
+/* ─── Touch targets ──────────────────────────────────────────────────────
+   A finger needs ~44px; a cursor doesn't. Controls grow on coarse pointers
+   only, so the desktop keeps its density. Not applied inside the inbox. */
+@media (pointer: coarse) {
+  .btn:where(:not(.wa *, .ui-legacy *)) { min-height: 40px; }
+  .btn-sm:where(:not(.wa *, .ui-legacy *)) { min-height: 36px; }
+  .btn-icon:where(:not(.wa *, .ui-legacy *)) { min-width: 40px; }
+  .field:where(:not(.wa *, .ui-legacy *)):not(textarea) { min-height: 42px; }
+  .menu-item { min-height: 44px; font-size: 15px; }
+  .seg-item:where(:not(.wa *, .ui-legacy *)) { min-height: 32px; }
+}
 @keyframes nxPing {
   0%   { transform: scale(1);   opacity: 0.55; }
   80%, 100% { transform: scale(2.6); opacity: 0; }
@@ -1591,3 +1807,64 @@ html[dir="rtl"] .nx-range::-webkit-slider-runnable-track {
 .nx-range::-moz-range-track { height: 4px; border-radius: 9999px; background: rgb(var(--line-strong)); }
 .nx-range::-moz-range-progress { height: 4px; border-radius: 9999px; background: rgb(var(--brand)); }
 .nx-range::-moz-range-thumb { width: 16px; height: 16px; border-radius: 9999px; background: #fff; border: 1px solid rgb(var(--line-strong)); }
+
+/* ─── Overlay scroll lock (lib/overlay.ts, reference-counted) ────────────
+   The app shell is fixed and only inner panes scroll, so this mostly stops
+   iOS rubber-banding the document under a sheet. */
+html[data-overlay],
+html[data-overlay] body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+/* Keyboard up: a sheet sits on the keyboard, not on the home indicator. */
+html.kb-open .sheet-pad { padding-bottom: 0; }
+
+/* ─── Phone app bar ──────────────────────────────────────────────────────
+   Clear at the top of a page (it sits over the page's own canvas), glass with
+   a hairline once content scrolls beneath it. Only the tint and the hairline
+   change, so the transition is a cheap colour fade. */
+.app-bar {
+  position: relative;
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  background-color: rgb(var(--canvas) / 0);
+  box-shadow: 0 0.5px 0 transparent;
+  transition: background-color var(--dur-base) var(--ease-swift), box-shadow var(--dur-base) var(--ease-swift);
+}
+.app-bar[data-scrolled='true'] {
+  background-color: rgb(var(--glass-tint) / var(--glass-alpha-strong));
+  box-shadow: 0 0.5px 0 rgb(var(--glass-edge));
+}
+@media (prefers-reduced-transparency: reduce) {
+  .app-bar[data-scrolled='true'] { background-color: rgb(var(--surface)); }
+}
+
+/* ─── Floating tab bar ───────────────────────────────────────────────────
+   Steps aside while the keyboard is up: a bar floating on the keyboard covers
+   the field being typed into. */
+.tab-island {
+  transition: transform var(--dur-slow) var(--ease-sheet), opacity var(--dur-base) ease;
+}
+html.kb-open .tab-island {
+  transform: translateY(calc(100% + var(--island-bottom) + 8px));
+  opacity: 0;
+  pointer-events: none;
+}
+/* The selected tab: a small glass droplet inside the island, tinted with the
+   brand and lit along its top edge. */
+.tab-droplet {
+  background: rgb(var(--brand) / 0.11);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.55),
+    inset 0 -1px 1px rgb(var(--brand) / 0.08),
+    0 0 0 0.5px rgb(var(--brand) / 0.12);
+}
+html.dark .tab-droplet {
+  background: rgb(255 255 255 / 0.1);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 0 0 0.5px rgb(255 255 255 / 0.06);
+}
+/* Tooltips grow out of the edge they're attached to. */
+.tooltip { transform-origin: var(--radix-tooltip-content-transform-origin); animation: tipIn var(--dur-fast) var(--ease-out) both; }
+.tooltip[data-state='closed'] { animation: menuOut 90ms ease-in both; }
+@keyframes tipIn { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: none; } }
+@media (hover: none) { .tooltip { display: none; } }

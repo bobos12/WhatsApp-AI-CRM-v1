@@ -124,8 +124,8 @@ function Card({ title, icon: Icon, children, action }: {
   action?: React.ReactNode;
 }) {
   return (
-    <section className="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-white/10 dark:bg-surface">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 px-4 py-3 sm:px-5 dark:border-white/10">
+    <section className="overflow-hidden rounded-xl border border-line bg-surface">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3 sm:px-5">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
           <Icon className="h-4 w-4 text-brand" />
           {title}
@@ -167,7 +167,7 @@ function MediaPreview({ broadcast }: { broadcast: BroadcastDetail }) {
     );
   }
   return (
-    <div className="overflow-hidden rounded-xl border border-gray-200 bg-gray-50 dark:border-white/10 dark:bg-white/5">
+    <div className="overflow-hidden rounded-xl border border-line bg-raised">
       <div className="flex items-center gap-3 p-3">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-brand/15 text-brand">
           <Icon className="h-5 w-5" />
@@ -181,7 +181,7 @@ function MediaPreview({ broadcast }: { broadcast: BroadcastDetail }) {
           </span>
         </span>
       </div>
-      <div className="flex items-center gap-1 border-t border-gray-200 px-3 py-1.5 dark:border-white/10">
+      <div className="flex items-center gap-1 border-t border-line px-3 py-1.5">
         <a
           href={broadcast.mediaUrl}
           download={broadcast.mediaFilename ?? true}
@@ -527,7 +527,7 @@ export default function BroadcastDetailPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center rounded-xl border border-gray-200 bg-white py-24 dark:border-white/10 dark:bg-surface">
+      <div className="flex items-center justify-center rounded-xl border border-line bg-surface py-24">
         <Loader2 className="h-6 w-6 animate-spin text-brand" />
       </div>
     );
@@ -536,7 +536,7 @@ export default function BroadcastDetailPage() {
   if (loadError || !broadcast) {
     return (
       <div className="space-y-4">
-        <Link href="/broadcasts" className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-ink-3 dark:hover:text-white">
+        <Link href="/broadcasts" className="inline-flex items-center gap-2 text-sm text-ink-3 hover:text-ink">
           <BackIcon className="h-4 w-4" /> {t('back')}
         </Link>
         <FriendlyError error={loadError ?? new Error('Broadcast not found')} onRetry={fetchBroadcast} />
@@ -551,11 +551,11 @@ export default function BroadcastDetailPage() {
     <div className="space-y-5">
 
       {/* ── Header ── */}
-      <section className="relative overflow-hidden rounded-xl border border-gray-200 bg-white p-4 sm:p-6 dark:border-white/10 dark:bg-surface">
+      <section className="relative overflow-hidden rounded-xl border border-line bg-surface p-4 sm:p-6">
         <div className="relative space-y-4">
           <Link
             href="/broadcasts"
-            className="inline-flex items-center gap-2 text-sm text-gray-500 transition-colors hover:text-ink-3 dark:hover:text-white"
+            className="inline-flex items-center gap-2 text-sm text-ink-3 transition-colors hover:text-ink"
           >
             <BackIcon className="h-4 w-4" /> {t('back')}
           </Link>
@@ -563,7 +563,7 @@ export default function BroadcastDetailPage() {
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-xl font-semibold text-gray-900 sm:text-2xl dark:text-white">{broadcast.name}</h1>
+                <h1 className="text-xl font-semibold text-ink sm:text-2xl">{broadcast.name}</h1>
                 <StatusPill status={broadcast.status} size="md" />
                 <RiskBadge canSend={broadcast.preflight?.canSend} size="md" />
                 {MediaIcon && broadcast.mediaType && (
@@ -677,7 +677,7 @@ export default function BroadcastDetailPage() {
                   type="button"
                   onClick={exportFailed}
                   disabled={busy}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs text-gray-600 transition-colors hover:bg-gray-100 disabled:opacity-50 dark:border-white/10 dark:bg-white/5 dark:text-ink-3 dark:hover:bg-white/10"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-raised px-2.5 py-1 text-xs text-ink-2 transition-colors hover:bg-line/60 disabled:opacity-50"
                 >
                   <Download className="h-3.5 w-3.5" />
                   {t('detail.exportFailed', { defaultValue: 'Export failed' })}
@@ -686,7 +686,7 @@ export default function BroadcastDetailPage() {
             }
           >
             {/* filters */}
-            <div className="flex flex-col gap-3 border-b border-gray-200 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5 dark:border-white/10">
+            <div className="flex flex-col gap-3 border-b border-line px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
               <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-0.5">
                 {statusTabs.map((tab) => (
                   <button
@@ -697,7 +697,7 @@ export default function BroadcastDetailPage() {
                       'inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors',
                       statusFilter === tab.key
                         ? 'bg-brand/15 text-brand'
-                        : 'text-gray-500 hover:bg-gray-100 hover:text-ink-3 dark:hover:bg-white/5 dark:hover:text-white',
+                        : 'text-ink-3 hover:bg-raised hover:text-ink',
                     )}
                   >
                     {tab.label}
@@ -723,7 +723,7 @@ export default function BroadcastDetailPage() {
                     type="button"
                     onClick={() => setSearch('')}
                     aria-label={t('clearFilters')}
-                    className="absolute end-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-ink"
+                    className="absolute end-2 top-1/2 -translate-y-1/2 text-ink-3 hover:text-ink"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -776,7 +776,7 @@ export default function BroadcastDetailPage() {
               <div className="divide-y divide-line">
                 {[...Array(4)].map((_, i) => (
                   <div key={i} className="flex animate-pulse items-center justify-between px-4 py-3 sm:px-5">
-                    <div className="h-4 w-32 rounded bg-gray-100 dark:bg-white/8" />
+                    <div className="h-4 w-32 rounded bg-raised" />
                     <div className="h-4 w-16 rounded bg-raised" />
                   </div>
                 ))}
@@ -881,7 +881,7 @@ export default function BroadcastDetailPage() {
                       type="button"
                       onClick={() => void refreshPreflight()}
                       disabled={refreshingPreflight}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1 text-[11px] font-semibold text-gray-600 transition hover:bg-gray-100 disabled:opacity-50 dark:border-white/10 dark:bg-white/5 dark:text-white/70 dark:hover:bg-white/10"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-raised px-2.5 py-1 text-[11px] font-semibold text-ink-2 transition hover:bg-line/60 disabled:opacity-50"
                     >
                       <RefreshCw className={cn('h-3 w-3', refreshingPreflight && 'animate-spin')} />
                       {t('safety.recheck', { defaultValue: 'Re-check' })}
@@ -965,7 +965,7 @@ export default function BroadcastDetailPage() {
               )}
 
               {tagFilter && (
-                <div className="border-t border-gray-200 pt-3 dark:border-white/10">
+                <div className="border-t border-line pt-3">
                   <Fact label={t('form.tagFilterLabel')} value={tagFilter} />
                 </div>
               )}
@@ -982,8 +982,6 @@ export default function BroadcastDetailPage() {
         onCancel={() => setRiskReason(null)}
       />
 
-      {/* Mobile bottom-nav spacer */}
-      <div aria-hidden="true" className="h-[var(--bottom-nav-space)] sm:hidden" />
     </div>
   );
 }
@@ -995,8 +993,8 @@ function StatCard({ label, value, tone, pulse }: {
   pulse?: boolean;
 }) {
   return (
-    <div className="rounded-xl border border-gray-200 bg-white p-3 sm:p-4 dark:border-white/10 dark:bg-surface">
-      <p className="truncate text-[10px] uppercase tracking-[0.18em] text-gray-500 sm:text-xs dark:text-ink-3">{label}</p>
+    <div className="rounded-xl border border-line bg-surface p-3 sm:p-4">
+      <p className="truncate text-[10px] uppercase tracking-[0.18em] text-ink-3 sm:text-xs">{label}</p>
       <div className="mt-1.5 flex items-center gap-2">
         <p className={cn(
           'text-2xl font-semibold tabular-nums',

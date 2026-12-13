@@ -13,7 +13,7 @@ export default function Reminders({ openCount }: { openCount: number }) {
   const caughtUp = openCount === 0;
 
   return (
-    <section className="flex h-full flex-col rounded-xl bg-white/80 backdrop-blur-xl border border-gray-100 shadow-[0_2px_20px_rgba(0,0,0,0.05)] p-5 dark:bg-surface/90 dark:border-white/8 dark:shadow-[0_2px_20px_rgba(0,0,0,0.35)]">
+    <section className="flex h-full flex-col rounded-xl bg-white/80 backdrop-blur-xl border border-line shadow-[0_2px_20px_rgba(0,0,0,0.05)] p-5 dark:bg-surface/90 dark:shadow-[0_2px_20px_rgba(0,0,0,0.35)]">
       <h2 className="text-[15px] font-bold text-ink">{t('reminders.title')}</h2>
 
       <div className="mt-3 flex-1">

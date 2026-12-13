@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useTranslation } from 'react-i18next';
 import { BellRing, Check, Loader2, Share, SquarePlus, Smartphone } from 'lucide-react';
-import { Modal } from '@/components/ui/modal';
+import { Modal, ModalBody } from '@/components/ui/modal';
 import { isImpersonating } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -96,10 +96,9 @@ export default function PushPrompt() {
     <Modal
       open
       onClose={later}
-      aria-labelledby="push-prompt-title"
-      overlayClassName="items-end sm:items-center bg-black/50"
-      className="pop-enter w-full max-w-[400px] rounded-2xl bg-surface p-5 shadow-pop sm:p-6"
+      size="sm"
     >
+      <ModalBody className="pt-5 sm:pt-6">
       <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand/10 text-brand">
         {mode === 'ios' ? <Smartphone className="h-6 w-6" /> : <BellRing className={cn('h-6 w-6', mode === 'ask' && 'bell-ring')} />}
       </div>
@@ -148,6 +147,7 @@ export default function PushPrompt() {
           </Button>
         )}
       </div>
+      </ModalBody>
     </Modal>
   );
 }

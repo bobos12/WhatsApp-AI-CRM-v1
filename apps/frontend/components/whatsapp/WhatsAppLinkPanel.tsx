@@ -12,12 +12,12 @@
 import { useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useTranslation } from 'react-i18next';
-import { Loader2, Phone, Repeat, Unplug, X } from 'lucide-react';
+import { Loader2, Phone, Repeat, Unplug } from 'lucide-react';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { isManager } from '@/lib/roles';
 import { formatPhone } from '@/lib/phone';
-import { Modal } from '@/components/ui/modal';
+import { Modal, ModalHeader, ModalBody, ModalFooter } from '@/components/ui/modal';
 import { useWhatsAppConnection } from './WhatsAppConnectProvider';
 import HealthChecklist from './setup/HealthChecklist';
 import BillingCard from './BillingCard';
@@ -122,39 +122,30 @@ export default function WhatsAppLinkPanel(_props: { size?: 'sm' | 'md' }) {
 
       {/* Change number — the same wizard as first-time setup, with the saved
           token and secret kept unless the manager pastes new ones. */}
-      <Modal
-        open={changing}
-        onClose={() => setChanging(false)}
-        aria-label={t('panel.changeNumber')}
-        className="max-h-[calc(100dvh-2rem)] w-[min(640px,calc(100vw-2rem))] overflow-y-auto rounded-2xl bg-surface p-5 shadow-pop sm:p-7"
-      >
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 className="text-base font-semibold text-ink">{t('panel.changeNumber')}</h2>
-          <button type="button" onClick={() => setChanging(false)} className="btn btn-ghost btn-icon btn-sm" aria-label={t('setup.close')}>
-            <X aria-hidden="true" />
-          </button>
-        </div>
-        <SetupWizard
-          hasStoredCredentials
-          onCancel={() => setChanging(false)}
-          onFinish={async () => {
-            setChanging(false);
-            await refresh();
-            setHealthKey((k) => k + 1);
-          }}
-        />
+      <Modal open={changing} onClose={() => setChanging(false)} size="2xl">
+        <ModalHeader title={t('panel.changeNumber')} />
+        <ModalBody>
+          <SetupWizard
+            hasStoredCredentials
+            onCancel={() => setChanging(false)}
+            onFinish={async () => {
+              setChanging(false);
+              await refresh();
+              setHealthKey((k) => k + 1);
+            }}
+          />
+        </ModalBody>
       </Modal>
 
       <Modal
         open={confirmDisconnect}
         onClose={() => !disconnecting && setConfirmDisconnect(false)}
-        aria-label={t('panel.disconnectTitle')}
-        className="w-[min(420px,calc(100vw-2rem))] rounded-2xl bg-surface p-6 shadow-pop"
+        dismissible={!disconnecting}
+        size="sm"
       >
-        <h2 className="text-base font-semibold text-ink">{t('panel.disconnectTitle')}</h2>
-        <p className="mt-2 text-[13px] leading-6 text-ink-2">{t('panel.disconnectBody')}</p>
-        {error && <div className="mt-3"><Notice tone="error">{error}</Notice></div>}
-        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <ModalHeader title={t('panel.disconnectTitle')} description={t('panel.disconnectBody')} tone="danger" icon={Unplug} />
+        {error && <ModalBody><Notice tone="error">{error}</Notice></ModalBody>}
+        <ModalFooter>
           <button type="button" onClick={() => setConfirmDisconnect(false)} disabled={disconnecting} className="btn btn-ghost">
             {t('panel.cancel')}
           </button>
@@ -162,7 +153,7 @@ export default function WhatsAppLinkPanel(_props: { size?: 'sm' | 'md' }) {
             {disconnecting && <Loader2 className="animate-spin" aria-hidden="true" />}
             {t('panel.disconnectConfirm')}
           </button>
-        </div>
+        </ModalFooter>
       </Modal>
     </div>
   );

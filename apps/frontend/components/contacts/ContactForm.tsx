@@ -2,13 +2,13 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Loader2, Settings2, X } from 'lucide-react';
+import { Loader2, Settings2, X, UserPlus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useTags, type Tag } from '../../hooks/useTags';
 import { useCustomFields } from '../../hooks/useCustomFields';
 import ContactTagSelector from './ContactTagSelector';
 import CustomFieldInput from './CustomFieldInput';
-import { Modal } from '../ui/modal';
+import { Modal, ModalHeader, ModalBody, ModalFooter } from '../ui/modal';
 import PhoneInput from '../ui/PhoneInput';
 import { initialFieldValues, validateFieldValue, type CustomFieldValues } from '../../lib/custom-fields';
 
@@ -107,22 +107,14 @@ export default function ContactForm({ contact, onSave, onCancel }: ContactFormPr
   };
 
   const inputCls =
-    'mt-1 block w-full rounded-xl border border-line bg-white dark:bg-raised py-2 px-3 text-sm text-ink shadow-sm outline-none transition focus:border-brand focus:ring-1 focus:ring-brand/30';
-  const labelCls = 'block text-sm font-medium text-ink-2';
+    'field';
+  const labelCls = 'label';
 
   return (
-    <Modal
-      open
-      onClose={onCancel}
-      aria-label={contact ? t('form.editTitle') : t('form.createTitle')}
-      overlayClassName="items-start overflow-y-auto bg-black/70 p-4"
-      className="relative mx-auto my-10 w-full max-w-lg rounded-xl border border-line bg-surface p-5 shadow-lg"
-    >
-      <h3 className="mb-4 text-lg font-medium text-ink">
-        {contact ? t('form.editTitle') : t('form.createTitle')}
-      </h3>
-
-      <form onSubmit={handleSubmit} className="space-y-4">
+    <Modal open onClose={onCancel} size="lg">
+      <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+      <ModalHeader icon={UserPlus} tone="brand" title={contact ? t('form.editTitle') : t('form.createTitle')} />
+      <ModalBody className="space-y-4">
         <div>
           <label className={labelCls}>{t('form.phone')}</label>
           <PhoneInput
@@ -189,10 +181,11 @@ export default function ContactForm({ contact, onSave, onCancel }: ContactFormPr
                         key={tag.id}
                         type="button"
                         onClick={() => toggleTag(tag.id)}
-                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-all border ${
+                        aria-pressed={selected}
+                        className={`inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-all active:scale-95 ${
                           selected
-                            ? 'text-white border-transparent'
-                            : 'text-gray-600 dark:text-gray-300 border-gray-200 dark:border-white/15 hover:border-gray-300 dark:hover:border-white/30'
+                            ? 'border-transparent text-white'
+                            : 'border-line text-ink-2 hover:border-line-strong hover:bg-raised'
                         }`}
                         style={selected ? { backgroundColor: tag.color } : {}}
                       >
@@ -252,12 +245,13 @@ export default function ContactForm({ contact, onSave, onCancel }: ContactFormPr
         ) : null}
 
         {submitError && (
-          <p className="rounded-xl border border-red-400/30 bg-red-400/10 px-3 py-2 text-sm text-red-400">
+          <p role="alert" className="rounded-[10px] border border-red-500/25 bg-red-500/[0.06] px-3 py-2 text-[13px] font-medium text-red-700 dark:text-red-300">
             {submitError}
           </p>
         )}
+      </ModalBody>
 
-        <div className="flex justify-end gap-2 pt-2">
+        <ModalFooter>
           <button
             type="button"
             onClick={onCancel}
@@ -268,12 +262,12 @@ export default function ContactForm({ contact, onSave, onCancel }: ContactFormPr
           <button
             type="submit"
             disabled={saving || !phoneE164}
-            className="btn btn-primary inline-flex disabled:opacity-50"
+            className="btn btn-primary"
           >
-            {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+            {saving && <Loader2 className="animate-spin" />}
             {t('form.save')}
           </button>
-        </div>
+        </ModalFooter>
       </form>
     </Modal>
   );

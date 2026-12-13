@@ -35,20 +35,20 @@ type Tone = 'auto' | 'dark';
 
 const TONES: Record<Tone, { panel: string; input: string; label: string; muted: string; ghost: string }> = {
   auto: {
-    panel: 'border-line bg-gray-50 dark:bg-canvas',
+    panel: 'border-line bg-raised',
     input:
-      'border-line bg-white dark:bg-raised text-ink placeholder:text-ink-4',
-    label: 'text-gray-700 dark:text-gray-200',
+      'border-line bg-surface text-ink placeholder:text-ink-4',
+    label: 'text-ink-2',
     muted: 'text-ink-3',
     ghost:
-      'border-line bg-white dark:bg-white/5 text-ink-2-3 hover:bg-raised',
+      'border-line bg-surface text-ink-2-3 hover:bg-raised',
   },
   dark: {
     panel: 'border-line bg-canvas',
     input: 'border-line bg-raised text-ink placeholder:text-ink-3',
     label: 'text-gray-200',
     muted: 'text-ink-3',
-    ghost: 'border-white/10 bg-white/5 text-ink-3 hover:bg-white/10',
+    ghost: 'border-line bg-raised text-ink-3 hover:bg-line/60',
   },
 };
 

@@ -10,6 +10,7 @@ import { useDirection } from '../../hooks/useDirection';
 import { cn } from '@/lib/utils';
 import { AnimatePresence, motion } from 'motion/react';
 import { X, Send, Sparkles } from 'lucide-react';
+import { useOverlay } from '@/lib/overlay';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -251,6 +252,10 @@ export default function CrmAssistantBubble() {
     e.target.style.height = Math.min(e.target.scrollHeight, 96) + 'px';
   };
 
+  const close = useCallback(() => setOpen(false), []);
+  // Escape and Back close the assistant through the shared overlay stack.
+  useOverlay(open && !!session && !!enabled, close, { history: true });
+
   const clearChat = () => {
     setMessages([]);
     try { sessionStorage.removeItem(SESSION_KEY); } catch {}
@@ -267,9 +272,9 @@ export default function CrmAssistantBubble() {
         <>
           <motion.div
             key="assistant-backdrop"
-            className="fixed inset-0 z-40 bg-[rgb(8_12_10/0.25)] sm:bg-transparent"
+            className="scrim fixed inset-0 z-40 sm:bg-transparent sm:backdrop-blur-none"
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            onClick={() => setOpen(false)}
+            onClick={close}
             aria-hidden="true"
           />
           <motion.aside
@@ -281,7 +286,7 @@ export default function CrmAssistantBubble() {
             animate={{ x: 0 }}
             exit={{ x: isRTL ? '-100%' : '100%' }}
             transition={{ type: 'spring', stiffness: 420, damping: 42 }}
-            className="fixed inset-y-0 end-0 z-50 flex w-full flex-col border-s border-line bg-surface pb-safe pt-safe shadow-pop sm:w-[400px]"
+            className="lg-rim fixed end-0 top-[var(--app-top,0px)] z-50 flex h-[var(--app-h,100dvh)] w-full flex-col overflow-hidden bg-surface pb-safe pt-safe shadow-elev-3 sm:end-2 sm:top-2 sm:h-[calc(100dvh-1rem)] sm:w-[400px] sm:rounded-[var(--r-sheet)] sm:pb-0 sm:pt-0"
           >
             <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-line px-4">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-brand">
@@ -294,7 +299,7 @@ export default function CrmAssistantBubble() {
               {messages.length > 0 && (
                 <button type="button" onClick={clearChat} className="btn btn-ghost btn-sm">{t('assistant.clearChat')}</button>
               )}
-              <button type="button" onClick={() => setOpen(false)} className="btn btn-ghost btn-icon btn-sm" aria-label={t('assistant.close')}>
+              <button type="button" onClick={close} className="btn btn-ghost btn-icon btn-sm" aria-label={t('assistant.close')}>
                 <X aria-hidden="true" />
               </button>
             </div>

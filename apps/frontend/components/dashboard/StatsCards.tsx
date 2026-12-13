@@ -75,7 +75,7 @@ export default function StatsCards({ data }: StatsCardsProps) {
       {CARDS.map(({ key, labelKey, Icon, accentBar, iconColor, iconBg, glow }) => (
         <div
           key={key}
-          className="relative overflow-hidden rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition-shadow hover:shadow-md dark:border-transparent dark:bg-raised dark:shadow-[0_4px_24px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.05)]"
+          className="relative overflow-hidden rounded-xl border border-line bg-surface p-5 shadow-sm transition-shadow hover:shadow-md dark:shadow-[0_4px_24px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.05)]"
         >
           {/* Top color accent bar */}
           <div className={`absolute inset-x-0 top-0 h-[2px] rounded-t-2xl ${accentBar}`} />

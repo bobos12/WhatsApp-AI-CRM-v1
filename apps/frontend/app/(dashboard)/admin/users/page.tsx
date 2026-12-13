@@ -7,11 +7,11 @@ import { useRouter } from 'next/navigation';
 import { useTranslation } from 'react-i18next';
 import {
   UserCog, Plus, Pencil, Trash2, ShieldCheck, Search,
-  SlidersHorizontal, ArrowUpDown, ArrowUp, ArrowDown, X, Check,
+  SlidersHorizontal, ArrowUpDown, ArrowUp, ArrowDown, X, Check, Loader2,
 } from 'lucide-react';
 import { api } from '../../../../lib/api';
 import { TablePagination } from '../../../../components/ui/TablePagination';
-import { Modal } from '../../../../components/ui/modal';
+import { Modal, ModalHeader, ModalBody, ModalFooter } from '../../../../components/ui/modal';
 import { cn } from '../../../../lib/utils';
 import { useToast } from '../../../../hooks/useToast';
 import {
@@ -25,6 +25,8 @@ import {
 } from '../../../../lib/roles';
 import { useRemembered } from '@/hooks/useRemembered';
 import { useLiveData } from '../../../../hooks/useLiveData';
+import { BulkBar } from '../../../../components/ui/bulk-bar';
+import { Copyable } from '../../../../components/ui/copy';
 
 type UserSortKey = 'name' | 'email' | 'role' | 'createdAt';
 
@@ -346,7 +348,7 @@ export default function AdminUsersPage() {
               'inline-flex h-10 shrink-0 items-center gap-2 rounded-xl border px-3 text-sm transition-colors',
               showFilters || advancedFilterCount > 0
                 ? 'border-brand/40 bg-brand/10 text-brand'
-                : 'border-line bg-white dark:bg-white/5 text-ink-3 hover:bg-gray-50 dark:hover:bg-white/10',
+                : 'border-line bg-surface text-ink-3 hover:bg-raised',
             )}
           >
             <SlidersHorizontal className="h-4 w-4" />
@@ -531,24 +533,24 @@ export default function AdminUsersPage() {
               {loading ? (
                 [...Array(5)].map((_, i) => (
                   <tr key={i} className="animate-pulse">
-                    <td className="px-5 py-4"><div className="h-4 w-4 rounded bg-gray-200 dark:bg-white/8" /></td>
+                    <td className="px-5 py-4"><div className="h-4 w-4 rounded bg-line" /></td>
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-3">
-                        <div className="h-8 w-8 rounded-full bg-gray-200 dark:bg-white/8" />
-                        <div className="h-4 w-28 rounded bg-gray-200 dark:bg-white/8" />
+                        <div className="h-8 w-8 rounded-full bg-line" />
+                        <div className="h-4 w-28 rounded bg-line" />
                       </div>
                     </td>
-                    <td className="px-5 py-4"><div className="h-3 w-36 rounded bg-gray-200 dark:bg-white/5" /></td>
-                    <td className="px-5 py-4"><div className="h-5 w-20 rounded-full bg-gray-200 dark:bg-white/8" /></td>
-                    <td className="px-5 py-4"><div className="h-3 w-20 rounded bg-gray-200 dark:bg-white/5" /></td>
-                    <td className="px-5 py-4"><div className="h-3 w-20 rounded bg-gray-200 dark:bg-white/5" /></td>
-                    <td className="px-5 py-4"><div className="h-7 w-24 rounded bg-gray-200 dark:bg-white/5" /></td>
+                    <td className="px-5 py-4"><div className="h-3 w-36 rounded bg-line" /></td>
+                    <td className="px-5 py-4"><div className="h-5 w-20 rounded-full bg-line" /></td>
+                    <td className="px-5 py-4"><div className="h-3 w-20 rounded bg-line" /></td>
+                    <td className="px-5 py-4"><div className="h-3 w-20 rounded bg-line" /></td>
+                    <td className="px-5 py-4"><div className="h-7 w-24 rounded bg-line" /></td>
                   </tr>
                 ))
               ) : paginatedUsers.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-5 py-16 text-center">
-                    <UserCog className="mx-auto mb-3 h-8 w-8 text-gray-300 dark:text-ink-3/30" />
+                    <UserCog className="mx-auto mb-3 h-8 w-8 text-ink-4" />
                     <p className="text-sm text-ink-3">
                       {search || advancedFilterCount > 0
                         ? t('users.noUsersFiltered')
@@ -590,7 +592,7 @@ export default function AdminUsersPage() {
                         <span className="text-sm font-medium text-ink">{u.name}</span>
                       </div>
                     </td>
-                    <td className="px-5 py-3.5 text-sm text-ink-3">{u.email}</td>
+                    <td className="px-5 py-3.5 text-sm text-ink-3"><Copyable value={u.email} label={t('users.table.email')} mono /></td>
                     <td className="px-5 py-3.5">
                       <span className={cn('whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold', SIMPLE_ROLE_BADGE[toSimpleRole(u.role)])}>
                         {roleName(toSimpleRole(u.role))}
@@ -657,119 +659,104 @@ export default function AdminUsersPage() {
       </div>
 
       {/* ── Bulk action bar ── */}
-      {selectedIds.size > 0 && (
-        <div className="pop-enter fixed inset-x-3 bottom-[calc(var(--bottom-nav-space)+0.75rem)] z-40 flex items-center gap-2 rounded-xl border border-line bg-raised px-3 py-2.5 shadow-pop sm:inset-x-auto sm:bottom-6 sm:left-1/2 sm:-translate-x-1/2 sm:gap-3 sm:px-4">
-          <span className="me-auto text-sm font-semibold text-ink sm:me-0">
-            {t('users.selectedCount', { count: selectedIds.size })}
-          </span>
-          <div className="hidden h-5 w-px bg-line sm:block" />
-          {showBulkConfirm ? (
-            <>
-              <span className="text-xs font-medium text-red-500 dark:text-red-400">{t('users.bulk.deleteConfirm', { count: selectedIds.size })}</span>
-              <button
-                type="button"
-                onClick={handleBulkDelete}
-                disabled={bulkDeleting}
-                className="btn btn-sm bg-red-600 text-white hover:bg-red-700 disabled:opacity-50"
-              >
-                {bulkDeleting ? t('users.bulk.deleting') : t('users.bulk.yesDelete')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowBulkConfirm(false)}
-                className="btn btn-secondary btn-sm"
-              >
-                {t('users.bulk.cancel')}
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                onClick={() => setShowBulkConfirm(true)}
-                className="btn btn-sm inline-flex bg-red-600 text-white hover:bg-red-700"
-              >
-                <Trash2 className="h-3.5 w-3.5" /> {t('users.bulk.delete')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedIds(new Set())}
-                className="btn btn-secondary btn-sm"
-              >
-                {t('users.bulk.clearSelection')}
-              </button>
-            </>
-          )}
-        </div>
-      )}
+      <BulkBar
+        count={selectedIds.size}
+        label={t('users.selectedCount', { count: selectedIds.size })}
+        onClear={() => { setSelectedIds(new Set()); setShowBulkConfirm(false); }}
+      >
+        {showBulkConfirm ? (
+          <>
+            <button type="button" onClick={() => setShowBulkConfirm(false)} className="btn btn-ghost btn-sm rounded-full">
+              {t('users.bulk.cancel')}
+            </button>
+            <button type="button" onClick={handleBulkDelete} disabled={bulkDeleting} className="btn btn-destructive btn-sm rounded-full">
+              {bulkDeleting ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Trash2 aria-hidden="true" />}
+              {t('users.bulk.yesDelete')}
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" onClick={() => setSelectedIds(new Set())} className="btn btn-ghost btn-sm rounded-full" aria-label={t('users.bulk.clearSelection')}>
+              <X aria-hidden="true" />
+              <span className="hidden sm:inline">{t('users.bulk.clearSelection')}</span>
+            </button>
+            <button type="button" onClick={() => setShowBulkConfirm(true)} className="btn btn-destructive btn-sm rounded-full">
+              <Trash2 aria-hidden="true" />
+              {t('users.bulk.delete')}
+            </button>
+          </>
+        )}
+      </BulkBar>
 
       {/* ── Create / Edit modal ── */}
       <Modal
         open={showForm}
         onClose={() => { setShowForm(false); setEditing(null); }}
-        aria-label={editing ? t('users.form.editTitle') : t('users.form.createTitle')}
-        overlayClassName="bg-black/70"
-        className="w-full max-w-md rounded-xl border border-line bg-surface p-6 shadow-pop"
+        size="md"
       >
-          <form onSubmit={handleSubmit}>
-            <div className="mb-5 flex items-center gap-3">
-              <UserCog className="h-5 w-5 text-amber-400" />
-              <h2 className="text-lg font-semibold text-white">
-                {editing ? t('users.form.editTitle') : t('users.form.createTitle')}
-              </h2>
-            </div>
-
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+          <ModalHeader
+            icon={UserCog}
+            tone="brand"
+            title={editing ? t('users.form.editTitle') : t('users.form.createTitle')}
+          />
+          <ModalBody>
             <div className="space-y-4">
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-ink-3">{t('users.form.name')}</label>
+                <label className="label">{t('users.form.name')}</label>
                 <input
                   required
+                  data-autofocus
+                  autoComplete="name"
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  className="field w-full"
+                  className="field"
                   placeholder="Ahmed Mohamed"
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-ink-3">{t('users.form.email')}</label>
+                <label className="label">{t('users.form.email')}</label>
                 <input
                   required
                   type="email"
+                  autoComplete="email"
+                  dir="ltr"
                   value={formData.email}
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  className="field w-full"
+                  className="field"
                   placeholder="ahmed@company.com"
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-ink-3">
+                <label className="label">
                   {editing ? t('users.form.passwordEdit') : t('users.form.passwordCreate')}
                 </label>
                 <input
                   type="password"
+                  autoComplete="new-password"
                   value={formData.password}
                   onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                  className="field w-full"
+                  className="field"
                   placeholder="••••••••"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-ink-3">{t('users.form.role')}</label>
+                  <label className="label">{t('users.form.role')}</label>
                   <select
                     value={formData.role}
                     onChange={(e) => setFormData({ ...formData, role: e.target.value as SimpleRole })}
-                    className="field h-10 w-full"
+                    className="field"
                   >
                     {SIMPLE_ROLES.map((r) => <option key={r} value={r}>{SIMPLE_ROLE_LABEL[r]}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-ink-3">{t('users.form.team')}</label>
+                  <label className="label">{t('users.form.team')}</label>
                   <select
                     value={formData.teamId}
                     onChange={(e) => setFormData({ ...formData, teamId: e.target.value })}
-                    className="field h-10 w-full"
+                    className="field"
                   >
                     <option value="">{t('users.form.noTeam')}</option>
                     {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
@@ -777,29 +764,18 @@ export default function AdminUsersPage() {
                 </div>
               </div>
             </div>
-
-            {formError && <p className="mt-3 text-xs text-red-400">{formError}</p>}
-
-            <div className="mt-6 flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => { setShowForm(false); setEditing(null); }}
-                className="btn btn-secondary"
-              >
-                {t('users.form.cancel')}
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="btn btn-primary disabled:opacity-50"
-              >
-                {saving ? t('users.form.saving') : editing ? t('users.form.updateUser') : t('users.form.createUser')}
-              </button>
-            </div>
-          </form>
+            {formError && <p role="alert" className="mt-3 text-xs font-medium text-red-600 dark:text-red-400">{formError}</p>}
+          </ModalBody>
+          <ModalFooter>
+            <button type="button" onClick={() => { setShowForm(false); setEditing(null); }} className="btn btn-secondary">
+              {t('users.form.cancel')}
+            </button>
+            <button type="submit" disabled={saving} className="btn btn-primary">
+              {saving ? t('users.form.saving') : editing ? t('users.form.updateUser') : t('users.form.createUser')}
+            </button>
+          </ModalFooter>
+        </form>
       </Modal>
-      {/* Mobile bottom-nav spacer */}
-      <div aria-hidden="true" className="h-[var(--bottom-nav-space)] sm:hidden" />
     </div>
   );
 }

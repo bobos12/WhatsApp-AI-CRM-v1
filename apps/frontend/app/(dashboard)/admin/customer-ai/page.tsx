@@ -27,6 +27,7 @@ import {
   Tone, EmojiUsage, ConfigLanguage, ArabicDialect, ResponseLength, SalesMode,
   TargetingMode, TargetingAudience,
 } from '../ai-config/types';
+import { useOverlay } from '@/lib/overlay';
 
 type SectionId =
   | 'connection' | 'identity' | 'welcome' | 'knowledge' | 'flow'
@@ -108,6 +109,8 @@ export default function CustomerAiPage() {
   const [showGeminiKey, setShowGeminiKey] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
   const [testOpen, setTestOpen]       = useState(false);
+  // Escape / Back close the test drawer (it only exists below xl).
+  useOverlay(testOpen, () => setTestOpen(false), { history: true });
   const [activeSection, setActiveSection] = useState<SectionId>('identity');
 
   // ── Load everything the page needs in one shot ───────────────────────────
@@ -881,14 +884,14 @@ export default function CustomerAiPage() {
       <AnimatePresence>
         {testOpen && (
           <>
-            <motion.div className="fixed inset-0 z-40 bg-[rgb(8_12_10/0.35)] xl:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setTestOpen(false)} />
+            <motion.div className="scrim fixed inset-0 z-40 xl:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setTestOpen(false)} />
             <motion.div
-              className="fixed inset-y-0 end-0 z-50 flex w-full flex-col bg-surface p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] shadow-pop sm:w-[400px] xl:hidden"
+              className="fixed end-0 top-[var(--app-top,0px)] z-50 flex h-[var(--app-h,100dvh)] w-full flex-col bg-surface p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] shadow-elev-3 sm:w-[400px] xl:hidden"
               initial={{ x: isRTL ? '-100%' : '100%' }} animate={{ x: 0 }} exit={{ x: isRTL ? '-100%' : '100%' }}
               transition={{ type: 'spring', stiffness: 420, damping: 42 }}
             >
               <div className="mb-2 flex justify-end">
-                <button type="button" onClick={() => setTestOpen(false)} className="btn btn-ghost btn-icon btn-sm" aria-label="Close"><X aria-hidden="true" /></button>
+                <button type="button" onClick={() => setTestOpen(false)} className="btn btn-ghost btn-icon btn-sm" aria-label={t('common:overlay.close', { defaultValue: 'Close' })}><X aria-hidden="true" /></button>
               </div>
               <div className="min-h-0 flex-1"><Playground config={c} isRTL={isRTL} t={t} fill /></div>
             </motion.div>

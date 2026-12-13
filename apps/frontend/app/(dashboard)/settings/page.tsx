@@ -135,7 +135,7 @@ export default function SettingsPage() {
     return (
       <div className="space-y-5">
         {/* Profile card */}
-        <div className="rounded-xl border border-gray-200 bg-gray-50 p-5 flex items-center gap-4 dark:border-white/10 dark:bg-raised">
+        <div className="rounded-xl border border-line bg-raised p-5 flex items-center gap-4">
           <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-brand text-lg font-bold text-white shadow-[0_4px_12px_rgba(37,211,102,0.3)]">
             {initials(name, email)}
           </div>
@@ -200,7 +200,7 @@ export default function SettingsPage() {
               <button
                 type="button"
                 onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300 transition-colors disabled:opacity-50"
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-ink-3 hover:text-ink-2 transition-colors disabled:opacity-50"
                 disabled={changingPassword}
                 aria-label={showCurrentPassword ? 'Hide password' : 'Show password'}
               >
@@ -229,7 +229,7 @@ export default function SettingsPage() {
               <button
                 type="button"
                 onClick={() => setShowNewPassword(!showNewPassword)}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300 transition-colors disabled:opacity-50"
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-ink-3 hover:text-ink-2 transition-colors disabled:opacity-50"
                 disabled={changingPassword}
                 aria-label={showNewPassword ? 'Hide password' : 'Show password'}
               >
@@ -258,7 +258,7 @@ export default function SettingsPage() {
               <button
                 type="button"
                 onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300 transition-colors disabled:opacity-50"
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-ink-3 hover:text-ink-2 transition-colors disabled:opacity-50"
                 disabled={changingPassword}
                 aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
               >
@@ -270,14 +270,14 @@ export default function SettingsPage() {
 
         {/* Error message */}
         {passwordError && (
-          <div className="animate-in fade-in slide-in-from-top-2 rounded-xl border border-red-200/50 bg-red-50/80 backdrop-blur px-4 py-3 dark:border-red-500/30 dark:bg-red-500/10">
+          <div className="pop-enter rounded-xl border border-red-200/50 bg-red-50/80 backdrop-blur px-4 py-3 dark:border-red-500/30 dark:bg-red-500/10">
             <p className="text-sm font-medium text-red-800 dark:text-red-300">{passwordError}</p>
           </div>
         )}
 
         {/* Success message */}
         {passwordSuccess && (
-          <div className="animate-in fade-in slide-in-from-top-2 rounded-xl border border-brand/30 bg-brand/10 backdrop-blur px-4 py-3">
+          <div className="pop-enter rounded-xl border border-brand/30 bg-brand/10 backdrop-blur px-4 py-3">
             <div className="flex items-center gap-2">
               <CheckCircle2 className="h-5 w-5 text-brand flex-shrink-0" />
               <p className="text-sm font-medium text-brand">{tPass('password.successMessage')}</p>
@@ -333,7 +333,7 @@ export default function SettingsPage() {
             <p className="text-sm font-medium text-ink">
               {language === 'ar' ? t('language.languages.ar') : t('language.languages.en')}
             </p>
-            <p className="text-xs text-gray-500 mt-0.5 dark:text-ink-3">
+            <p className="text-xs text-ink-3 mt-0.5">
               {language === 'ar' ? t('language.direction.rtl') : t('language.direction.ltr')}
             </p>
           </div>
@@ -379,7 +379,7 @@ export default function SettingsPage() {
                 'flex shrink-0 items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition-all',
                 active
                   ? 'border-brand/30 bg-brand/10 text-brand'
-                  : 'border-gray-200 bg-gray-50 text-gray-500 hover:text-gray-900 dark:border-white/10 dark:bg-raised dark:text-ink-3 dark:hover:text-white',
+                  : 'border-line bg-raised text-ink-3 hover:text-ink',
               )}
             >
               <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -391,7 +391,7 @@ export default function SettingsPage() {
         {/* Contact fields live on their own route, not as a section of this page. */}
         <Link
           href="/settings/custom-fields"
-          className="flex shrink-0 items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs font-medium text-gray-500 transition-all hover:text-gray-900 dark:border-white/10 dark:bg-raised dark:text-ink-3 dark:hover:text-white"
+          className="flex shrink-0 items-center gap-2 rounded-xl border border-line bg-raised px-3 py-2 text-xs font-medium text-ink-3 transition-all hover:text-ink"
         >
           <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
           {t('customFields.title', { defaultValue: 'Contact fields' })}
@@ -402,7 +402,7 @@ export default function SettingsPage() {
       <div className="flex flex-col md:flex-row gap-4 md:gap-6 items-start">
 
         {/* ── Sidebar nav (desktop) ── */}
-        <aside className="hidden md:flex w-52 shrink-0 flex-col gap-1 rounded-xl border border-gray-200 bg-white p-2 dark:border-white/10 dark:bg-surface">
+        <aside className="hidden md:flex w-52 shrink-0 flex-col gap-1 rounded-xl border border-line bg-surface p-2">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = activeSection === item.id;
@@ -415,10 +415,10 @@ export default function SettingsPage() {
                   'group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all',
                   active
                     ? 'bg-brand/10 text-brand'
-                    : 'text-gray-500 hover:bg-gray-50 hover:text-ink-3 dark:hover:bg-white/5 dark:hover:text-white',
+                    : 'text-ink-3 hover:bg-raised hover:text-ink',
                 )}
               >
-                <Icon className={cn('h-4 w-4 shrink-0 transition-colors', active ? 'text-brand' : 'text-gray-500 group-hover:text-ink-3 dark:group-hover:text-white')} />
+                <Icon className={cn('h-4 w-4 shrink-0 transition-colors', active ? 'text-brand' : 'text-ink-3 group-hover:text-ink')} />
                 <span className="flex-1 text-start">{item.label}</span>
                 {active && <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-60" />}
               </button>
@@ -427,18 +427,18 @@ export default function SettingsPage() {
 
           <Link
             href="/settings/custom-fields"
-            className="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-gray-500 transition-all hover:bg-gray-50 hover:text-ink-3 dark:hover:bg-white/5 dark:hover:text-white"
+            className="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-ink-3 transition-all hover:bg-raised hover:text-ink"
           >
-            <SlidersHorizontal className="h-4 w-4 shrink-0 text-gray-500 transition-colors group-hover:text-ink-3 dark:group-hover:text-white" />
+            <SlidersHorizontal className="h-4 w-4 shrink-0 text-ink-3 transition-colors group-hover:text-ink" />
             <span className="flex-1 text-start">{t('customFields.title', { defaultValue: 'Contact fields' })}</span>
             <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-60" />
           </Link>
         </aside>
 
         {/* ── Content panel ── */}
-        <div className="min-w-0 flex-1 rounded-xl border border-gray-200 bg-white p-4 sm:p-6 dark:border-white/10 dark:bg-surface">
+        <div className="min-w-0 flex-1 rounded-xl border border-line bg-surface p-4 sm:p-6">
           {/* Section header */}
-          <div className="mb-6 border-b border-gray-200 pb-5 dark:border-white/10">
+          <div className="mb-6 border-b border-line pb-5">
             <h2 className="text-lg font-semibold text-ink">{sectionTitles[activeSection]}</h2>
             <p className="mt-1 text-sm text-ink-3">{sectionDesc[activeSection]}</p>
           </div>
@@ -451,8 +451,6 @@ export default function SettingsPage() {
           {activeSection === 'language'      && <LanguageSection />}
         </div>
       </div>
-      {/* Mobile bottom-nav spacer */}
-      <div aria-hidden="true" className="h-[var(--bottom-nav-space)] sm:hidden" />
     </div>
   );
 }

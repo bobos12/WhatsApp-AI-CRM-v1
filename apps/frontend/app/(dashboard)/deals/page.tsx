@@ -8,7 +8,7 @@ import { useSearchParams } from 'next/navigation';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../../lib/api';
 import { Input } from '../../../components/ui/input';
-import { Modal } from '../../../components/ui/modal';
+import { Modal, ModalHeader, ModalBody, ModalFooter } from '../../../components/ui/modal';
 import { useSocket } from '../../../hooks/useSocket';
 import { useToast } from '../../../hooks/useToast';
 import { cn } from '../../../lib/utils';
@@ -402,112 +402,97 @@ export default function DealsPage() {
       <Modal
         open={showForm}
         onClose={() => { setShowForm(false); setEditingDeal(null); }}
-        aria-label={editingDeal ? t('editDeal') : t('newDeal')}
-        className="w-full max-w-lg rounded-xl border border-line bg-surface p-6 shadow-pop"
+        size="lg"
       >
-          <form onSubmit={handleSubmit}>
-            {/* Modal header */}
-            <div className="mb-5 flex items-center justify-between">
-              <h2 className="text-base font-semibold text-ink">
-                {editingDeal ? t('editDeal') : t('newDeal')}
-              </h2>
-              <button
-                type="button"
-                onClick={() => { setShowForm(false); setEditingDeal(null); }}
-                className="rounded-lg p-1.5 text-ink-3 hover:bg-raised hover:text-ink transition-colors"
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+          <ModalHeader title={editingDeal ? t('editDeal') : t('newDeal')} />
+          <ModalBody className="space-y-4">
+            <Field label={t('form.contact')}>
+              <select
+                value={formData.contactId}
+                onChange={(e) => setFormData({ ...formData, contactId: e.target.value })}
+                className="field h-10 w-full transition-colors"
               >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+                <option value="">{t('form.selectContact')}</option>
+                {contacts.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name || c.phone}</option>
+                ))}
+              </select>
+            </Field>
 
-            <div className="space-y-4">
-              <Field label={t('form.contact')}>
+            <Field label={t('form.title')}>
+              <Input
+                required
+                value={formData.title}
+                onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                placeholder={t('form.titlePlaceholder')}
+              />
+            </Field>
+
+            <div className="grid grid-cols-2 gap-3">
+              <Field label={t('form.stage')}>
                 <select
-                  value={formData.contactId}
-                  onChange={(e) => setFormData({ ...formData, contactId: e.target.value })}
+                  value={formData.stage}
+                  onChange={(e) => setFormData({ ...formData, stage: e.target.value as Stage })}
                   className="field h-10 w-full transition-colors"
                 >
-                  <option value="">{t('form.selectContact')}</option>
-                  {contacts.map((c) => (
-                    <option key={c.id} value={c.id}>{c.name || c.phone}</option>
+                  {STAGES.map((s) => (
+                    <option key={s} value={s}>{t(`stages.${s}`)}</option>
                   ))}
                 </select>
               </Field>
-
-              <Field label={t('form.title')}>
+              <Field label={t('form.value')}>
                 <Input
-                  required
-                  value={formData.title}
-                  onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                  placeholder={t('form.titlePlaceholder')}
-                />
-              </Field>
-
-              <div className="grid grid-cols-2 gap-3">
-                <Field label={t('form.stage')}>
-                  <select
-                    value={formData.stage}
-                    onChange={(e) => setFormData({ ...formData, stage: e.target.value as Stage })}
-                    className="field h-10 w-full transition-colors"
-                  >
-                    {STAGES.map((s) => (
-                      <option key={s} value={s}>{t(`stages.${s}`)}</option>
-                    ))}
-                  </select>
-                </Field>
-                <Field label={t('form.value')}>
-                  <Input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={formData.value}
-                    onChange={(e) => setFormData({ ...formData, value: e.target.value })}
-                    placeholder="0"
-                  />
-                </Field>
-              </div>
-
-              <Field label={t('form.assignedTo')}>
-                <select
-                  value={formData.ownerId}
-                  onChange={(e) => setFormData({ ...formData, ownerId: e.target.value })}
-                  className="field h-10 w-full transition-colors"
-                >
-                  <option value="">{t('form.unassigned')}</option>
-                  {members.map((m) => (
-                    <option key={m.id} value={m.id}>{m.name || m.email}</option>
-                  ))}
-                </select>
-              </Field>
-
-              <Field label={t('form.notes')}>
-                <textarea
-                  value={formData.notes}
-                  onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                  rows={3}
-                  placeholder={t('form.notesPlaceholder')}
-                  className="field w-full resize-none transition-colors"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={formData.value}
+                  onChange={(e) => setFormData({ ...formData, value: e.target.value })}
+                  placeholder="0"
                 />
               </Field>
             </div>
 
-            <div className="mt-6 flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => { setShowForm(false); setEditingDeal(null); }}
-                className="btn btn-secondary"
+            <Field label={t('form.assignedTo')}>
+              <select
+                value={formData.ownerId}
+                onChange={(e) => setFormData({ ...formData, ownerId: e.target.value })}
+                className="field h-10 w-full transition-colors"
               >
-                {t('form.cancel')}
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="btn btn-primary disabled:opacity-50"
-              >
-                {saving ? t('form.saving') : editingDeal ? t('form.update') : t('form.create')}
-              </button>
-            </div>
-          </form>
+                <option value="">{t('form.unassigned')}</option>
+                {members.map((m) => (
+                  <option key={m.id} value={m.id}>{m.name || m.email}</option>
+                ))}
+              </select>
+            </Field>
+
+            <Field label={t('form.notes')}>
+              <textarea
+                value={formData.notes}
+                onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+                rows={3}
+                placeholder={t('form.notesPlaceholder')}
+                className="field w-full resize-none transition-colors"
+              />
+            </Field>
+        </ModalBody>
+          <ModalFooter>
+            <button
+              type="button"
+              onClick={() => { setShowForm(false); setEditingDeal(null); }}
+              className="btn btn-secondary"
+            >
+              {t('form.cancel')}
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="btn btn-primary"
+            >
+              {saving ? t('form.saving') : editingDeal ? t('form.update') : t('form.create')}
+            </button>
+        </ModalFooter>
+        </form>
       </Modal>
     </div>
   );

@@ -150,7 +150,7 @@ export default function TagsPage() {
               <button
                 type="button"
                 onClick={() => setSelectedTagId(null)}
-                className="mb-2 inline-flex items-center gap-1.5 text-xs text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 transition-colors"
+                className="mb-2 inline-flex items-center gap-1.5 text-xs text-ink-3 hover:text-ink-2 transition-colors"
               >
                 <X className="h-3.5 w-3.5" /> {t('common:actions.filter')}
               </button>
@@ -175,7 +175,7 @@ export default function TagsPage() {
                 <button
                   type="button"
                   onClick={(e) => { e.stopPropagation(); deleteTag(tag.id); }}
-                  className="text-gray-400 hover:text-red-500 transition-colors"
+                  className="text-ink-3 hover:text-red-500 transition-colors"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -240,8 +240,6 @@ export default function TagsPage() {
           </div>
         </section>
       </div>
-      {/* Mobile bottom-nav spacer */}
-      <div aria-hidden="true" className="h-[var(--bottom-nav-space)] sm:hidden" />
     </div>
   );
 }

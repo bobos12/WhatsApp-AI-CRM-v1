@@ -14,7 +14,7 @@ import PRESETS from '../../../lib/template-engine/presets';
 import type { CanonicalTemplate } from '../../../lib/template-engine/schema';
 import { isCanonicalPayload, TEMPLATE_CATEGORIES } from '../../../lib/template-engine/schema';
 import SendTemplateDialog from '../../../components/templates/SendTemplateDialog';
-import { Modal } from '../../../components/ui/modal';
+import { Modal, ModalHeader, ModalBody, ModalFooter } from '../../../components/ui/modal';
 import { ApprovalBadge, describeApproval, type MetaStatus } from '../../../components/templates/ApprovalStatus';
 import { templateErrorText } from '../../../lib/template-error-text';
 import { useRemembered } from '@/hooks/useRemembered';
@@ -125,7 +125,7 @@ function TemplateCard({
             </span>
           ))}
           {vars.length > 3 && (
-            <span className="text-[10px] text-gray-400 self-center">+{vars.length - 3} more</span>
+            <span className="text-[10px] text-ink-3 self-center">+{vars.length - 3} more</span>
           )}
         </div>
       )}
@@ -176,7 +176,7 @@ function TemplateCard({
         <button
           type="button"
           onClick={onEdit}
-          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-line bg-white dark:bg-raised px-3 py-1.5 text-xs font-medium text-ink-2 hover:border-brand/50 hover:bg-brand/5 transition-colors"
+          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink-2 hover:border-brand/50 hover:bg-brand/5 transition-colors"
         >
           <Pencil className="h-3 w-3" /> {t('common:actions.edit')}
         </button>
@@ -467,7 +467,7 @@ export default function TemplatesPage() {
           {/* Filters */}
           <div className="flex flex-wrap gap-3 items-center">
             <div className="relative flex-1 min-w-48 max-w-xs">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-3" />
               <input
                 value={search}
                 onChange={e => setSearch(e.target.value)}
@@ -507,11 +507,11 @@ export default function TemplatesPage() {
             </div>
           ) : filtered.length === 0 ? (
             <div className="rounded-xl border border-dashed border-line bg-surface p-12 text-center">
-              <FileText className="h-10 w-10 mx-auto text-gray-300 dark:text-white/10 mb-3" />
+              <FileText className="h-10 w-10 mx-auto text-ink-4 mb-3" />
               <p className="text-sm font-medium text-ink-3">
                 {search || categoryFilter !== 'All' ? t('noTemplates') : t('noTemplates')}
               </p>
-              <p className="text-xs text-gray-400 mt-1 mb-4">
+              <p className="text-xs text-ink-3 mt-1 mb-4">
                 {search || categoryFilter !== 'All'
                   ? 'Try a different search or filter'
                   : t('noTemplatesSubtitle')}
@@ -632,7 +632,7 @@ export default function TemplatesPage() {
                             </span>
                           ))}
                           {vars.length > 4 && (
-                            <span className="text-[10px] text-gray-400 self-center">+{vars.length - 4}</span>
+                            <span className="text-[10px] text-ink-3 self-center">+{vars.length - 4}</span>
                           )}
                         </div>
                       )}
@@ -643,7 +643,7 @@ export default function TemplatesPage() {
                         disabled={addingPreset === preset.name || alreadyInLibrary}
                         className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold transition-colors disabled:opacity-60 ${
                           alreadyInLibrary
-                            ? 'bg-raised border border-line text-gray-400 cursor-not-allowed'
+                            ? 'bg-raised border border-line text-ink-3 cursor-not-allowed'
                             : 'bg-brand/10 border border-brand/20 text-brand hover:bg-brand/20'
                         }`}
                       >
@@ -665,37 +665,26 @@ export default function TemplatesPage() {
       )}
 
       {/* ── Delete confirmation ── */}
-      <Modal
-        open={confirmDelete !== null}
-        onClose={() => setConfirmDelete(null)}
-        aria-labelledby="delete-template-title"
-        className="pop-enter w-full max-w-sm rounded-xl border border-line bg-surface p-5 shadow-pop"
-      >
-        <div className="flex items-start gap-3">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-red-500/10 text-red-500">
-            <Trash2 className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <h2 id="delete-template-title" className="text-base font-semibold text-ink">{t('deleteConfirm.title')}</h2>
-            <p className="mt-1 text-[13px] leading-5 text-ink-3">{t('deleteConfirm.message')}</p>
-            {confirmDelete && (
-              <p dir="auto" className="mt-2 truncate rounded-lg bg-raised px-2.5 py-1.5 text-[13px] font-medium text-ink">{confirmDelete.name}</p>
-            )}
-          </div>
-        </div>
-        <div className="mt-5 flex gap-2">
-          <button type="button" onClick={() => setConfirmDelete(null)} className="btn btn-secondary h-10 flex-1 justify-center">
+      <Modal open={confirmDelete !== null} onClose={() => setConfirmDelete(null)} size="sm">
+        <ModalHeader title={t('deleteConfirm.title')} description={t('deleteConfirm.message')} tone="danger" icon={Trash2} />
+        {confirmDelete && (
+          <ModalBody>
+            <p dir="auto" className="truncate rounded-[var(--r-control)] bg-raised px-3 py-2 text-[13px] font-medium text-ink">{confirmDelete.name}</p>
+          </ModalBody>
+        )}
+        <ModalFooter>
+          <button type="button" onClick={() => setConfirmDelete(null)} className="btn btn-secondary">
             {t('deleteConfirm.cancel')}
           </button>
           <button
             type="button"
             onClick={() => { if (confirmDelete) void handleDelete(confirmDelete.id); setConfirmDelete(null); }}
-            className="btn h-10 flex-1 justify-center bg-red-600 text-white hover:bg-red-700"
+            className="btn btn-danger"
           >
-            <Trash2 className="h-4 w-4" aria-hidden="true" />
+            <Trash2 aria-hidden="true" />
             {t('deleteConfirm.confirm')}
           </button>
-        </div>
+        </ModalFooter>
       </Modal>
 
       {/* ── Send dialog — the single place to send any template ── */}
@@ -712,8 +701,6 @@ export default function TemplatesPage() {
           }}
         />
       )}
-      {/* Mobile bottom-nav spacer */}
-      <div aria-hidden="true" className="h-[var(--bottom-nav-space)] sm:hidden" />
     </div>
   );
 }

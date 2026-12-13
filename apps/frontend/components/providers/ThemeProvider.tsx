@@ -18,12 +18,20 @@ export function useTheme() {
   return useContext(ThemeContext);
 }
 
-// Status bar colour tracks the header surface (--surface in globals.css).
+// Status bar colour tracks whatever sits under it: the header surface
+// (--surface), or the page canvas (--canvas) where the workspace's phone app
+// bar is transparent — TopChrome marks those routes with data-chrome="canvas".
+export function syncThemeColor() {
+  const root = document.documentElement;
+  const dark = root.classList.contains('dark');
+  const canvas = root.dataset.chrome === 'canvas';
+  const color = canvas ? (dark ? '#161717' : '#F4F6F5') : (dark ? '#1D1F1F' : '#FFFFFF');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
+}
+
 function applyTheme(theme: Theme) {
   document.documentElement.classList.toggle('dark', theme === 'dark');
-  document
-    .querySelector('meta[name="theme-color"]')
-    ?.setAttribute('content', theme === 'dark' ? '#1D1F1F' : '#FFFFFF');
+  syncThemeColor();
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {

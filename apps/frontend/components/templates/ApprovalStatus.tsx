@@ -120,7 +120,7 @@ const PILL: Record<Tone, string> = {
   good: 'bg-brand/10 border-brand/25 text-brand dark:text-brand',
   warn: 'bg-amber-500/10 border-amber-500/25 text-amber-600 dark:text-amber-400',
   bad: 'bg-rose-500/10 border-rose-500/25 text-rose-600 dark:text-rose-400',
-  neutral: 'bg-gray-100 border-gray-200 text-gray-500 dark:bg-white/5 dark:border-white/10 dark:text-ink-3',
+  neutral: 'bg-raised border-line text-ink-3',
 };
 
 /** Compact pill for cards and lists. */
@@ -171,7 +171,7 @@ export function ApprovalPanel({
             ? 'border-rose-500/25 bg-rose-500/5'
             : tone === 'warn'
               ? 'border-amber-500/25 bg-amber-500/5'
-              : 'border-gray-200 bg-gray-50 dark:border-white/10 dark:bg-white/5'
+              : 'border-line bg-raised'
       }`}
     >
       <div className="flex items-start gap-3">
@@ -183,7 +183,7 @@ export function ApprovalPanel({
                 ? 'text-rose-500'
                 : tone === 'warn'
                   ? 'text-amber-500'
-                  : 'text-gray-400'
+                  : 'text-ink-3'
           }`}
         />
         <div className="min-w-0 flex-1">

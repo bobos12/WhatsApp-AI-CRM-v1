@@ -105,23 +105,23 @@ export const MEDIA_ICONS: Record<string, typeof ImageIcon> = {
 };
 
 export const STATUS_STYLES: Record<string, string> = {
-  DRAFT:     'bg-gray-100 text-gray-700 dark:bg-white/10 dark:text-ink-3',
+  DRAFT:     'bg-raised text-ink-2',
   SCHEDULED: 'bg-blue-100 text-blue-700 dark:bg-blue-400/15 dark:text-blue-300',
   SENDING:   'bg-amber-100 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300',
   PAUSED:    'bg-orange-100 text-orange-700 dark:bg-orange-400/15 dark:text-orange-300',
   SENT:      'bg-green-100 text-green-700 dark:bg-brand/15 dark:text-brand',
   FAILED:    'bg-red-100 text-red-700 dark:bg-red-400/15 dark:text-red-300',
-  CANCELLED: 'bg-gray-100 text-gray-500 dark:bg-white/5 dark:text-ink-3/80',
+  CANCELLED: 'bg-raised text-ink-3',
 };
 
 export const STATUS_DOTS: Record<string, string> = {
-  DRAFT:     'bg-gray-400',
+  DRAFT:     'bg-ink-4',
   SCHEDULED: 'bg-blue-400',
   SENDING:   'bg-amber-400 animate-pulse',
   PAUSED:    'bg-orange-400',
   SENT:      'bg-brand',
   FAILED:    'bg-red-400',
-  CANCELLED: 'bg-gray-400',
+  CANCELLED: 'bg-ink-4',
 };
 
 export const ALL_STATUSES = ['DRAFT', 'SCHEDULED', 'SENDING', 'PAUSED', 'SENT', 'FAILED', 'CANCELLED'];
@@ -139,7 +139,7 @@ export function StatusPill({ status, size = 'sm' }: { status: string; size?: 'sm
         STATUS_STYLES[status] ?? STATUS_STYLES.DRAFT,
       )}
     >
-      <span className={cn('h-1.5 w-1.5 rounded-full', STATUS_DOTS[status] ?? 'bg-gray-400')} />
+      <span className={cn('h-1.5 w-1.5 rounded-full', STATUS_DOTS[status] ?? 'bg-ink-4')} />
       {t(`status.${status}`, { defaultValue: status })}
     </span>
   );
@@ -297,7 +297,7 @@ export function IconButton({
         'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors disabled:cursor-not-allowed disabled:opacity-40',
         danger
           ? 'border-red-400/20 bg-red-400/8 text-red-500 hover:bg-red-400/15 dark:text-red-400'
-          : 'border-gray-200 bg-gray-50 text-gray-500 hover:bg-gray-100 hover:text-gray-900 dark:border-white/10 dark:bg-white/5 dark:text-ink-3 dark:hover:bg-white/10 dark:hover:text-white',
+          : 'border-line bg-raised text-ink-3 hover:bg-line/60 hover:text-ink',
       )}
     >
       <Icon className="h-3.5 w-3.5" />
@@ -375,7 +375,7 @@ export function BroadcastActions({
         <button
           type="button"
           onClick={onKeepRunning}
-          className="rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs text-gray-700 transition-colors hover:bg-gray-100 dark:border-white/10 dark:bg-white/5 dark:text-white dark:hover:bg-white/10"
+          className="rounded-lg border border-line bg-raised px-2.5 py-1 text-xs text-ink-2 transition-colors hover:bg-line/60"
         >
           {t('cancelConfirm.cancel')}
         </button>
@@ -405,7 +405,7 @@ export function BroadcastActions({
         <button
           type="button"
           onClick={onCancelDelete}
-          className="rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs text-gray-700 transition-colors hover:bg-gray-100 dark:border-white/10 dark:bg-white/5 dark:text-white dark:hover:bg-white/10"
+          className="rounded-lg border border-line bg-raised px-2.5 py-1 text-xs text-ink-2 transition-colors hover:bg-line/60"
         >
           {t('common:no')}
         </button>
@@ -578,7 +578,7 @@ export function SmartBatchProgress({ broadcast, now }: { broadcast: BroadcastSum
                     ? 'bg-brand/20 text-brand'
                     : isCurrent
                       ? 'bg-amber-400/20 text-amber-500 dark:text-amber-300'
-                      : 'bg-gray-200 text-gray-400 dark:bg-white/8 dark:text-ink-3/70',
+                      : 'bg-line text-ink-3',
                 )}
               >
                 {isDone ? <Check className="h-3 w-3" /> : n}

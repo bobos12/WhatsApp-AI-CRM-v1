@@ -53,7 +53,9 @@
     "deleteConfirm": "Delete {{count}}?",
     "deleting": "Deleting…",
     "yesDelete": "Yes, delete",
-    "markAsConfirm": "Mark as {{status}}?"
+    "markAsConfirm": "Mark as {{status}}?",
+    "selected_one": "{{count}} task selected",
+    "selected_other": "{{count}} tasks selected"
   },
   "overdue": "Overdue",
   "form": {

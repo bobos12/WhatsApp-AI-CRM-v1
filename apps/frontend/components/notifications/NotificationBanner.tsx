@@ -239,7 +239,7 @@ function BannerCard({ n, onDismiss }: { n: BannerItem; onDismiss: (id: string) =
         if (dy < -24) close(); else resume();
       }}
       className={cn(
-        'pointer-events-auto relative w-full max-w-[420px] overflow-hidden rounded-2xl bg-surface shadow-pop',
+        'lg lg-strong pointer-events-auto w-full max-w-[420px] overflow-hidden rounded-[20px]',
         leaving ? 'banner-leave' : 'banner-enter',
       )}
     >

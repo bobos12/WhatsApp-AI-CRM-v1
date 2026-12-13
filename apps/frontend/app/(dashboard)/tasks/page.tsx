@@ -5,19 +5,21 @@ import { useSession } from 'next-auth/react';
 import { useTranslation } from 'react-i18next';
 import {
   CheckSquare, Plus, Pencil, Trash2, X, Circle, Clock, CheckCircle2,
-  SlidersHorizontal, ArrowUpDown, ArrowUp, ArrowDown,
+  SlidersHorizontal, ArrowUpDown, ArrowUp, ArrowDown, Loader2, Check,
 } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { api } from '../../../lib/api';
 import { Input } from '../../../components/ui/input';
 import { TablePagination } from '../../../components/ui/TablePagination';
-import { Modal } from '../../../components/ui/modal';
+import { Modal, ModalHeader, ModalBody, ModalFooter } from '../../../components/ui/modal';
 import { cn } from '../../../lib/utils';
 import { PageHeader } from '../../../components/ui/page';
 import { useSocket } from '../../../hooks/useSocket';
 import { useToast } from '../../../hooks/useToast';
 import { useRemembered } from '@/hooks/useRemembered';
 import { useLiveData } from '../../../hooks/useLiveData';
+import { BulkBar } from '../../../components/ui/bulk-bar';
+import { Segmented } from '../../../components/ui/segmented';
 
 type TaskStatus   = 'OPEN' | 'IN_PROGRESS' | 'DONE';
 type TaskPriority = 'LOW' | 'MEDIUM' | 'HIGH';
@@ -40,7 +42,7 @@ type ContactOption = { id: string; name: string | null; phone: string };
 type MemberOption  = { id: string; name: string | null; email: string };
 
 const STATUS_STYLES: Record<TaskStatus, string> = {
-  OPEN:        'bg-gray-100 text-gray-600 dark:bg-white/10 dark:text-ink-3',
+  OPEN:        'bg-raised text-ink-2',
   IN_PROGRESS: 'bg-blue-100 text-blue-700 dark:bg-blue-400/15 dark:text-blue-300',
   DONE:        'bg-green-100 text-green-700 dark:bg-brand/15 dark:text-brand',
 };
@@ -50,13 +52,13 @@ const STATUS_ICONS: Record<TaskStatus, React.ElementType> = {
 };
 
 const PRIORITY_STYLES: Record<TaskPriority, string> = {
-  LOW:    'bg-gray-100 text-gray-500 dark:bg-white/5 dark:text-ink-3',
+  LOW:    'bg-raised text-ink-3',
   MEDIUM: 'bg-amber-100 text-amber-600 dark:bg-amber-400/15 dark:text-amber-400',
   HIGH:   'bg-red-100 text-red-600 dark:bg-red-400/15 dark:text-red-400',
 };
 
 const PRIORITY_DOT: Record<TaskPriority, string> = {
-  LOW: 'bg-gray-400', MEDIUM: 'bg-amber-400', HIGH: 'bg-red-400',
+  LOW: 'bg-ink-4', MEDIUM: 'bg-amber-400', HIGH: 'bg-red-400',
 };
 
 const PRIORITY_ORDER: Record<TaskPriority, number> = { LOW: 1, MEDIUM: 2, HIGH: 3 };
@@ -412,19 +414,17 @@ export default function TasksPage() {
 
       {/* Status filter doubles as the count summary — one control, not two. */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="seg max-w-full overflow-x-auto scrollbar-none">
-          {([
-            { key: 'ALL', label: t('filters.allStatuses'), count: openCount + inProgressCount + doneCount },
-            { key: 'OPEN', label: t('status.OPEN'), count: openCount },
-            { key: 'IN_PROGRESS', label: t('status.IN_PROGRESS'), count: inProgressCount },
-            { key: 'DONE', label: t('status.DONE'), count: doneCount },
-          ] as const).map((s) => (
-            <button key={s.key} type="button" data-active={filterStatus === s.key} onClick={() => { setFilter(s.key as any); setPage(1); }} className="seg-item">
-              {s.label}
-              <span className="tabular-nums text-ink-4">{s.count}</span>
-            </button>
-          ))}
-        </div>
+        <Segmented
+          aria-label={t('filters.allStatuses')}
+          value={filterStatus as string}
+          onChange={(v) => { setFilter(v as any); setPage(1); }}
+          options={[
+            { value: 'ALL', label: t('filters.allStatuses'), count: openCount + inProgressCount + doneCount },
+            { value: 'OPEN', label: t('status.OPEN'), count: openCount },
+            { value: 'IN_PROGRESS', label: t('status.IN_PROGRESS'), count: inProgressCount },
+            { value: 'DONE', label: t('status.DONE'), count: doneCount },
+          ]}
+        />
         {overdueCount > 0 && <span className="chip chip-danger h-6 px-2">{overdueCount} {t('overdue')}</span>}
         <span className="flex-1" />
         <button
@@ -505,14 +505,14 @@ export default function TasksPage() {
       )}
 
       {/* ── Task table ── */}
-      <div className="rounded-xl border border-line bg-surface overflow-hidden">
+      <div className="min-w-0 overflow-hidden rounded-xl border border-line bg-surface">
 
         {/* Results info */}
         <div className="flex items-center justify-between px-5 py-3 border-b border-line">
           <p className="text-xs text-ink-3">
             {totalCount} {totalCount === 1 ? t('title').toLowerCase().replace(/s$/, '') : t('title').toLowerCase()}
             {selectedIds.size > 0 && (
-              <span className="ml-2 font-medium text-brand">· {selectedIds.size} selected</span>
+              <span className="ms-2 font-medium text-brand">· {t('bulk.selected', { count: selectedIds.size })}</span>
             )}
           </p>
           {selectedIds.size > 0 && (
@@ -526,7 +526,72 @@ export default function TasksPage() {
           )}
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Phone: one tappable row per task — title first, the rest on a quiet second line. */}
+        <ul className="divide-y divide-line md:hidden">
+          {loading ? (
+            [...Array(4)].map((_, i) => (
+              <li key={i} className="flex items-center gap-3 px-4 py-3.5">
+                <div className="skeleton h-5 w-5 rounded" />
+                <div className="flex-1 space-y-2"><div className="skeleton h-4 w-2/3 rounded" /><div className="skeleton h-3 w-1/3 rounded" /></div>
+              </li>
+            ))
+          ) : paginatedTasks.length === 0 ? (
+            <li className="px-5 py-14 text-center">
+              <CheckSquare className="mx-auto mb-3 h-8 w-8 text-ink-4/40" />
+              <p className="text-sm text-ink-3">{filterStatus === 'ALL' && advancedFilterCount === 0 ? t('noTasks') : t('noResults')}</p>
+              {(filterStatus !== 'ALL' || advancedFilterCount > 0) && (
+                <button type="button" onClick={() => { setFilter('ALL'); clearAdvancedFilters(); }} className="mt-2 text-xs text-brand hover:underline">
+                  {t('clearAllFilters')}
+                </button>
+              )}
+            </li>
+          ) : (
+            paginatedTasks.map((task) => {
+              const overdue = isOverdue(task);
+              return (
+                <li key={task.id} className={cn('flex items-start gap-3 px-4 py-3', selectedIds.has(task.id) && 'bg-brand/8')}>
+                  <input
+                    type="checkbox"
+                    aria-label={task.title}
+                    checked={selectedIds.has(task.id)}
+                    onChange={() => toggleSelect(task.id)}
+                    className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer rounded accent-brand"
+                  />
+                  <button type="button" onClick={() => { setEditing(task); setShowForm(true); }} className="min-w-0 flex-1 text-start">
+                    <span className={cn('block text-[15px] font-medium leading-snug', task.status === 'DONE' ? 'text-ink-3 line-through decoration-ink-4' : 'text-ink')}>
+                      {task.title}
+                    </span>
+                    <span className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-ink-3">
+                      <span className="inline-flex items-center gap-1">
+                        <span className={cn('h-1.5 w-1.5 rounded-full', PRIORITY_DOT[task.priority ?? 'MEDIUM'])} />
+                        {t(`priority.${task.priority ?? 'MEDIUM'}`)}
+                      </span>
+                      {(task.contact?.name || task.contact?.phone) && <span className="truncate">{task.contact?.name || task.contact?.phone}</span>}
+                      {task.dueDate && (
+                        <span className={cn('inline-flex items-center gap-1', overdue && 'font-medium text-red-600 dark:text-red-400')}>
+                          <Clock className="h-3 w-3" aria-hidden="true" />
+                          {new Date(task.dueDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                  <select
+                    value={task.status}
+                    aria-label={t('table.status')}
+                    onChange={(e) => handleStatusChange(task, e.target.value as TaskStatus)}
+                    className={cn('h-8 shrink-0 cursor-pointer rounded-full border-0 px-2.5 text-xs font-semibold outline-none', STATUS_STYLES[task.status])}
+                  >
+                    <option value="OPEN">{t('status.OPEN')}</option>
+                    <option value="IN_PROGRESS">{t('status.IN_PROGRESS')}</option>
+                    <option value="DONE">{t('status.DONE')}</option>
+                  </select>
+                </li>
+              );
+            })
+          )}
+        </ul>
+
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full">
             <thead>
               <tr className="border-b border-line bg-raised">
@@ -553,13 +618,13 @@ export default function TasksPage() {
               {loading ? (
                 [...Array(4)].map((_, i) => (
                   <tr key={i} className="animate-pulse">
-                    <td className="px-5 py-4"><div className="h-4 w-4 rounded bg-gray-100 dark:bg-white/8" /></td>
-                    <td className="px-5 py-4"><div className="h-4 w-48 rounded bg-gray-100 dark:bg-white/8" /></td>
-                    <td className="px-5 py-4"><div className="h-5 w-16 rounded-full bg-gray-100 dark:bg-white/8" /></td>
+                    <td className="px-5 py-4"><div className="h-4 w-4 rounded bg-raised" /></td>
+                    <td className="px-5 py-4"><div className="h-4 w-48 rounded bg-raised" /></td>
+                    <td className="px-5 py-4"><div className="h-5 w-16 rounded-full bg-raised" /></td>
                     <td className="px-5 py-4"><div className="h-3 w-24 rounded bg-raised" /></td>
                     <td className="px-5 py-4"><div className="h-3 w-20 rounded bg-raised" /></td>
                     <td className="px-5 py-4"><div className="h-3 w-20 rounded bg-raised" /></td>
-                    <td className="px-5 py-4"><div className="h-6 w-24 rounded-full bg-gray-100 dark:bg-white/8" /></td>
+                    <td className="px-5 py-4"><div className="h-6 w-24 rounded-full bg-raised" /></td>
                     <td className="px-5 py-4"><div className="h-7 w-20 rounded bg-raised" /></td>
                   </tr>
                 ))
@@ -603,14 +668,14 @@ export default function TasksPage() {
                         />
                       </td>
                       <td className="px-5 py-3.5 max-w-[240px]">
-                        <p className={cn('text-sm font-medium text-ink', overdue && 'text-red-300')}>
+                        <p className={cn('text-sm font-medium text-ink', overdue && 'text-red-600 dark:text-red-300')}>
                           {task.title}
                         </p>
                         {task.description && (
                           <p className="mt-0.5 truncate text-xs text-ink-3">{task.description}</p>
                         )}
                         {overdue && (
-                          <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-red-400">
+                          <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-red-600 dark:text-red-400">
                             <Clock className="h-2.5 w-2.5" /> {t('overdue')}
                           </span>
                         )}
@@ -635,7 +700,7 @@ export default function TasksPage() {
                       <td className="px-5 py-3.5">
                         {confirmDeleteId === task.id ? (
                           <div className="flex items-center gap-2">
-                            <span className="text-xs text-red-300">{t('deleteConfirm.inline')}</span>
+                            <span className="text-xs text-red-600 dark:text-red-300">{t('deleteConfirm.inline')}</span>
                             <button type="button" onClick={() => handleDelete(task.id)} className="btn btn-sm bg-red-600 text-white hover:bg-red-700">{t('deleteConfirm.yes')}</button>
                             <button type="button" onClick={() => setConfirmDeleteId(null)} className="btn btn-secondary btn-sm">{t('deleteConfirm.no')}</button>
                           </div>
@@ -653,7 +718,7 @@ export default function TasksPage() {
                       </td>
                       <td className="px-5 py-3.5">
                         {confirmDeleteId !== task.id && (
-                          <div className="flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <div className="flex items-center gap-1.5 transition-opacity focus-within:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100">
                             <button
                               type="button"
                               onClick={() => { setEditing(task); setShowForm(true); }}
@@ -691,205 +756,160 @@ export default function TasksPage() {
       </div>
 
       {/* ── Bulk action bar ── */}
-      {selectedIds.size > 0 && (
-        <div className="fixed bottom-[var(--bottom-nav-space)] sm:bottom-6 left-1/2 z-40 -translate-x-1/2 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-white dark:bg-raised px-5 py-3 shadow-[0_8px_30px_rgba(0,0,0,0.5)]">
-          <span className="text-sm font-medium text-ink">
-            {selectedIds.size} {selectedIds.size === 1 ? t('title').toLowerCase().replace(/s$/, '') : t('title').toLowerCase()} selected
-          </span>
-          <div className="h-5 w-px bg-gray-200 dark:bg-white/15" />
-
-          {/* Bulk status change */}
-          {bulkStatusTarget ? (
-            <>
-              <span className="text-xs text-ink-3">
-                {t('bulk.markAsConfirm', { status: t(`status.${bulkStatusTarget}`) })}
-              </span>
-              <button
-                type="button"
-                onClick={() => handleBulkStatusChange(bulkStatusTarget)}
-                className="rounded-lg bg-blue-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-600 transition-colors"
-              >
-                {t('bulk.confirm')}
+      <BulkBar
+        count={selectedIds.size}
+        label={t('bulk.selected', { count: selectedIds.size })}
+        onClear={() => { setSelectedIds(new Set()); setShowBulkConfirm(false); setBulkStatusTarget(null); }}
+      >
+        {bulkStatusTarget ? (
+          <>
+            <button type="button" onClick={() => setBulkStatusTarget(null)} className="btn btn-ghost btn-sm rounded-full">
+              {t('bulk.cancel')}
+            </button>
+            <button type="button" onClick={() => handleBulkStatusChange(bulkStatusTarget)} className="btn btn-primary btn-sm rounded-full">
+              <Check aria-hidden="true" />
+              {t(`status.${bulkStatusTarget}`)}
+            </button>
+          </>
+        ) : showBulkConfirm ? (
+          <>
+            <button type="button" onClick={() => setShowBulkConfirm(false)} className="btn btn-ghost btn-sm rounded-full">
+              {t('bulk.cancel')}
+            </button>
+            <button type="button" onClick={handleBulkDelete} disabled={bulkDeleting} className="btn btn-destructive btn-sm rounded-full">
+              {bulkDeleting ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Trash2 aria-hidden="true" />}
+              {t('bulk.yesDelete')}
+            </button>
+          </>
+        ) : (
+          <>
+            <select
+              value=""
+              onChange={(e) => e.target.value && setBulkStatusTarget(e.target.value as TaskStatus)}
+              aria-label={t('bulk.markAs')}
+              className="h-8 max-w-[8.5rem] rounded-full border border-line bg-surface/70 px-3 text-xs font-medium text-ink-2 outline-none focus-visible:ring-2 focus-visible:ring-brand/30"
+            >
+              <option value="">{t('bulk.markAs')}</option>
+              <option value="OPEN">{t('status.OPEN')}</option>
+              <option value="IN_PROGRESS">{t('status.IN_PROGRESS')}</option>
+              <option value="DONE">{t('status.DONE')}</option>
+            </select>
+            {isAdmin && (
+              <button type="button" onClick={() => setShowBulkConfirm(true)} className="btn btn-destructive btn-sm btn-icon rounded-full sm:w-auto sm:px-2.5" aria-label={t('bulk.delete')}>
+                <Trash2 aria-hidden="true" />
+                <span className="hidden sm:inline">{t('bulk.delete')}</span>
               </button>
-              <button
-                type="button"
-                onClick={() => setBulkStatusTarget(null)}
-                className="btn btn-secondary btn-sm"
-              >
-                {t('bulk.cancel')}
-              </button>
-            </>
-          ) : showBulkConfirm ? (
-            <>
-              <span className="text-xs text-red-300">{t('bulk.deleteConfirm', { count: selectedIds.size })}</span>
-              <button
-                type="button"
-                onClick={handleBulkDelete}
-                disabled={bulkDeleting}
-                className="btn btn-sm bg-red-600 text-white hover:bg-red-700 disabled:opacity-50"
-              >
-                {bulkDeleting ? t('bulk.deleting') : t('bulk.yesDelete')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowBulkConfirm(false)}
-                className="btn btn-secondary btn-sm"
-              >
-                {t('bulk.cancel')}
-              </button>
-            </>
-          ) : (
-            <>
-              <select
-                value=""
-                onChange={(e) => e.target.value && setBulkStatusTarget(e.target.value as TaskStatus)}
-                className="h-7 rounded-lg border border-line bg-gray-50 dark:bg-surface px-2 text-xs text-ink-3 outline-none"
-              >
-                <option value="">{t('bulk.markAs')}</option>
-                <option value="OPEN">{t('status.OPEN')}</option>
-                <option value="IN_PROGRESS">{t('status.IN_PROGRESS')}</option>
-                <option value="DONE">{t('status.DONE')}</option>
-              </select>
-              {isAdmin && (
-                <button
-                  type="button"
-                  onClick={() => setShowBulkConfirm(true)}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-red-500/90 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-600 transition-colors"
-                >
-                  <Trash2 className="h-3.5 w-3.5" /> {t('bulk.delete')}
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setSelectedIds(new Set())}
-                className="btn btn-secondary btn-sm"
-              >
-                {t('common:actions.deselectAll')}
-              </button>
-            </>
-          )}
-        </div>
-      )}
+            )}
+            <button type="button" onClick={() => setSelectedIds(new Set())} className="btn btn-ghost btn-sm btn-icon rounded-full" aria-label={t('common:actions.deselectAll')}>
+              <X aria-hidden="true" />
+            </button>
+          </>
+        )}
+      </BulkBar>
 
       {/* ── Create / Edit Modal ── */}
       <Modal
         open={showForm}
         onClose={() => { setShowForm(false); setEditing(null); }}
-        aria-label={editingTask ? t('form.editTitle') : t('form.createTitle')}
-        overlayClassName="bg-black/75"
-        className="w-full max-w-lg rounded-xl border border-line bg-surface p-6 shadow-pop"
+        size="lg"
       >
-          <form onSubmit={handleSubmit}>
-            <div className="mb-5 flex items-center justify-between">
-              <h2 className="text-xl font-semibold text-ink">{editingTask ? t('form.editTitle') : t('form.createTitle')}</h2>
-              <button
-                type="button"
-                onClick={() => { setShowForm(false); setEditing(null); }}
-                aria-label={tc('actions.close')}
-                className="rounded-lg p-1.5 text-ink-3 hover:bg-raised hover:text-ink transition-colors"
-              >
-                <X className="h-4 w-4" />
-              </button>
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+          <ModalHeader title={editingTask ? t('form.editTitle') : t('form.createTitle')} />
+          <ModalBody className="space-y-4">
+            <div>
+              <label className="label">{t('form.taskTitle')}</label>
+              <Input
+                required
+                value={formData.title}
+                onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                placeholder={t('form.titlePlaceholder')}
+              />
             </div>
-
-            <div className="space-y-4">
+            <div>
+              <label className="label">{t('form.description')}</label>
+              <textarea
+                value={formData.description}
+                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                rows={3}
+                placeholder={t('form.descriptionPlaceholder')}
+                className="field w-full resize-none transition-colors"
+              />
+            </div>
+            <div>
+              <label className="label">{t('form.contact')}</label>
+              <select
+                value={formData.contactId}
+                onChange={(e) => setFormData({ ...formData, contactId: e.target.value })}
+                className="field h-10 w-full transition-colors"
+              >
+                <option value="">{t('form.noContact')}</option>
+                {contacts.map((c) => <option key={c.id} value={c.id}>{c.name || c.phone}</option>)}
+              </select>
+            </div>
+            <div className="grid grid-cols-3 gap-3">
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-ink-3">{t('form.taskTitle')}</label>
+                <label className="label">{t('form.priority')}</label>
+                <select
+                  value={formData.priority}
+                  onChange={(e) => setFormData({ ...formData, priority: e.target.value as TaskPriority })}
+                  className="field h-10 w-full transition-colors"
+                >
+                  <option value="LOW">{t('priority.LOW')}</option>
+                  <option value="MEDIUM">{t('priority.MEDIUM')}</option>
+                  <option value="HIGH">{t('priority.HIGH')}</option>
+                </select>
+              </div>
+              <div>
+                <label className="label">{t('form.status')}</label>
+                <select
+                  value={formData.status}
+                  onChange={(e) => setFormData({ ...formData, status: e.target.value as TaskStatus })}
+                  className="field h-10 w-full transition-colors"
+                >
+                  <option value="OPEN">{t('status.OPEN')}</option>
+                  <option value="IN_PROGRESS">{t('status.IN_PROGRESS')}</option>
+                  <option value="DONE">{t('status.DONE')}</option>
+                </select>
+              </div>
+              <div>
+                <label className="label">{t('form.dueDate')}</label>
                 <Input
-                  required
-                  value={formData.title}
-                  onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                  placeholder={t('form.titlePlaceholder')}
+                  type="date"
+                  value={formData.dueDate}
+                  onChange={(e) => setFormData({ ...formData, dueDate: e.target.value })}
                 />
               </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-ink-3">{t('form.description')}</label>
-                <textarea
-                  value={formData.description}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  rows={3}
-                  placeholder={t('form.descriptionPlaceholder')}
-                  className="field w-full resize-none transition-colors"
-                />
-              </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-ink-3">{t('form.contact')}</label>
-                <select
-                  value={formData.contactId}
-                  onChange={(e) => setFormData({ ...formData, contactId: e.target.value })}
-                  className="field h-10 w-full transition-colors"
-                >
-                  <option value="">{t('form.noContact')}</option>
-                  {contacts.map((c) => <option key={c.id} value={c.id}>{c.name || c.phone}</option>)}
-                </select>
-              </div>
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium text-ink-3">{t('form.priority')}</label>
-                  <select
-                    value={formData.priority}
-                    onChange={(e) => setFormData({ ...formData, priority: e.target.value as TaskPriority })}
-                    className="field h-10 w-full transition-colors"
-                  >
-                    <option value="LOW">{t('priority.LOW')}</option>
-                    <option value="MEDIUM">{t('priority.MEDIUM')}</option>
-                    <option value="HIGH">{t('priority.HIGH')}</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium text-ink-3">{t('form.status')}</label>
-                  <select
-                    value={formData.status}
-                    onChange={(e) => setFormData({ ...formData, status: e.target.value as TaskStatus })}
-                    className="field h-10 w-full transition-colors"
-                  >
-                    <option value="OPEN">{t('status.OPEN')}</option>
-                    <option value="IN_PROGRESS">{t('status.IN_PROGRESS')}</option>
-                    <option value="DONE">{t('status.DONE')}</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium text-ink-3">{t('form.dueDate')}</label>
-                  <Input
-                    type="date"
-                    value={formData.dueDate}
-                    onChange={(e) => setFormData({ ...formData, dueDate: e.target.value })}
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-ink-3">{t('form.assignedTo')}</label>
-                <select
-                  value={formData.assigneeId}
-                  onChange={(e) => setFormData({ ...formData, assigneeId: e.target.value })}
-                  className="field h-10 w-full transition-colors"
-                >
-                  <option value="">{t('form.unassigned')}</option>
-                  {members.map((m) => <option key={m.id} value={m.id}>{m.name || m.email}</option>)}
-                </select>
-              </div>
             </div>
-
-            <div className="mt-6 flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => { setShowForm(false); setEditing(null); }}
-                className="btn btn-secondary"
+            <div>
+              <label className="label">{t('form.assignedTo')}</label>
+              <select
+                value={formData.assigneeId}
+                onChange={(e) => setFormData({ ...formData, assigneeId: e.target.value })}
+                className="field h-10 w-full transition-colors"
               >
-                {t('form.cancel')}
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="btn btn-primary disabled:opacity-50"
-              >
-                {saving ? t('form.saving') : editingTask ? t('form.updateTask') : t('form.createTask')}
-              </button>
+                <option value="">{t('form.unassigned')}</option>
+                {members.map((m) => <option key={m.id} value={m.id}>{m.name || m.email}</option>)}
+              </select>
             </div>
-          </form>
+        </ModalBody>
+          <ModalFooter>
+            <button
+              type="button"
+              onClick={() => { setShowForm(false); setEditing(null); }}
+              className="btn btn-secondary"
+            >
+              {t('form.cancel')}
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="btn btn-primary"
+            >
+              {saving ? t('form.saving') : editingTask ? t('form.updateTask') : t('form.createTask')}
+            </button>
+        </ModalFooter>
+        </form>
       </Modal>
-      {/* Mobile bottom-nav spacer */}
-      <div aria-hidden="true" className="h-[var(--bottom-nav-space)] sm:hidden" />
     </div>
   );
 }

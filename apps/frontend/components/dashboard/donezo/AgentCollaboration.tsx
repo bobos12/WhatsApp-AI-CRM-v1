@@ -37,13 +37,13 @@ export default function AgentCollaboration({
   const { t } = useTranslation('dashboard');
 
   return (
-    <section className="flex h-full flex-col rounded-xl bg-white/80 backdrop-blur-xl border border-gray-100 shadow-[0_2px_20px_rgba(0,0,0,0.05)] p-5 dark:bg-surface/90 dark:border-white/8 dark:shadow-[0_2px_20px_rgba(0,0,0,0.35)]">
+    <section className="flex h-full flex-col rounded-xl bg-white/80 backdrop-blur-xl border border-line shadow-[0_2px_20px_rgba(0,0,0,0.05)] p-5 dark:bg-surface/90 dark:shadow-[0_2px_20px_rgba(0,0,0,0.35)]">
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2 className="text-[15px] font-bold text-ink">{t('collab.title')}</h2>
         {isAdmin && (
           <Link
             href="/admin/users"
-            className="inline-flex items-center gap-1 rounded-full border border-gray-200 px-3 py-1.5 text-[11px] font-semibold text-gray-600 transition-colors hover:border-brand/40 hover:bg-brand/5 hover:text-brand dark:border-white/10 dark:text-ink-3 dark:hover:border-brand/40 dark:hover:bg-brand/10 dark:hover:text-brand"
+            className="inline-flex items-center gap-1 rounded-full border border-line px-3 py-1.5 text-[11px] font-semibold text-ink-2 transition-colors hover:border-brand/40 hover:bg-brand/5 hover:text-brand dark:hover:border-brand/40 dark:hover:bg-brand/10 dark:hover:text-brand"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             {t('collab.manage')}
@@ -75,7 +75,7 @@ export default function AgentCollaboration({
                   <p className="truncate text-sm font-semibold text-ink">{agent.name}</p>
                   <p className="truncate text-[11px] text-ink-4">
                     <span className="text-ink-4">{t('collab.workingOnPrefix')} </span>
-                    <span className="text-gray-500 dark:text-gray-300">{t('collab.workingOn', { open: agent.openConversations, resolved: agent.resolvedConversations })}</span>
+                    <span className="text-ink-3">{t('collab.workingOn', { open: agent.openConversations, resolved: agent.resolvedConversations })}</span>
                   </p>
                 </div>
                 <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold ${st.cls}`}>

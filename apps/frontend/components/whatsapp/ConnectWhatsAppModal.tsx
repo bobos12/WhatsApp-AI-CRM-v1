@@ -17,7 +17,7 @@
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Smartphone, X, ShieldCheck, CheckCircle2 } from 'lucide-react';
-import { Modal } from '../ui/modal';
+import { Modal, ModalBody } from '../ui/modal';
 import WhatsAppLinkPanel from './WhatsAppLinkPanel';
 import { useWhatsAppConnection } from './WhatsAppConnectProvider';
 
@@ -45,9 +45,9 @@ export default function ConnectWhatsAppModal({ open, onClose }: ConnectWhatsAppM
     <Modal
       open={open}
       onClose={onClose}
-      aria-label={t('sidebarConnect.title')}
-      className="w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl dark:bg-surface"
+      size="md" className="overflow-hidden"
     >
+      <ModalBody className="p-0 sm:px-0">
       {/* ── Header — WhatsApp gradient ────────────────────────────────────── */}
       <div className="relative overflow-hidden bg-gradient-to-br from-brand-strong via-[#1aa06e] to-brand px-5 py-4">
         <div aria-hidden="true" className="pointer-events-none absolute -right-8 -top-10 h-32 w-32 rounded-full bg-white/15 blur-2xl" />
@@ -94,6 +94,7 @@ export default function ConnectWhatsAppModal({ open, onClose }: ConnectWhatsAppM
           </div>
         )}
       </div>
+      </ModalBody>
     </Modal>
   );
 }

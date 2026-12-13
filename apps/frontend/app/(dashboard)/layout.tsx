@@ -19,6 +19,8 @@ import AppUpdateBanner from '../../components/layout/AppUpdateBanner';
 import ImpersonationBanner from '../../components/layout/ImpersonationBanner';
 import ViewportFit from '../../components/layout/ViewportFit';
 import NavigationProgress from '../../components/layout/NavigationProgress';
+import TopChrome from '../../components/layout/TopChrome';
+import TapGuard from '../../components/providers/TapGuard';
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (
@@ -28,6 +30,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     // bottom nav can't jump. Height still follows --app-h for the keyboard.
     <div className="fixed inset-x-0 top-[var(--app-top,0px)] flex h-[var(--app-h,100dvh)] overflow-hidden overscroll-none bg-canvas text-ink">
       <ViewportFit />
+      <TapGuard />
       <Suspense fallback={null}>
         <NavigationProgress />
       </Suspense>
@@ -43,12 +46,14 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
           <SetupGate>
             <OnboardingWizard />
             <Sidebar />
-            <div className="flex min-w-0 flex-1 flex-col">
-              <Header />
-              <ImpersonationBanner />
-              <AppUpdateBanner />
-              <WhatsAppConnectBanner />
-              <SendingBlockedBanner />
+            <div className="relative flex min-w-0 flex-1 flex-col">
+              <TopChrome>
+                <Header />
+                <ImpersonationBanner />
+                <AppUpdateBanner />
+                <WhatsAppConnectBanner />
+                <SendingBlockedBanner />
+              </TopChrome>
               <AppMain>{children}</AppMain>
             </div>
             <BottomNav />

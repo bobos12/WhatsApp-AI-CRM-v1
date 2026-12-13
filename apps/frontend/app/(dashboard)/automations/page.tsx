@@ -138,7 +138,7 @@ export default function AutomationsPage() {
             className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
               tab === 'rules'
                 ? 'border-brand text-brand'
-                : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
+                : 'border-transparent text-ink-3 hover:text-ink-2'
             }`}
           >
             Simple Rules
@@ -149,7 +149,7 @@ export default function AutomationsPage() {
             className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
               tab === 'flows'
                 ? 'border-brand text-brand'
-                : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
+                : 'border-transparent text-ink-3 hover:text-ink-2'
             }`}
           >
             Multi-step Flows
@@ -229,7 +229,7 @@ export default function AutomationsPage() {
                   <button
                     type="button"
                     onClick={() => { setEditingFlow(flow); setShowFlowBuilder(true); }}
-                    className="flex-1 rounded-lg border border-line py-1.5 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-raised transition-colors"
+                    className="flex-1 rounded-lg border border-line py-1.5 text-xs font-medium text-ink-2 hover:bg-raised transition-colors"
                   >
                     {t('common:actions.edit')}
                   </button>
@@ -273,8 +273,6 @@ export default function AutomationsPage() {
           onCancel={() => { setShowFlowBuilder(false); setEditingFlow(null); }}
         />
       )}
-      {/* Mobile bottom-nav spacer */}
-      <div aria-hidden="true" className="h-[var(--bottom-nav-space)] sm:hidden" />
     </div>
   );
 }

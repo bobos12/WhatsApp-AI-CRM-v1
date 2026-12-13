@@ -17,6 +17,7 @@ import { useTheme } from '@/components/providers/ThemeProvider';
 import { useLanguage } from '@/components/providers/I18nProvider';
 import { useOperatorAccess } from '@/hooks/useOperatorAccess';
 import { visibleGroups, SETTINGS_ITEM } from './nav-config';
+import { useOverlay } from '@/lib/overlay';
 
 const OPEN_EVENT = 'nx:command-palette';
 
@@ -110,7 +111,15 @@ export default function CommandPalette() {
     return () => { live = false; clearTimeout(id); };
   }, [query]);
 
-  const go = useCallback((href: string) => { setOpen(false); router.push(href); }, [router]);
+  const close = useCallback(() => setOpen(false), []);
+  // Escape and the phone's Back button close the palette through the shared overlay stack.
+  const detach = useOverlay(open, close, { history: true });
+
+  const go = useCallback((href: string) => {
+    const reuse = detach();
+    setOpen(false);
+    if (reuse) router.replace(href); else router.push(href);
+  }, [router, detach]);
 
   const role = (session?.user as { role?: string } | undefined)?.role;
   const staticEntries = useMemo<Entry[]>(() => {
@@ -163,7 +172,6 @@ export default function CommandPalette() {
     if (e.key === 'ArrowDown') { e.preventDefault(); setCursor((c) => Math.min(c + 1, entries.length - 1)); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setCursor((c) => Math.max(c - 1, 0)); }
     else if (e.key === 'Enter') { e.preventDefault(); entries[cursor]?.run(); }
-    else if (e.key === 'Escape') { e.preventDefault(); setOpen(false); }
   };
 
   if (!mounted) return null;
@@ -172,18 +180,18 @@ export default function CommandPalette() {
   return createPortal(
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-[10000] flex items-start justify-center px-3 pt-[12vh] sm:pt-[14vh]" onKeyDown={onKeyDown}>
+        <div className="fixed inset-x-0 top-[var(--app-top,0px)] z-[10000] flex h-[var(--app-h,100dvh)] items-start justify-center px-3 pt-[max(env(safe-area-inset-top),0.75rem)] sm:pt-[14vh]" onKeyDown={onKeyDown}>
           <motion.div
-            className="absolute inset-0 bg-[rgb(8_12_10/0.45)]"
+            className="scrim absolute inset-0"
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             transition={{ duration: 0.16 }}
-            onClick={() => setOpen(false)}
+            onClick={close}
           />
           <motion.div
             role="dialog"
             aria-modal="true"
             aria-label={t('palette.placeholder')}
-            className="relative flex max-h-[min(560px,72vh)] w-full max-w-[600px] flex-col overflow-hidden rounded-2xl bg-surface shadow-pop"
+            className="lg lg-strong flex max-h-[min(560px,calc(var(--app-h,100dvh)-1.5rem))] w-full max-w-[600px] flex-col overflow-hidden rounded-[20px] sm:max-h-[min(560px,72vh)]"
             initial={{ opacity: 0, y: -8, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6, scale: 0.98, transition: { duration: 0.12 } }}
@@ -198,7 +206,7 @@ export default function CommandPalette() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={t('palette.placeholder')}
-                className="h-14 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-4"
+                className="h-14 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-4 focus-visible:outline-none"
                 aria-controls="nx-palette-list"
                 aria-activedescendant={entries[cursor] ? `nx-pal-${cursor}` : undefined}
               />

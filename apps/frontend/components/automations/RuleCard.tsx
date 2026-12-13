@@ -26,7 +26,7 @@ export default function RuleCard({ rule, onEdit, onDelete, onToggle }: RuleCardP
   };
 
   return (
-    <div className="rounded-xl border border-line bg-surface p-6 shadow-soft transition hover:-translate-y-0.5 hover:bg-gray-50 dark:hover:bg-raised">
+    <div className="rounded-xl border border-line bg-surface p-6 shadow-soft transition hover:-translate-y-0.5 hover:bg-raised">
       <div className="mb-4 flex items-center justify-between">
         <h3 className="text-lg font-medium text-ink">{rule.name}</h3>
         <div className="flex items-center space-x-2">

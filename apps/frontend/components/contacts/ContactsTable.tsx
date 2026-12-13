@@ -5,10 +5,12 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  Edit, MessageSquare, Phone, Trash2, ArrowUpDown, ArrowUp, ArrowDown, MoreHorizontal, Eye, CheckSquare, BriefcaseBusiness,
+  Edit, MessageSquare, Phone, Trash2, Copy, ArrowUpDown, ArrowUp, ArrowDown, MoreHorizontal, Eye, CheckSquare, BriefcaseBusiness,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatPhone, telHref } from '../../lib/phone';
+import { useOverlay, useOutsidePress, useTapShield } from '../../lib/overlay';
+import { Copyable, useCopy } from '../ui/copy';
 import { localeFor } from '../../lib/format';
 import { cn } from '../../lib/utils';
 import Avatar from '../ui/Avatar';
@@ -84,6 +86,7 @@ function RowMenu({ contact, onOpenDetails, onEdit, onConfirmDelete }: {
   const [sheet, setSheet] = useState(false);
   const btnRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const router = useRouter();
 
   const toggle = () => {
     if (open) { setOpen(false); return; }
@@ -99,32 +102,34 @@ function RowMenu({ contact, onOpenDetails, onEdit, onConfirmDelete }: {
     setOpen(true);
   };
 
+  // Escape and (for the phone sheet) Back close it; so does any press outside.
+  const detach = useOverlay(open, () => setOpen(false), { history: sheet, lockScroll: sheet });
+  const shield = useTapShield(open && sheet);
+  useOutsidePress(open && !sheet, [menuRef, btnRef], () => setOpen(false));
   useEffect(() => {
-    if (!open) return;
-    const down = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (menuRef.current?.contains(target) || btnRef.current?.contains(target)) return;
-      setOpen(false);
-    };
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    if (!open || sheet) return;
+    // A dropdown pinned to a row must not float away from it.
     const close = () => setOpen(false);
-    document.addEventListener('mousedown', down);
-    document.addEventListener('keydown', key);
     window.addEventListener('resize', close);
     window.addEventListener('scroll', close, true);
     return () => {
-      document.removeEventListener('mousedown', down);
-      document.removeEventListener('keydown', key);
       window.removeEventListener('resize', close);
       window.removeEventListener('scroll', close, true);
     };
-  }, [open]);
+  }, [open, sheet]);
+  const { copy } = useCopy();
 
-  const item = sheet
-    ? 'flex h-12 w-full items-center gap-3.5 rounded-xl px-3 text-start text-[15px] text-ink active:bg-raised'
-    : 'flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-start text-[13px] text-ink-2 hover:bg-raised hover:text-ink';
-  const icon = sheet ? 'h-5 w-5 text-ink-3' : 'h-4 w-4 text-ink-3';
+  const item = cn('menu-item', sheet && 'min-h-[48px] gap-3.5 rounded-[12px] text-[15px] text-ink');
+  const icon = sheet ? 'h-5 w-5' : undefined;
   const run = (fn: () => void) => () => { setOpen(false); fn(); };
+  // Leaving the page from the sheet: hand its history entry to the new page.
+  const go = (href: string) => (e: React.MouseEvent) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    e.preventDefault();
+    const reuse = detach();
+    setOpen(false);
+    if (reuse) router.replace(href); else router.push(href);
+  };
 
   const items = (
     <>
@@ -134,19 +139,22 @@ function RowMenu({ contact, onOpenDetails, onEdit, onConfirmDelete }: {
       <button type="button" className={item} onClick={run(() => onOpenDetails(contact))}>
         <Eye className={icon} /> {t('tabs.overview')}
       </button>
-      <Link href={`/tasks?contactId=${encodeURIComponent(contact.id)}`} className={item} onClick={() => setOpen(false)}>
+      <button type="button" className={item} onClick={run(() => { void copy(contact.phone, t('table.phone')); })}>
+        <Copy className={icon} /> {t('table.phone')}
+      </button>
+      <Link href={`/tasks?contactId=${encodeURIComponent(contact.id)}`} className={item} onClick={go(`/tasks?contactId=${encodeURIComponent(contact.id)}`)}>
         <CheckSquare className={icon} /> {tChat('details.createTask')}
       </Link>
-      <Link href={`/deals?contactId=${encodeURIComponent(contact.id)}`} className={item} onClick={() => setOpen(false)}>
+      <Link href={`/deals?contactId=${encodeURIComponent(contact.id)}`} className={item} onClick={go(`/deals?contactId=${encodeURIComponent(contact.id)}`)}>
         <BriefcaseBusiness className={icon} /> {tChat('details.createDeal')}
       </Link>
-      <div className="my-1 h-px bg-line" />
+      <div className="menu-sep" />
       <button
         type="button"
-        className={cn(item, 'text-red-600 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-500/10')}
+        className={cn(item, 'menu-item-danger')}
         onClick={run(() => onConfirmDelete(contact.id))}
       >
-        <Trash2 className={cn(icon, 'text-current')} /> {t('deleteConfirm.title')}
+        <Trash2 className={icon} /> {t('deleteConfirm.title')}
       </button>
     </>
   );
@@ -158,14 +166,14 @@ function RowMenu({ contact, onOpenDetails, onEdit, onConfirmDelete }: {
       </button>
       {open && typeof document !== 'undefined' && createPortal(
         sheet ? (
-          <div className="fixed inset-0 z-[70]" role="presentation">
-            <div className="absolute inset-0 bg-[rgb(8_12_10/0.35)] animate-fade-in" onClick={() => setOpen(false)} aria-hidden="true" />
+          <div className="fixed inset-0 z-[70]" role="presentation" onClickCapture={shield}>
+            <div className="scrim absolute inset-0 animate-fade-in" onClick={() => setOpen(false)} aria-hidden="true" />
             <div
               ref={menuRef}
               role="menu"
-              className="absolute inset-x-0 bottom-0 rounded-t-2xl bg-surface px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 shadow-pop animate-slide-up"
+              className="lg lg-strong absolute inset-x-2 bottom-2 rounded-[26px] px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 animate-slide-up"
             >
-              <div className="mx-auto mb-2 h-1 w-9 rounded-full bg-line-strong" aria-hidden="true" />
+              <div className="mx-auto mb-2 h-[5px] w-9 rounded-full bg-ink/15" aria-hidden="true" />
               <p dir="auto" className="truncate px-3 pb-2 text-sm font-semibold text-ink">{contact.name || formatPhone(contact.phone)}</p>
               {items}
             </div>
@@ -174,7 +182,7 @@ function RowMenu({ contact, onOpenDetails, onEdit, onConfirmDelete }: {
           <div
             ref={menuRef}
             role="menu"
-            className="pop-enter fixed z-[70] w-52 rounded-lg bg-surface p-1 shadow-pop"
+            className="menu menu-enter fixed z-[70] w-56"
             style={{ left: pos.left, ...(pos.up ? { bottom: window.innerHeight - pos.top } : { top: pos.top }) }}
           >
             {items}
@@ -337,7 +345,7 @@ export default function ContactsTable({
                       >
                         <Phone className="h-3.5 w-3.5" aria-hidden="true" />
                       </a>
-                      <span dir="ltr" className="inline-block">{'‎'}{formatPhone(contact.phone)}</span>
+                      <Copyable value={contact.phone} label={t('table.phone')} mono>{'‎'}{formatPhone(contact.phone)}</Copyable>
                     </span>
                   </td>
                   <td className="px-3 py-2">
@@ -358,7 +366,7 @@ export default function ContactsTable({
                   </td>
                   <td className="whitespace-nowrap px-3 py-2">
                     {confirmDeleteId === contact.id ? deleteConfirm(contact) : (
-                      <div className="flex items-center justify-end gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                      <div className="flex items-center justify-end gap-0.5 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 group-focus-within:opacity-100">
                         <button type="button" onClick={() => chat(contact)} className="btn btn-ghost btn-icon btn-sm" title="Chat" aria-label="Chat">
                           <MessageSquare aria-hidden="true" />
                         </button>

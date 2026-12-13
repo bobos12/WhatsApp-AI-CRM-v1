@@ -193,7 +193,7 @@ export default function FriendlyError({
                   onClick={onRetry}
                   className={cn(
                     'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors active:scale-95',
-                    'border-black/10 bg-white/60 text-gray-700 hover:bg-white dark:border-white/15 dark:bg-white/5 dark:text-white/80 dark:hover:bg-white/10',
+                    'border-black/10 bg-white/60 text-ink-2 hover:bg-surface dark:border-white/15 dark:bg-white/5',
                   )}
                 >
                   <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />

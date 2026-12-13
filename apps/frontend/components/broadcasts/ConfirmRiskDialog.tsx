@@ -41,7 +41,7 @@ export default function ConfirmRiskDialog({
       onClick={onCancel}
     >
       <div
-        className="w-full max-w-md rounded-xl border border-red-400/30 bg-white p-5 shadow-2xl dark:bg-surface"
+        className="w-full max-w-md rounded-xl border border-red-400/30 bg-surface p-5 shadow-2xl"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start gap-3">

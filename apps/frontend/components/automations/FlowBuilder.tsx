@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Plus, Trash2, GripVertical, MessageSquare, Clock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Modal } from '../ui/modal';
+import { Modal, ModalBody } from '../ui/modal';
 
 type StepType = 'SEND_MESSAGE' | 'WAIT';
 
@@ -81,10 +81,9 @@ export default function FlowBuilder({ initial, onSave, onCancel }: Props) {
       open
       onClose={onCancel}
       closeOnBackdrop={false}
-      aria-label={initial ? t('flow.editTitle') : t('flow.createTitle')}
-      overlayClassName="bg-black/50"
-      className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-raised p-6 shadow-xl"
+      size="2xl"
     >
+      <ModalBody className="pt-5 sm:pt-6">
         <h2 className="text-lg font-semibold text-ink mb-4">
           {initial ? t('flow.editTitle') : t('flow.createTitle')}
         </h2>
@@ -126,7 +125,7 @@ export default function FlowBuilder({ initial, onSave, onCancel }: Props) {
             )}
           </div>
 
-          <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 cursor-pointer">
+          <label className="flex items-center gap-2 text-sm text-ink-2 cursor-pointer">
             <input
               type="checkbox"
               checked={stopOnReply}
@@ -143,9 +142,9 @@ export default function FlowBuilder({ initial, onSave, onCancel }: Props) {
               {steps.map((step, idx) => (
                 <div
                   key={idx}
-                  className="flex items-start gap-3 rounded-xl border border-line bg-gray-50 dark:bg-surface p-3"
+                  className="flex items-start gap-3 rounded-xl border border-line bg-raised p-3"
                 >
-                  <div className="mt-1 text-gray-400">
+                  <div className="mt-1 text-ink-3">
                     {step.type === 'WAIT' ? <Clock className="h-4 w-4" /> : <MessageSquare className="h-4 w-4" />}
                   </div>
                   <div className="flex-1 space-y-2">
@@ -173,7 +172,7 @@ export default function FlowBuilder({ initial, onSave, onCancel }: Props) {
                             className={`rounded-lg px-3 py-1 text-xs font-medium border transition-colors ${
                               step.delayMs === p.ms
                                 ? 'bg-brand text-brand-fg border-brand'
-                                : 'border-line text-gray-600 dark:text-gray-400 hover:border-brand/50'
+                                : 'border-line text-ink-2 hover:border-brand/50'
                             }`}
                           >
                             {p.label}
@@ -186,14 +185,14 @@ export default function FlowBuilder({ initial, onSave, onCancel }: Props) {
                           className="field field-sm w-20"
                           placeholder={t('flow.sec')}
                         />
-                        <span className="self-center text-xs text-gray-500">{t('flow.sec')}</span>
+                        <span className="self-center text-xs text-ink-3">{t('flow.sec')}</span>
                       </div>
                     )}
                   </div>
                   <button
                     type="button"
                     onClick={() => removeStep(idx)}
-                    className="mt-1 text-gray-400 hover:text-red-500 transition-colors"
+                    className="mt-1 text-ink-3 hover:text-red-500 transition-colors"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -205,7 +204,7 @@ export default function FlowBuilder({ initial, onSave, onCancel }: Props) {
               <button
                 type="button"
                 onClick={() => addStep('SEND_MESSAGE')}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-raised transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-xs font-medium text-ink-2 hover:bg-raised transition-colors"
               >
                 <Plus className="h-3.5 w-3.5" />
                 {t('flow.addMessage')}
@@ -213,7 +212,7 @@ export default function FlowBuilder({ initial, onSave, onCancel }: Props) {
               <button
                 type="button"
                 onClick={() => addStep('WAIT')}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-raised transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-xs font-medium text-ink-2 hover:bg-raised transition-colors"
               >
                 <Clock className="h-3.5 w-3.5" />
                 {t('flow.addDelay')}
@@ -226,7 +225,7 @@ export default function FlowBuilder({ initial, onSave, onCancel }: Props) {
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-xl border border-line px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-raised transition-colors"
+            className="rounded-xl border border-line px-4 py-2 text-sm font-medium text-ink-2 hover:bg-raised transition-colors"
           >
             {t('flow.cancel')}
           </button>
@@ -239,6 +238,7 @@ export default function FlowBuilder({ initial, onSave, onCancel }: Props) {
             {saving ? t('flow.saving') : t('flow.save')}
           </button>
         </div>
+      </ModalBody>
     </Modal>
   );
 }

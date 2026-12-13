@@ -55,7 +55,7 @@ function ProductCard({ index, product, onChange, onRemove }: {
           <span className="truncate text-sm font-semibold text-ink">{title}</span>
           {!product.available && <span className="rounded-md bg-red-100 dark:bg-red-500/15 px-1.5 py-0.5 text-[10px] font-medium text-red-700 dark:text-red-400">{t('products.unavailable')}</span>}
         </div>
-        <button type="button" onClick={onRemove} className="shrink-0 rounded-md p-1.5 text-ink-3 hover:bg-gray-200 dark:hover:bg-white/5 hover:text-red-700 dark:hover:text-red-400" aria-label={t('products.removeProduct')}>
+        <button type="button" onClick={onRemove} className="shrink-0 rounded-md p-1.5 text-ink-3 hover:bg-raised hover:text-red-700 dark:hover:text-red-400" aria-label={t('products.removeProduct')}>
           <Trash2 className="h-4 w-4" />
         </button>
       </div>
@@ -86,7 +86,7 @@ function ProductCard({ index, product, onChange, onRemove }: {
             <input dir="ltr" value={o.nameEn} onChange={(e) => updOpt(i, { nameEn: e.target.value })} placeholder={t('products.optEn')} className="field min-w-0 flex-1" />
             <input dir="rtl" value={o.nameAr} onChange={(e) => updOpt(i, { nameAr: e.target.value })} placeholder={t('products.optAr')} className="field min-w-0 flex-1" />
             <input value={o.price} onChange={(e) => updOpt(i, { price: e.target.value })} placeholder={t('products.optPrice')} className="field w-24 shrink-0" />
-            <button type="button" onClick={() => remOpt(i)} className="shrink-0 rounded-md p-1.5 text-ink-3 hover:bg-gray-200 dark:hover:bg-white/5 hover:text-red-700 dark:hover:text-red-400" aria-label={t('products.removeOption')}>
+            <button type="button" onClick={() => remOpt(i)} className="shrink-0 rounded-md p-1.5 text-ink-3 hover:bg-raised hover:text-red-700 dark:hover:text-red-400" aria-label={t('products.removeOption')}>
               <X className="h-3.5 w-3.5" />
             </button>
           </div>

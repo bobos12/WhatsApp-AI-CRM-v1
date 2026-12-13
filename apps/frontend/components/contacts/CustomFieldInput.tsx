@@ -12,7 +12,7 @@ import type { CustomFieldDefinition } from '../../lib/custom-fields';
  */
 
 const inputCls =
-  'block w-full rounded-xl border border-line bg-white dark:bg-raised px-3 py-2 text-sm ' +
+  'block w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm ' +
   'text-ink placeholder:text-ink-4 outline-none transition ' +
   'focus:border-brand focus:ring-1 focus:ring-brand/30';
 
@@ -71,13 +71,13 @@ function MultiSelect({ definition, value, onChange }: Omit<Props, 'error' | 'den
                     'flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition',
                     active
                       ? 'bg-brand/10 text-brand'
-                      : 'text-gray-700 dark:text-gray-200 hover:bg-raised',
+                      : 'text-ink-2 hover:bg-raised',
                   )}
                 >
                   <span
                     className={cn(
                       'flex h-4 w-4 shrink-0 items-center justify-center rounded border',
-                      active ? 'border-brand bg-brand text-brand-fg' : 'border-gray-300 dark:border-white/25',
+                      active ? 'border-brand bg-brand text-brand-fg' : 'border-line-strong',
                     )}
                   >
                     {active && <Check className="h-3 w-3" strokeWidth={3} />}
@@ -118,9 +118,9 @@ function FieldControl({ definition, value, onChange }: Omit<Props, 'error' | 'de
             type="checkbox"
             checked={Boolean(value)}
             onChange={(event) => onChange(event.target.checked)}
-            className="h-4 w-4 rounded border-gray-300 text-brand focus:ring-brand"
+            className="h-4 w-4 rounded border-line-strong text-brand focus:ring-brand"
           />
-          <span className="text-sm text-gray-700 dark:text-gray-200">
+          <span className="text-sm text-ink-2">
             {definition.placeholder || 'Yes'}
           </span>
         </label>

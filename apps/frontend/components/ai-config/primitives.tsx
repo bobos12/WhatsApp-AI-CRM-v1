@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { X, Plus, ChevronDown, Check, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Switch } from '@/components/ui/page';
+import { Segmented } from '@/components/ui/segmented';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Form primitives for the AI configuration screens. The bot's rules are strict
@@ -214,21 +215,7 @@ export function SegmentedControl<T extends string>({
   value: T;
   onChange: (v: T) => void;
 }) {
-  return (
-    <div className="seg max-w-full flex-wrap">
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          data-active={value === o.value}
-          onClick={() => onChange(o.value)}
-          className="seg-item"
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
+  return <Segmented value={value} onChange={onChange} options={options} className="flex-wrap" />;
 }
 
 /** Add/remove an unlimited list of free-text strings (rules, topics, questions). */

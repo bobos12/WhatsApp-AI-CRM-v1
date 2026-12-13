@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 import { haptic } from '@/lib/haptics';
 import { useLiveCounts } from '@/hooks/useLiveCounts';
 import { useChatOpen } from '@/stores/chat-open-store';
+import { LiquidGlass } from '@/components/ui/liquid-glass';
 import MobileDrawer from './MobileDrawer';
 
 type Tab = { key: string; href: string; icon: LucideIcon; live?: boolean };
@@ -24,6 +25,54 @@ const TABS: readonly Tab[] = [
   { key: 'broadcasts',    href: '/broadcasts',    icon: Send },
 ];
 
+function useTabSpring() {
+  const reduce = useReducedMotion();
+  return { reduce, spring: reduce ? { duration: 0 } : { type: 'spring' as const, stiffness: 500, damping: 36, mass: 0.8 } };
+}
+
+/** The glass droplet behind the selected tab; glides between tabs via layoutId. */
+function Droplet({ active }: { active: boolean }) {
+  const { spring } = useTabSpring();
+  if (!active) return null;
+  return (
+    <motion.span
+      layoutId="tab-droplet"
+      className="tab-droplet absolute inset-0 rounded-full"
+      transition={spring}
+      aria-hidden="true"
+    />
+  );
+}
+
+function Glyph({ Icon, active, badge }: { Icon: LucideIcon; active: boolean; badge?: number }) {
+  const { reduce, spring } = useTabSpring();
+  return (
+    <span className="relative flex h-6 items-center justify-center">
+      <Icon
+        className={cn('relative h-[22px] w-[22px] transition-colors duration-base', active ? 'text-brand' : 'text-ink-2')}
+        strokeWidth={active ? 2.2 : 1.8}
+        aria-hidden="true"
+      />
+      {!!badge && badge > 0 && (
+        <motion.span
+          key={badge > 99 ? '99+' : badge}
+          initial={reduce ? false : { scale: 0.6 }}
+          animate={{ scale: 1 }}
+          transition={spring}
+          className="absolute -top-1.5 start-[58%] flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#25D366] px-1 text-[11px] font-bold tabular-nums text-white ring-2 ring-[rgb(var(--glass-tint))] dark:bg-[#21C063] dark:text-[#0A0A0A]"
+        >
+          {badge > 99 ? '99+' : badge}
+        </motion.span>
+      )}
+    </span>
+  );
+}
+
+/**
+ * The phone tab bar: a floating Liquid Glass island. Content scrolls beneath
+ * it and is refracted at its rim (Chromium) or blurred through it (Safari);
+ * the selected tab sits in a glass droplet that glides between tabs.
+ */
 export default function BottomNav() {
   const pathname = usePathname();
   const { unreadChats } = useLiveCounts();
@@ -31,58 +80,36 @@ export default function BottomNav() {
   const { t } = useTranslation('sidebar');
   const chatWindowOpen = useChatOpen((s) => s.isOpen);
   const selectingChats = useChatOpen((s) => s.selecting);
-  const reduceMotion = useReducedMotion();
 
   // A chat owns the whole screen on a phone — its composer sits where this bar
-  // would. Full-screen editors hide the bar themselves via setNavHidden(true).
+  // would. Selection mode puts its own action bar here.
   if (chatWindowOpen || selectingChats) return null;
 
   // Any screen that isn't one of the four tabs lives under "More".
-  const onMore = !TABS.some((tab) => pathname?.startsWith(tab.href));
-  const spring = reduceMotion ? { duration: 0 } : { type: 'spring' as const, stiffness: 520, damping: 38 };
-  const cell = 'press relative flex h-[52px] flex-1 select-none flex-col items-center justify-center gap-[3px] rounded-full';
+  const onMore = drawerOpen || !TABS.some((tab) => pathname?.startsWith(tab.href));
+  const cell =
+    'relative flex h-[54px] min-w-0 flex-1 select-none flex-col items-center justify-center gap-[3px] rounded-full outline-none ' +
+    'transition-transform duration-base ease-spring active:scale-[0.9] active:duration-75 focus-visible:ring-2 focus-visible:ring-brand/40';
 
-  /** The active tab sits in a recessed pill that glides between tabs. */
-  function Pill({ active }: { active: boolean }) {
-    if (!active) return null;
-    return (
-      <motion.span
-        layoutId="tab-pill"
-        className="absolute inset-0 rounded-full bg-black/[0.07] dark:bg-[#121212]/90"
-        transition={spring}
-        aria-hidden="true"
-      />
-    );
-  }
-
-  function Glyph({ Icon, active, badge }: { Icon: LucideIcon; active: boolean; badge?: number }) {
-    return (
-      <span className="relative flex h-6 items-center justify-center">
-        <Icon
-          className="relative h-[23px] w-[23px] text-ink"
-          strokeWidth={active ? 2.1 : 1.7}
-          aria-hidden="true"
-        />
-        {!!badge && badge > 0 && (
-          <span className="absolute -top-1.5 start-[60%] flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#25D366] px-1 text-[11px] font-semibold tabular-nums text-white dark:bg-[#21C063] dark:text-[#0A0A0A]">
-            {badge > 99 ? '99+' : badge}
-          </span>
-        )}
-      </span>
-    );
-  }
-  const label = (active: boolean) => cn('relative text-[11px] leading-none text-ink', active ? 'font-semibold' : 'font-medium');
+  const label = (active: boolean) =>
+    cn('relative max-w-full truncate px-1 text-[10.5px] leading-none transition-colors duration-base', active ? 'font-semibold text-brand' : 'font-medium text-ink-2');
 
   return (
     <>
-      {/* Floating glass island, as in WhatsApp for iOS: content scrolls beneath it. */}
-      <nav
-        className="glass-island fixed inset-x-5 bottom-[var(--island-bottom)] z-30 rounded-full p-1 sm:hidden"
+      <LiquidGlass
+        as="nav"
         aria-label="Primary"
+        strength="regular"
+        radius="pill"
+        bezel={24}
+        depth={30}
+        chroma={4}
+        interactive
+        className="tab-island fixed inset-x-4 bottom-[var(--island-bottom)] z-30 rounded-full p-1 sm:hidden"
       >
         <div className="flex items-stretch gap-0.5">
           {TABS.map(({ key, href, icon, live }) => {
-            const active = !!pathname?.startsWith(href);
+            const active = !drawerOpen && !!pathname?.startsWith(href);
             return (
               <Link
                 key={key}
@@ -91,11 +118,9 @@ export default function BottomNav() {
                 aria-current={active ? 'page' : undefined}
                 className={cell}
               >
-                <Pill active={active} />
+                <Droplet active={active} />
                 <Glyph Icon={icon} active={active} badge={live ? unreadChats ?? 0 : 0} />
-                <span className={label(active)}>
-                  {t(`nav.${key}`)}
-                </span>
+                <span className={label(active)}>{t(`nav.${key}`)}</span>
               </Link>
             );
           })}
@@ -105,14 +130,15 @@ export default function BottomNav() {
             onClick={() => { haptic('selection'); setDrawerOpen(true); }}
             aria-label={t('nav.more')}
             aria-expanded={drawerOpen}
+            aria-haspopup="dialog"
             className={cell}
           >
-            <Pill active={onMore} />
+            <Droplet active={onMore} />
             <Glyph Icon={LayoutGrid} active={onMore} />
             <span className={label(onMore)}>{t('nav.more')}</span>
           </button>
         </div>
-      </nav>
+      </LiquidGlass>
 
       <MobileDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
     </>
