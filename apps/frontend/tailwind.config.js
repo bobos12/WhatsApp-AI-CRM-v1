@@ -53,6 +53,7 @@ module.exports = {
       colors: {
         /* ── Nexus semantic tokens ─────────────────────────────────────── */
         canvas: v('canvas'),
+        desk: v('desk'),
         surface: v('surface'),
         raised: v('raised'),
         overlay: v('overlay'),

@@ -158,7 +158,7 @@ export default function NotificationBell({ placement = 'bar' }: { placement?: 'n
         className={cn(
           'press-icon relative flex items-center justify-center transition-colors duration-fast',
           placement === 'nav'
-            ? cn('h-8 w-8 rounded-lg', open ? 'bg-nav-hover text-nav-ink' : 'text-nav-muted hover:bg-nav-hover hover:text-nav-ink')
+            ? cn('h-8 w-8 rounded-full', open ? 'bg-nav-hover text-nav-ink' : 'text-nav-muted hover:bg-nav-hover hover:text-nav-ink')
             : cn('h-10 w-10 rounded-full', open ? 'bg-ink/[0.07] text-ink' : 'text-ink-2 active:bg-ink/[0.06]'),
         )}
       >

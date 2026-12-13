@@ -31,7 +31,7 @@ export default function SidebarConnect({ compact = false }: { compact?: boolean 
   const railAlways = compact === true;
   const textCls = cn('min-w-0 flex-1 text-start leading-tight', railAlways ? 'hidden' : compact === 'below-lg' ? 'hidden lg:block' : '');
   const rowCls = cn(
-    'flex h-10 w-full items-center gap-2.5 rounded-lg px-2.5 transition-colors',
+    'flex h-10 w-full items-center gap-2.5 rounded-full px-2.5 transition-colors',
     (railAlways || compact === 'below-lg') && 'justify-center',
     compact === 'below-lg' && 'lg:justify-start',
   );

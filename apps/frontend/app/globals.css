@@ -45,6 +45,8 @@
   --nav-muted: 138 150 144;
   --nav-line: 34 42 38;
   --nav-hover: 28 36 32;
+  /* The desk the sidebar and the workspace float on (tablet and up). */
+  --desk: 223 228 225;
 
   /* Legacy WhatsApp-palette variables, re-pointed at the tokens above so the
      few places still reading them inherit the new palette. */
@@ -79,10 +81,12 @@
   --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
 
   /* ─── Shape — one radius per tier, concentric when nested ───────────────
-     control 10 · panel 14 · floating (menus, popovers, toasts) 16 · sheet 22 */
+     control 10 · panel 14 · floating (menus, popovers, toasts) 16 ·
+     frame (sidebar and workspace panels) 18 · sheet 22 */
   --r-control: 10px;
   --r-panel: 14px;
   --r-float: 16px;
+  --r-frame: 18px;
   --r-sheet: 22px;
 
   /* ─── Elevation — hairlines carry structure; shadow means "floats" ─────── */
@@ -160,6 +164,7 @@ html.dark {
   --nav-muted: 168 170 170;
   --nav-line: 42 44 44;
   --nav-hover: 46 47 47;
+  --desk: 14 15 15;
 
   --wa-bubble-sent: #144D37;
 

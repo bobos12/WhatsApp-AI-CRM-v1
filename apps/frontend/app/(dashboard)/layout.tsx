@@ -24,11 +24,11 @@ import TapGuard from '../../components/providers/TapGuard';
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (
-    // Full-bleed shell: dark sidebar, then the workspace. No floating container —
-    // the window *is* the app, and every pixel of it goes to the work.
+    // Tablet and up: the sidebar and the workspace are two rounded panels
+    // floating on the desk. A phone stays edge to edge (bottom nav instead).
     // Pinned frame: the document never scrolls, only panes inside it, so the
     // bottom nav can't jump. Height still follows --app-h for the keyboard.
-    <div className="fixed inset-x-0 top-[var(--app-top,0px)] flex h-[var(--app-h,100dvh)] overflow-hidden overscroll-none bg-canvas text-ink">
+    <div className="fixed inset-x-0 top-[var(--app-top,0px)] flex h-[var(--app-h,100dvh)] overflow-hidden overscroll-none bg-canvas text-ink sm:bg-desk sm:p-2">
       <ViewportFit />
       <TapGuard />
       <Suspense fallback={null}>
@@ -46,7 +46,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
           <SetupGate>
             <OnboardingWizard />
             <Sidebar />
-            <div className="relative flex min-w-0 flex-1 flex-col">
+            <div className="relative flex min-w-0 flex-1 flex-col sm:ms-2 sm:overflow-hidden sm:rounded-[var(--r-frame)] sm:border sm:border-line sm:bg-canvas sm:shadow-[0_1px_2px_rgb(0_0_0/0.05)]">
               <TopChrome>
                 <Header />
                 <ImpersonationBanner />

@@ -70,7 +70,7 @@ export default function AccountMenu({
         className={cn(
           'flex w-full items-center gap-2.5 rounded-lg text-start transition-colors',
           variant === 'nav'
-            ? cn('p-1.5 hover:bg-nav-hover', open && 'bg-nav-hover', (railAlways || railBelowLg) && 'justify-center', railBelowLg && 'lg:justify-start')
+            ? cn('rounded-full hover:bg-nav-hover', railAlways ? 'p-1' : 'p-1.5', open && 'bg-nav-hover', (railAlways || railBelowLg) && 'justify-center', railBelowLg && 'lg:justify-start')
             : 'min-h-[56px] rounded-xl px-2.5 py-2 hover:bg-raised active:bg-raised',
         )}
       >
