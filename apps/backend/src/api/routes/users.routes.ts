@@ -157,7 +157,38 @@ router.delete('/:id', requireAdmin, async (req, res) => {
       return res.status(403).json({ error: 'The developer super-account cannot be deleted.' });
     }
 
-    await prisma.user.delete({ where: { id: req.params.id } });
+    const id = req.params.id;
+    const ownedTeam = await prisma.team.findUnique({ where: { ownerId: id }, select: { id: true, name: true } });
+    let newTeamOwnerId: string | null = null;
+    if (ownedTeam) {
+      // Team ownership is unique and required: hand it to the deleting admin, or another member.
+      const requesterOwns = await prisma.team.findUnique({ where: { ownerId: requestingUser.id }, select: { id: true } });
+      if (!requesterOwns && !isProtectedDevSuperuser(requestingUser)) {
+        newTeamOwnerId = requestingUser.id;
+      } else {
+        const heir = await prisma.user.findFirst({
+          where: { id: { not: id }, ownedTeam: null, OR: [{ teamId: ownedTeam.id }, { role: { in: ['SUPER_ADMIN', 'ADMIN'] } }] },
+          select: { id: true },
+        });
+        if (!heir) {
+          return res.status(409).json({ error: `This user owns the team "${ownedTeam.name}". Delete that team first.` });
+        }
+        newTeamOwnerId = heir.id;
+      }
+    }
+
+    // Release everything that references the user, otherwise the delete is blocked by foreign keys.
+    await prisma.$transaction([
+      ...(ownedTeam && newTeamOwnerId
+        ? [prisma.team.update({ where: { id: ownedTeam.id }, data: { ownerId: newTeamOwnerId } })]
+        : []),
+      prisma.conversation.updateMany({ where: { assignedTo: id }, data: { assignedTo: null } }),
+      prisma.deal.updateMany({ where: { ownerId: id }, data: { ownerId: null } }),
+      prisma.task.updateMany({ where: { assigneeId: id }, data: { assigneeId: null } }),
+      prisma.auditLog.updateMany({ where: { userId: id }, data: { userId: null } }),
+      prisma.internalNote.updateMany({ where: { authorId: id }, data: { authorId: requestingUser.id } }),
+      prisma.user.delete({ where: { id } }),
+    ]);
     res.json({ success: true });
   } catch (error) {
     res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });

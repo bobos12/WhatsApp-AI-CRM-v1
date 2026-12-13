@@ -279,11 +279,15 @@ export default function AdminUsersPage() {
     const snapshot = users;
     setUsers((prev) => prev.filter((u) => !selectedIds.has(u.id)));
     try {
-      await Promise.allSettled(ids.map((id) => api.delete(`/api/users/${id}`)));
-      success(`${ids.length} user${ids.length !== 1 ? 's' : ''} deleted.`);
-    } catch {
-      setUsers(snapshot);
-      toastError('Some users could not be deleted.');
+      const results = await Promise.allSettled(ids.map((id) => api.delete(`/api/users/${id}`)));
+      const failed = new Set(ids.filter((_, i) => results[i].status === 'rejected'));
+      const done = ids.length - failed.size;
+      if (done) success(`${done} user${done !== 1 ? 's' : ''} deleted.`);
+      if (failed.size) {
+        setUsers(snapshot.filter((u) => !selectedIds.has(u.id) || failed.has(u.id)));
+        const first = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
+        toastError(errorMessage(first.reason));
+      }
     } finally {
       setSelectedIds(new Set());
       setShowBulkConfirm(false);
