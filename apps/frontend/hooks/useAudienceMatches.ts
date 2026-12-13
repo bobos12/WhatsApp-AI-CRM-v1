@@ -12,7 +12,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { api } from '../lib/api';
+import { api, errorMessage } from '../lib/api';
 import { useCustomFields } from './useCustomFields';
 import { filterableFields, filterQueryParam, type AudienceFilter } from '../lib/audience-filter';
 
@@ -55,7 +55,7 @@ export function useAudienceMatches(filter: AudienceFilter) {
         setError(null);
       } catch (err) {
         if (token !== requestRef.current) return;
-        setError(err instanceof Error ? err.message : 'Could not apply the filter');
+        setError(errorMessage(err));
         setPhones(new Set());
       } finally {
         if (token === requestRef.current) setLoading(false);

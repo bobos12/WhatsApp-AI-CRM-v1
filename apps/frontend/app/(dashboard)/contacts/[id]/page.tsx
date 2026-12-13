@@ -91,6 +91,9 @@ export default function ContactProfilePage() {
   const { isRTL } = useDirection();
   const { t } = useTranslation('contacts');
   const { t: tc } = useTranslation('common');
+  const { t: tDeals } = useTranslation('deals');
+  const { t: tTasks } = useTranslation('tasks');
+  const { t: tChat } = useTranslation('chat');
   const contactId = Array.isArray(params?.id) ? params.id[0] : (params?.id as string);
 
   const [details, setDetails] = useState<ContactDetails | null>(null);
@@ -132,7 +135,7 @@ export default function ContactProfilePage() {
 
   if (loading) {
     return (
-      <div className="space-y-4 animate-fade-in" role="status" aria-label="Loading contact">
+      <div className="space-y-4 animate-fade-in" role="status" aria-label={tc('loading')}>
         <div className="flex items-center gap-3">
           <div className="skeleton h-9 w-9 rounded-full" />
           <div className="skeleton h-12 w-12 rounded-full" />
@@ -274,7 +277,7 @@ export default function ContactProfilePage() {
                       <p className="text-xs text-ink-3">${Number(deal.value || 0).toLocaleString()}</p>
                     </div>
                     <span className={cn('shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold', STAGE_COLORS[deal.stage] ?? STAGE_COLORS.NEW)}>
-                      {deal.stage}
+                      {tDeals(`stages.${deal.stage}`, { defaultValue: deal.stage })}
                     </span>
                   </div>
                 ))}
@@ -307,7 +310,7 @@ export default function ContactProfilePage() {
                       )}
                     </div>
                     <span className="shrink-0 rounded-full bg-line/80 px-2.5 py-0.5 text-[11px] font-semibold text-ink-3">
-                      {task.status}
+                      {tTasks(`status.${task.status}`, { defaultValue: task.status })}
                     </span>
                   </div>
                 ))}
@@ -348,7 +351,7 @@ export default function ContactProfilePage() {
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
                       <span className={cn('rounded-full px-2.5 py-0.5 text-[11px] font-semibold', STATUS_COLORS[conv.status] ?? STATUS_COLORS.ON_HOLD)}>
-                        {conv.status}
+                        {tChat(`details.statusOptions.${conv.status}`, { defaultValue: conv.status })}
                       </span>
                       <ChevronRight className="h-4 w-4 text-ink-4" />
                     </div>

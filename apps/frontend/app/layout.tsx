@@ -4,6 +4,7 @@ import { AuthProvider } from '@/components/providers/SessionProvider'
 import { ThemeProvider } from '@/components/providers/ThemeProvider'
 import { I18nProvider } from '@/components/providers/I18nProvider'
 import SplashController from '@/components/pwa/SplashController'
+import ConnectionStatus from '@/components/system/ConnectionStatus'
 import './globals.css'
 
 export const metadata: Metadata = {
@@ -108,7 +109,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             }
           };
           if ('serviceWorker' in navigator) {
-            window.addEventListener('load', function () {
+            // afterInteractive often runs after 'load' has already fired, so
+            // waiting for it alone meant the worker was never registered.
+            var registerSw = function () {
               navigator.serviceWorker.register('/sw.js', { scope: '/' }).then(function (reg) {
                 var announce = function (sw) {
                   window.__swUpdateAvailable = true;
@@ -130,12 +133,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                   });
                 });
               }).catch(function (err) { console.warn('SW registration failed:', err); });
-            });
+            };
+            if (document.readyState === 'complete') registerSw();
+            else window.addEventListener('load', registerSw, { once: true });
           }
         `}</Script>
         <ThemeProvider>
           <I18nProvider>
             <AuthProvider>{children}</AuthProvider>
+            <ConnectionStatus />
           </I18nProvider>
         </ThemeProvider>
       </body>

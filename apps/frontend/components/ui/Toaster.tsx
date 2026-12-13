@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslation } from 'react-i18next';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion, useReducedMotion, type PanInfo } from 'motion/react';
@@ -62,6 +63,7 @@ function ToastCard({
   onHeight: (id: string, h: number) => void;
   onRemove: (id: string) => void;
 }) {
+  const { t } = useTranslation('common');
   const router = useRouter();
   const reduce = useReducedMotion();
   const ref = useRef<HTMLDivElement>(null);
@@ -156,7 +158,7 @@ function ToastCard({
         <button
           type="button"
           onClick={(e) => { e.stopPropagation(); onRemove(toast.id); }}
-          aria-label="Dismiss"
+          aria-label={t('overlay.dismiss')}
           className="press-icon -me-1 -mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-ink/[0.07] hover:text-ink"
         >
           <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -172,6 +174,7 @@ function ToastCard({
 }
 
 export default function Toaster() {
+  const { t } = useTranslation('common');
   const toasts = useToastStore((s) => s.toasts);
   const remove = useToastStore((s) => s.remove);
   const mobile = useIsMobile();
@@ -206,7 +209,7 @@ export default function Toaster() {
 
   return (
     <div
-      aria-label="Notifications"
+      aria-label={t('header.notifications')}
       className={cn(
         'pointer-events-none fixed z-[300]',
         fromTop

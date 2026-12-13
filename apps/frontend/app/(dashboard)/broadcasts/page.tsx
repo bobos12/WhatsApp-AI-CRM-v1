@@ -727,7 +727,7 @@ export default function BroadcastsPage() {
             <thead>
               <tr className="border-b border-line bg-raised">
                 <th scope="col" className="w-10 px-3 py-4 lg:px-5 xl:px-6">
-                  <span className="sr-only">Select</span>
+                  <span className="sr-only">{t('common:a11y.select')}</span>
                   <input
                     type="checkbox"
                     checked={allPageSelected}

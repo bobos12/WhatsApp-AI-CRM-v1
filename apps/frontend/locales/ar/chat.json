@@ -154,7 +154,10 @@
     "interactiveList": "رسالة قائمة",
     "buttonReply": "رد: {{text}}",
     "listReply": "اختيار: {{text}}",
-    "selectMessage": "تحديد"
+    "selectMessage": "تحديد",
+    "expired": "منتهية الصلاحية",
+    "sending": "جارٍ الإرسال",
+    "textFallback": "أُرسلت كنص عادي"
   },
   "details": {
     "title": "التفاصيل",
@@ -234,7 +237,9 @@
     "aiBotOffHint": "لا يرد أبداً في هذه المحادثة متجاهلاً القواعد العامة.",
     "callNumber": "اتصال",
     "copyNumber": "نسخ الرقم",
-    "numberCopied": "تم نسخ الرقم"
+    "numberCopied": "تم نسخ الرقم",
+    "headerBotEnableChat": "تفعيل البوت لهذه المحادثة",
+    "headerBotDisableChat": "إيقاف البوت لهذه المحادثة"
   },
   "resolve": "حل",
   "reopen": "إعادة فتح",
@@ -406,7 +411,12 @@
     "deletedManyWithContacts_two": "تم حذف المحادثتين وجهتي الاتصال",
     "deletedManyWithContacts_few": "تم حذف {{count}} محادثات وجهات اتصالها",
     "deletedManyWithContacts_many": "تم حذف {{count}} محادثة وجهات اتصالها",
-    "deletedManyWithContacts_other": "تم حذف {{count}} محادثة وجهات اتصالها"
+    "deletedManyWithContacts_other": "تم حذف {{count}} محادثة وجهات اتصالها",
+    "deleteMany_zero": "حذف المحادثات",
+    "deleteManyTitle_zero": "حذف المحادثات؟",
+    "deleteManyAndContacts_zero": "حذف المحادثات وجهات اتصالها",
+    "deletedMany_zero": "لم يتم حذف أي محادثة",
+    "deletedManyWithContacts_zero": "لم يتم حذف أي محادثة"
   },
   "header": {
     "resolve": "إنهاء",

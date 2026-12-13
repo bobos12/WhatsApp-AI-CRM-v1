@@ -9,7 +9,7 @@ import {
   CheckCircle2, AlertTriangle, Sparkles, LayoutTemplate, Star, Send, RefreshCw, ShieldCheck,
 } from 'lucide-react';
 import { useSession } from 'next-auth/react';
-import { api } from '../../../lib/api';
+import { api, errorMessage } from '../../../lib/api';
 import PRESETS from '../../../lib/template-engine/presets';
 import type { CanonicalTemplate } from '../../../lib/template-engine/schema';
 import { isCanonicalPayload, TEMPLATE_CATEGORIES } from '../../../lib/template-engine/schema';
@@ -86,7 +86,7 @@ function TemplateCard({
     .replace(/\{\{(\w+)\}\}/g, '[$1]')
     .slice(0, 120);
 
-  const categoryLabel = TEMPLATE_CATEGORIES.find(c => c.value === template.category)?.label ?? template.category;
+  const categoryLabel = template.category ? t(`categories.${template.category}`, { defaultValue: TEMPLATE_CATEGORIES.find(c => c.value === template.category)?.label ?? template.category }) : template.category;
   const approval = describeApproval(template, t as any);
 
   return (
@@ -100,7 +100,7 @@ function TemplateCard({
                 this template can reach a campaign audience at all. */}
             <ApprovalBadge template={template} />
             <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-medium ${typeColor(template.type)}`}>
-              {template.type ?? 'TEXT'}
+              {t(`kind.${template.type ?? 'TEXT'}`)}
             </span>
             {categoryLabel && (
               <span className="inline-flex rounded-full border border-line px-2 py-0.5 text-[10px] text-ink-3">
@@ -267,7 +267,7 @@ export default function TemplatesPage() {
       await api.delete(`/api/templates/${id}`);
       setTemplates(prev => prev.filter(t => t.id !== id));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete');
+      setError(errorMessage(err));
     } finally {
       setDeletingId(null);
     }
@@ -286,9 +286,9 @@ export default function TemplatesPage() {
         status: 'PUBLISHED',
       });
       await fetchTemplates();
-      showToast('Template duplicated');
+      showToast(t('duplicated'));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to duplicate');
+      setError(errorMessage(err));
     }
   };
 
@@ -375,7 +375,7 @@ export default function TemplatesPage() {
       setTab('library');
       showToast(`"${preset.name}" added to your library`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to add preset');
+      setError(errorMessage(err));
     } finally {
       setAddingPreset(null);
     }
@@ -449,7 +449,7 @@ export default function TemplatesPage() {
 
       {/* Tabs */}
       <div className="flex gap-1 rounded-xl border border-line bg-surface p-1 w-fit">
-        {([['library', 'My Templates'], ['presets', 'Preset Library']] as [Tab, string][]).map(([tabKey, label]) => (
+        {([['library', t('tabs.library')], ['presets', t('tabs.presets')]] as [Tab, string][]).map(([tabKey, label]) => (
           <button
             type="button"
             key={tabKey}
@@ -477,10 +477,10 @@ export default function TemplatesPage() {
             </div>
             <div className="flex gap-1.5 flex-wrap">
               {CATEGORY_FILTERS.map(cat => {
-                const label = cat === 'All' ? 'All'
+                const label = cat === 'All' ? t('common:all')
                   : cat === 'Needs approval' ? t('approval.filterNeedsApproval')
                   : cat === 'Approved' ? t('approval.filterApproved')
-                  : TEMPLATE_CATEGORIES.find(c => c.value === cat)?.label ?? cat;
+                  : t(`categories.${cat}`, { defaultValue: TEMPLATE_CATEGORIES.find(c => c.value === cat)?.label ?? cat });
                 return (
                   <button
                     type="button"
@@ -494,7 +494,7 @@ export default function TemplatesPage() {
               })}
             </div>
             <div className="ml-auto text-xs text-ink-4">
-              {filtered.length} template{filtered.length !== 1 ? 's' : ''}
+              {t('count', { count: filtered.length })}
             </div>
           </div>
 
@@ -578,7 +578,7 @@ export default function TemplatesPage() {
             <div key={group.category}>
               <div className="flex items-center gap-2 mb-3">
                 <div className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${COLOR_MAP[group.color] ?? ''}`}>
-                  {group.category}
+                  {t(`categories.${group.templates[0]?.category ?? ''}`, { defaultValue: group.category })}
                 </div>
               </div>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -596,19 +596,19 @@ export default function TemplatesPage() {
                         <p className="font-semibold text-ink">{preset.name}</p>
                         {preset._meta?.description && (
                           <p className="mt-0.5 text-[11px] text-ink-4 leading-snug">
-                            {preset._meta.description}
+                            {t(`presets.desc.${preset.name}`, { defaultValue: preset._meta.description })}
                           </p>
                         )}
                         <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
                           <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-medium ${typeColor(type)}`}>
-                            {type}
+                            {t(`kind.${type}`)}
                           </span>
                           <span className="inline-flex rounded-full border border-line px-2 py-0.5 text-[10px] text-ink-3">
-                            {TEMPLATE_CATEGORIES.find(c => c.value === preset.category)?.label ?? preset.category}
+                            {t(`categories.${preset.category}`, { defaultValue: preset.category })}
                           </span>
                           {vars.length > 0 && (
                             <span className="inline-flex rounded-full bg-brand/10 border border-brand/20 px-2 py-0.5 text-[10px] font-mono text-brand">
-                              {vars.length} var{vars.length !== 1 ? 's' : ''}
+                              {t('vars', { count: vars.length })}
                             </span>
                           )}
                           {/* Not "WhatsApp-ready" — nothing is, until Meta approves it. */}
@@ -648,9 +648,9 @@ export default function TemplatesPage() {
                         }`}
                       >
                         {alreadyInLibrary ? (
-                          <><CheckCircle2 className="h-3 w-3" /> In Library</>
+                          <><CheckCircle2 className="h-3 w-3" /> {t('inLibrary')}</>
                         ) : addingPreset === preset.name ? (
-                          'Adding…'
+                          t('adding')
                         ) : (
                           <><Star className="h-3 w-3" /> {t('presets.use')}</>
                         )}

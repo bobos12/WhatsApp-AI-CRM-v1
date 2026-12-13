@@ -257,7 +257,7 @@ export default function CustomerAiPage() {
 
   // ── Guards ──────────────────────────────────────────────────────────────────
   if (loading) return (
-    <div className="space-y-5" role="status" aria-label="Loading AI settings">
+    <div className="space-y-5" role="status" aria-label={t('common:loading')}>
       <div className="flex items-end justify-between gap-4">
         <div className="space-y-2"><Skeleton className="h-6 w-40 rounded" /><Skeleton className="h-3.5 w-72 max-w-full rounded" /></div>
         <Skeleton className="h-9 w-28 rounded-lg" />
@@ -1138,7 +1138,7 @@ function Playground({ config, isRTL, t, fill }: { config: AiConfig; isRTL: boole
           <span className="hidden text-2xs text-ink-3 sm:inline">· {t('bot.testLive')}</span>
         </div>
         {history.length > 0 && (
-          <button type="button" title="Clear" onClick={() => setHistory([])} className="btn btn-ghost btn-icon btn-sm" aria-label="Clear">
+          <button type="button" title={t('common:a11y.clear')} onClick={() => setHistory([])} className="btn btn-ghost btn-icon btn-sm" aria-label={t('common:a11y.clear')}>
             <RotateCcw aria-hidden="true" />
           </button>
         )}
@@ -1198,7 +1198,7 @@ function Playground({ config, isRTL, t, fill }: { config: AiConfig; isRTL: boole
           placeholder={t('bot.testPlaceholder')}
           className="field flex-1 rounded-full bg-raised border-transparent"
         />
-        <button type="button" onClick={send} disabled={busy || !message.trim()} className="btn btn-primary btn-icon rounded-full" aria-label="Send">
+        <button type="button" onClick={send} disabled={busy || !message.trim()} className="btn btn-primary btn-icon rounded-full" aria-label={t('common:actions.send')}>
           <Send className="icon-mirror" aria-hidden="true" />
         </button>
       </div>

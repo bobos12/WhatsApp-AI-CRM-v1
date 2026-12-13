@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslation } from 'react-i18next';
 import { Check, ChevronDown } from 'lucide-react';
 import { useState } from 'react';
 import { cn } from '../../lib/utils';
@@ -26,6 +27,7 @@ interface Props {
 }
 
 function MultiSelect({ definition, value, onChange }: Omit<Props, 'error' | 'dense'>) {
+  const { t } = useTranslation('common');
   const [open, setOpen] = useState(false);
   const selected = Array.isArray(value) ? (value as string[]) : [];
   const options = definition.options ?? [];
@@ -58,7 +60,7 @@ function MultiSelect({ definition, value, onChange }: Omit<Props, 'error' | 'den
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} aria-hidden="true" />
           <div className="absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-xl border border-line bg-surface p-1 shadow-lg">
             {options.length === 0 && (
-              <p className="px-3 py-2 text-xs text-ink-3">No options defined.</p>
+              <p className="px-3 py-2 text-xs text-ink-3">{t('a11y.noOptions')}</p>
             )}
             {options.map((option) => {
               const active = selected.includes(option.value);

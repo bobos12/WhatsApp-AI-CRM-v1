@@ -18,7 +18,14 @@
     "MARKETING": "تسويق",
     "UTILITY": "خدمات",
     "AUTHENTICATION": "مصادقة",
-    "all": "جميع الفئات"
+    "all": "جميع الفئات",
+    "GENERAL": "عام",
+    "ONBOARDING": "الترحيب والتهيئة",
+    "SALES": "المبيعات",
+    "SUPPORT": "الدعم",
+    "ECOMMERCE": "التجارة الإلكترونية",
+    "APPOINTMENTS": "المواعيد",
+    "FOLLOW_UP": "المتابعة"
   },
   "status": {
     "APPROVED": "معتمد",
@@ -232,6 +239,24 @@
       "reminders": "التذكيرات",
       "onboarding": "الإعداد",
       "reengagement": "إعادة التفاعل"
+    },
+    "desc": {
+      "Welcome Friendly": "ترحيب دافئ بجهات الاتصال الجديدة",
+      "Onboarding Welcome": "رسالة تهيئة بعد التسجيل مع رابط للبدء",
+      "Order Confirmed": "تأكيد الطلب مع رابط لتتبعه",
+      "Order Shipped": "إشعار بشحن الطلب مع رابط تتبع مباشر",
+      "Abandoned Cart": "استرجاع المبيعات بتذكير بالسلة ورابط لإتمام الشراء",
+      "Payment Failed": "تنبيه العميل بتعذّر الدفع مع رابط مباشر",
+      "Appointment Reminder": "تذكير قبل 24 ساعة — يرد العميل للتأكيد أو إعادة الجدولة",
+      "Booking Confirmed": "تأكيد فوري للحجز مع رقم مرجعي",
+      "Support Welcome": "ترحيب بمحادثات الدعم الجديدة",
+      "Ticket Opened": "تأكيد استلام طلب الدعم مع رقم التذكرة",
+      "Ticket Resolved": "إغلاق التذكرة ودعوة العميل للتواصل عند الحاجة",
+      "Flash Sale Offer": "خصم لفترة محدودة مع كود استرداد",
+      "Win-Back Offer": "استعادة العملاء غير النشطين بخصم مخصص",
+      "Feedback Request": "جمع تقييم الرضا بعد الشراء أو الخدمة",
+      "No Reply Follow-up": "تذكير لطيف لجهات الاتصال التي لم ترد",
+      "Subscription Renewal": "إشعار العملاء بقرب تجديد الاشتراك"
     }
   },
   "deleteConfirm": {
@@ -285,5 +310,28 @@
       "RED": "ضعيف"
     }
   },
-  "duplicateAction": "نسخ"
+  "duplicateAction": "نسخ",
+  "tabs": {
+    "library": "قوالبي",
+    "presets": "مكتبة القوالب الجاهزة"
+  },
+  "kind": {
+    "TEXT": "نص",
+    "MEDIA": "وسائط"
+  },
+  "duplicated": "تم نسخ القالب",
+  "inLibrary": "موجود في مكتبتك",
+  "adding": "جارٍ الإضافة…",
+  "vars_zero": "بدون متغيرات",
+  "vars_one": "متغير واحد",
+  "vars_two": "متغيران",
+  "vars_few": "{{count}} متغيرات",
+  "vars_many": "{{count}} متغيرًا",
+  "vars_other": "{{count}} متغير",
+  "count_zero": "لا توجد قوالب",
+  "count_one": "قالب واحد",
+  "count_two": "قالبان",
+  "count_few": "{{count}} قوالب",
+  "count_many": "{{count}} قالبًا",
+  "count_other": "{{count}} قالب"
 }

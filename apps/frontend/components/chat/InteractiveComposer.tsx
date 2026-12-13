@@ -1,5 +1,6 @@
 'use client';
 
+import { errorMessage } from '@/lib/api';
 import { useState, useCallback, useMemo } from 'react';
 import { X, Plus, Trash2, AlertTriangle, Info, CheckCircle2, ChevronDown, ChevronUp, Send } from 'lucide-react';
 import type {
@@ -161,7 +162,7 @@ function MediaUploader({
       const absoluteUrl = data.url.startsWith('http') ? data.url : `${base}${data.url}`;
       onChange(makeMediaHeader(kind, absoluteUrl, data.mimeType, data.name));
     } catch (err) {
-      setUploadError(err instanceof Error ? err.message : 'Upload failed');
+      setUploadError(errorMessage(err));
     } finally {
       setUploading(false);
     }
@@ -810,7 +811,7 @@ export default function InteractiveComposer({
       onSent?.();
       setTimeout(onClose, 1200);
     } catch (err) {
-      setSendError(err instanceof Error ? err.message : 'Failed to send');
+      setSendError(errorMessage(err));
     } finally {
       setIsSending(false);
     }

@@ -271,7 +271,7 @@ export default function ContactsTable({
                     <a href={telHref(contact.phone)} className="btn btn-ghost btn-icon text-brand" aria-label={t('call', { defaultValue: 'Call' })} title={t('call', { defaultValue: 'Call' })}>
                       <Phone aria-hidden="true" />
                     </a>
-                    <button type="button" onClick={() => chat(contact)} className="btn btn-ghost btn-icon" aria-label="Chat">
+                    <button type="button" onClick={() => chat(contact)} className="btn btn-ghost btn-icon" aria-label={t('common:a11y.chat')}>
                       <MessageSquare aria-hidden="true" />
                     </button>
                     <RowMenu contact={contact} onOpenDetails={onOpenDetails} onEdit={onEdit} onConfirmDelete={onConfirmDelete} />
@@ -295,7 +295,7 @@ export default function ContactsTable({
           <thead>
             <tr className="border-b border-line">
               <th scope="col" className="w-10 ps-4">
-                <span className="sr-only">Select</span>
+                <span className="sr-only">{t('common:a11y.select')}</span>
                 <input
                   type="checkbox"
                   checked={allSelected}
@@ -367,7 +367,7 @@ export default function ContactsTable({
                   <td className="whitespace-nowrap px-3 py-2">
                     {confirmDeleteId === contact.id ? deleteConfirm(contact) : (
                       <div className="flex items-center justify-end gap-0.5 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 group-focus-within:opacity-100">
-                        <button type="button" onClick={() => chat(contact)} className="btn btn-ghost btn-icon btn-sm" title="Chat" aria-label="Chat">
+                        <button type="button" onClick={() => chat(contact)} className="btn btn-ghost btn-icon btn-sm" title={t('common:a11y.chat')} aria-label={t('common:a11y.chat')}>
                           <MessageSquare aria-hidden="true" />
                         </button>
                         <button type="button" onClick={() => onEdit(contact)} className="btn btn-ghost btn-icon btn-sm" title={t('edit', { defaultValue: 'Edit' })} aria-label={t('edit', { defaultValue: 'Edit' })}>

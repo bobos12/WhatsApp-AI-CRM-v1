@@ -9,7 +9,7 @@ import {
   Reply, ExternalLink, Phone, Copy, Plus,
 } from 'lucide-react';
 import { useSession } from 'next-auth/react';
-import { api, apiForm } from '../../../../lib/api';
+import { api, apiForm, errorMessage } from '../../../../lib/api';
 import { useChatOpen } from '../../../../stores/chat-open-store';
 import { useHeaderHidden } from '../../../../stores/header-hidden-store';
 import { useDirection } from '../../../../hooks/useDirection';
@@ -539,7 +539,7 @@ function BuilderContent() {
       const url = /^https?:\/\//i.test(res.url) ? res.url : `${API_BASE}${res.url}`;
       update({ media: { ...template.media, url, filename: ready.name } });
     } catch (err) {
-      setUploadError(err instanceof Error ? err.message : 'Upload failed');
+      setUploadError(errorMessage(err));
     } finally {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = '';
@@ -597,7 +597,7 @@ function BuilderContent() {
       setTimeout(() => setSaved(false), 2500);
       return id;
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : 'Failed to save');
+      setSaveError(errorMessage(err));
       return null;
     } finally {
       setSaving(false);
@@ -637,7 +637,7 @@ function BuilderContent() {
       });
       router.push('/templates');
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Could not submit for approval';
+      const message = errorMessage(err);
       // A refused edit of a live template keeps it approved; show why in the panel.
       setApproval((a) => (a.metaStatus === 'APPROVED' || a.metaStatus === 'PAUSED' ? { ...a, hasPendingEdits: true, metaEditError: message } : a));
       setSaveError(message);
@@ -656,7 +656,7 @@ function BuilderContent() {
       await api.post(`/api/templates/${id}/send`, { phone: testPhone.trim(), variables: previewVars });
       setTestResult({ ok: true, message: t('builder.testSent', { defaultValue: 'Sent! Check WhatsApp on that phone.' }) });
     } catch (err) {
-      setTestResult({ ok: false, message: err instanceof Error ? err.message : 'Failed to send test' });
+      setTestResult({ ok: false, message: errorMessage(err) });
     } finally {
       setTestSending(false);
     }
@@ -1041,9 +1041,10 @@ function BuilderContent() {
 }
 
 export default function BuilderPage() {
+  const { t } = useTranslation('common');
   return (
     <Suspense fallback={
-      <div className="animate-fade-in space-y-4" role="status" aria-label="Loading builder">
+      <div className="animate-fade-in space-y-4" role="status" aria-label={t('loading')}>
         <div className="skeleton h-10 w-full rounded-xl" />
         <div className="skeleton h-64 w-full rounded-2xl" />
       </div>

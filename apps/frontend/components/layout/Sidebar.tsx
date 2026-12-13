@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { useTranslation } from 'react-i18next';
 import { AnimatePresence, motion, useReducedMotion, type Transition } from 'motion/react';
-import { Search, PanelLeftClose, ChevronsRight, Sparkles, MoreHorizontal, type LucideIcon } from 'lucide-react';
+import { Search, ChevronRight, Sparkles, MoreHorizontal, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useLiveCounts } from '../../hooks/useLiveCounts';
 import { useLeadAlerts } from '../../hooks/useLeadAlerts';
@@ -37,15 +37,17 @@ type ItemProps = {
   spring: Transition;
 };
 
+// 14px between one name and the next icon: enough that two-line Arabic names
+// and count badges never crowd the item below.
 const railCls = cn(
-  'group relative flex w-full flex-col items-center gap-0.5 rounded-2xl px-0.5 py-1 transition-transform duration-fast active:scale-[0.96]',
+  'group relative flex w-full flex-col items-center gap-1 rounded-2xl px-0.5 py-[7px] transition-transform duration-fast active:scale-[0.96]',
   ring,
 );
 
 function RailBody({ name, icon: Icon, active, accent, count, spring }: Omit<ItemProps, 'href' | 'onClick'>) {
   return (
     <>
-      <span className={cn('relative flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-fast', !active && 'group-hover:bg-nav-hover')}>
+      <span className={cn('relative flex h-8 w-[52px] items-center justify-center rounded-full transition-colors duration-fast', !active && 'group-hover:bg-nav-hover')}>
         {active && (
           <motion.span
             layoutId="nav-rail-active"
@@ -60,7 +62,7 @@ function RailBody({ name, icon: Icon, active, accent, count, spring }: Omit<Item
           aria-hidden="true"
         />
         {!!count && count > 0 && (
-          <span className="absolute -top-1.5 end-0 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand-500 px-1 text-[9px] font-bold tabular-nums text-white ring-2 ring-nav">
+          <span className="absolute -top-1 end-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand-500 px-1 text-[9px] font-bold tabular-nums text-white ring-2 ring-nav">
             {badge(count)}
           </span>
         )}
@@ -295,7 +297,10 @@ export default function Sidebar() {
     try { setExpanded(localStorage.getItem(WIDE_KEY) === '1'); } catch { /* storage blocked */ }
   }, []);
 
+  // Content fades in on a switch the person made (not on the first paint).
+  const [swapped, setSwapped] = useState(false);
   const toggleWide = () => {
+    setSwapped(true);
     setExpanded((e) => {
       try { localStorage.setItem(WIDE_KEY, e ? '0' : '1'); } catch { /* storage blocked */ }
       return !e;
@@ -344,76 +349,70 @@ export default function Sidebar() {
     </span>
   );
 
-  const frame = 'relative hidden shrink-0 flex-col rounded-[var(--r-frame)] border border-nav-line bg-nav shadow-[0_1px_2px_rgb(0_0_0/0.08)] sm:flex';
+  const search = (
+    <button
+      type="button"
+      onClick={openCommandPalette}
+      aria-label={t('search')}
+      className={cn(
+        'flex items-center rounded-full border border-nav-line bg-white/[0.03] text-nav-muted transition-colors hover:border-white/15 hover:text-nav-ink',
+        wide ? 'h-9 w-full gap-2.5 px-3 text-[13px]' : 'h-9 w-12 justify-center',
+        ring,
+      )}
+    >
+      <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+      {wide && (
+        <>
+          <span className="flex-1 truncate text-start">{t('searchShort')}</span>
+          <kbd dir="ltr" className="rounded-md border border-nav-line px-1 font-mono text-[10px] text-nav-muted">⌘K</kbd>
+        </>
+      )}
+    </button>
+  );
 
-  if (!wide) {
-    return (
-      <aside className={cn(frame, 'w-[84px]')}>
-        {/* Brand + search */}
-        <div className="flex flex-col items-center gap-2.5 px-2 pt-3.5">
-          <Link href="/dashboard" aria-label={t('appName')} className={cn('rounded-xl', ring)}>
-            {logo('h-8 w-8')}
-          </Link>
-          <Tip label={t('search')}>
-            <button
-              type="button"
-              onClick={openCommandPalette}
-              aria-label={t('search')}
-              className={cn(
-                'flex h-9 w-12 items-center justify-center rounded-full border border-nav-line bg-white/[0.03] text-nav-muted transition-colors hover:border-white/15 hover:text-nav-ink',
-                ring,
-              )}
-            >
-              <Search className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </Tip>
-          <div aria-hidden="true" className="h-px w-8 bg-nav-line" />
+  // The rail: brand, then the two global tools (search, notifications), then
+  // destinations, then who is signed in. Every global control sits at the top.
+  const rail = (
+    <>
+      <div className="flex flex-col items-center gap-3 px-2 pt-3">
+        <Link href="/dashboard" aria-label={t('appName')} className={cn('rounded-xl', ring)}>
+          {logo('h-8 w-8')}
+        </Link>
+        <div className="flex flex-col items-center gap-1.5">
+          <Tip label={t('search')}>{search}</Tip>
+          <NotificationBell placement="rail" />
         </div>
+        <div aria-hidden="true" className="h-px w-8 bg-nav-line" />
+      </div>
 
-        {/* Navigation: a short rule between groups, as the rail has no titles */}
-        <nav ref={navRef} className="min-h-0 flex-1 overflow-hidden px-1.5 pt-1.5" aria-label="Main">
-          <ul className="flex flex-col">
-            {shown.map((e, i) => (
-              <Fragment key={e.id}>
-                {i > 0 && e.group !== shown[i - 1].group && <Rule />}
-                <RailItem {...e} />
-              </Fragment>
-            ))}
-            {overflow.length > 0 && (
-              <>
-                <Rule />
-                <RailMore entries={overflow} label={t('nav.more')} spring={spring} />
-              </>
-            )}
-          </ul>
-        </nav>
-
-        {/* Footer: connection and notifications, then account and expand */}
-        <div className="grid grid-cols-2 place-items-center gap-y-1 border-t border-nav-line px-1.5 py-2">
-          <SidebarConnect compact />
-          <NotificationBell placement="nav" />
-          <AccountMenu variant="nav" compact />
-          {large && (
-            <Tip label={t('expand')}>
-              <button
-                type="button"
-                onClick={toggleWide}
-                aria-label={t('expand')}
-                className={cn('flex h-8 w-8 items-center justify-center rounded-full text-nav-muted transition-colors hover:bg-nav-hover hover:text-nav-ink', ring)}
-              >
-                <ChevronsRight className="h-4 w-4 icon-mirror" aria-hidden="true" />
-              </button>
-            </Tip>
+      {/* Navigation: a short rule between groups, as the rail has no titles */}
+      <nav ref={navRef} className="min-h-0 flex-1 overflow-hidden px-1.5 pt-1" aria-label={t('common:a11y.mainNav')}>
+        <ul className="flex flex-col">
+          {shown.map((e, i) => (
+            <Fragment key={e.id}>
+              {i > 0 && e.group !== shown[i - 1].group && <Rule />}
+              <RailItem {...e} />
+            </Fragment>
+          ))}
+          {overflow.length > 0 && (
+            <>
+              <Rule />
+              <RailMore entries={overflow} label={t('nav.more')} spring={spring} />
+            </>
           )}
-        </div>
-      </aside>
-    );
-  }
+        </ul>
+      </nav>
 
-  return (
-    <aside className={cn(frame, 'w-60')}>
-      {/* Brand + notifications + collapse */}
-      <div className="flex h-14 items-center gap-2.5 px-4">
+      <div className="grid grid-cols-2 place-items-center border-t border-nav-line px-1.5 py-2">
+        <SidebarConnect compact />
+        <AccountMenu variant="nav" compact />
+      </div>
+    </>
+  );
+
+  const full = (
+    <>
+      <div className="flex h-14 items-center gap-2.5 pe-3 ps-4">
         <Link href="/dashboard" className={cn('flex min-w-0 items-center gap-2.5 rounded-lg', ring)} aria-label={t('appName')}>
           {logo('h-7 w-7')}
           <span className="min-w-0 leading-none">
@@ -423,40 +422,15 @@ export default function Sidebar() {
             </span>
           </span>
         </Link>
-        <div className="ms-auto flex items-center gap-0.5">
-          <NotificationBell placement="nav" />
-          <Tip label={t('collapse')}>
-            <button
-              type="button"
-              onClick={toggleWide}
-              aria-label={t('collapse')}
-              className={cn('flex h-8 w-8 items-center justify-center rounded-full text-nav-muted transition-colors hover:bg-nav-hover hover:text-nav-ink', ring)}
-            >
-              <PanelLeftClose className="h-4 w-4 icon-mirror" aria-hidden="true" />
-            </button>
-          </Tip>
-        </div>
       </div>
 
-      {/* Search / command palette */}
-      <div className="px-3 pb-2">
-        <button
-          type="button"
-          onClick={openCommandPalette}
-          aria-label={t('search')}
-          className={cn(
-            'flex h-9 w-full items-center gap-2.5 rounded-full border border-nav-line bg-white/[0.03] px-3 text-[13px] text-nav-muted transition-colors hover:border-white/15 hover:text-nav-ink',
-            ring,
-          )}
-        >
-          <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span className="flex-1 truncate text-start">{t('search')}</span>
-          <kbd className="rounded-md border border-nav-line px-1 font-mono text-[10px] text-nav-muted">⌘K</kbd>
-        </button>
+      {/* The same two tools as the rail, side by side. */}
+      <div className="flex items-center gap-1.5 px-3 pb-2">
+        <div className="min-w-0 flex-1">{search}</div>
+        <NotificationBell placement="nav" />
       </div>
 
-      {/* Navigation */}
-      <nav className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 pb-3 scrollbar-none" aria-label="Main">
+      <nav className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 pb-3 scrollbar-none" aria-label={t('common:a11y.mainNav')}>
         {groups.map((group, gi) => (
           <div key={group.key} className={cn(gi > 0 && 'mt-5')}>
             {gi > 0 && (
@@ -484,11 +458,52 @@ export default function Sidebar() {
         </ul>
       </nav>
 
-      {/* Footer: connection, account */}
       <div className="space-y-1 border-t border-nav-line p-3">
         <SidebarConnect />
         <AccountMenu variant="nav" />
       </div>
-    </aside>
+    </>
+  );
+
+  const toggleLabel = wide ? t('collapse') : t('expand');
+
+  return (
+    <div className="relative hidden shrink-0 sm:flex">
+      {/* A rounded panel floating on the desk. Its width glides between rail
+          and full; the content is laid out at its final width and revealed. */}
+      <aside
+        className={cn(
+          'relative flex flex-col overflow-hidden rounded-[var(--r-frame)] border border-nav-line bg-nav shadow-[0_1px_2px_rgb(0_0_0/0.08)]',
+          'transition-[width] duration-base ease-out motion-reduce:transition-none',
+          wide ? 'w-60' : 'w-[84px]',
+        )}
+      >
+        <div key={wide ? 'full' : 'rail'} className={cn('flex min-h-0 flex-1 flex-col', swapped && 'nav-swap', wide ? 'w-60' : 'w-[84px]')}>
+          {wide ? full : rail}
+        </div>
+      </aside>
+
+      {/* Expand / collapse: one handle on the sidebar's edge, level with the
+          logo, in the same place whichever way the sidebar is. */}
+      {large && (
+        <Tip label={toggleLabel}>
+          <button
+            type="button"
+            onClick={toggleWide}
+            aria-label={toggleLabel}
+            aria-expanded={wide}
+            className={cn(
+              'absolute -end-3 top-4 z-30 flex h-6 w-6 items-center justify-center rounded-full border border-nav-line bg-nav text-nav-muted shadow-[0_1px_4px_rgb(0_0_0/0.28)]',
+              'transition-[color,background-color,transform] duration-fast hover:bg-nav-hover hover:text-nav-ink active:scale-90',
+              ring,
+            )}
+          >
+            <span className="flex rtl:-scale-x-100" aria-hidden="true">
+              <ChevronRight className={cn('h-3.5 w-3.5 transition-transform duration-base ease-out', wide && 'rotate-180')} strokeWidth={2.2} />
+            </span>
+          </button>
+        </Tip>
+      )}
+    </div>
   );
 }

@@ -92,19 +92,19 @@ export default function LoginPage() {
           <div className="max-w-md space-y-8">
             <div className="space-y-4">
               <h1 className="text-5xl font-bold text-ink leading-tight">
-                Professional Messaging at Scale
+                {t('login.heroTitle')}
               </h1>
               <p className="text-lg text-gray-600 dark:text-gray-400">
-                Manage customer conversations, qualify leads, and automate workflows with AI-powered insights.
+                {t('login.heroBody')}
               </p>
             </div>
 
             {/* Feature cards */}
             <div className="space-y-3">
               {[
-                { icon: '🚀', title: 'Real-time Sync', desc: 'Instant message delivery' },
-                { icon: '🤖', title: 'AI-Powered', desc: 'Smart lead qualification' },
-                { icon: '📊', title: 'Analytics', desc: 'Track your performance' },
+                { icon: '🚀', title: t('login.feat.syncTitle'), desc: t('login.feat.syncDesc') },
+                { icon: '🤖', title: t('login.feat.aiTitle'), desc: t('login.feat.aiDesc') },
+                { icon: '📊', title: t('login.feat.analyticsTitle'), desc: t('login.feat.analyticsDesc') },
               ].map((feature) => (
                 <div
                   key={feature.title}
@@ -136,7 +136,7 @@ export default function LoginPage() {
               type="button"
               onClick={() => setLanguage(language === 'en' ? 'ar' : 'en')}
               className="flex items-center gap-2 px-3 py-2 rounded-lg bg-raised text-gray-700 dark:text-gray-300 text-sm font-medium hover:bg-gray-200 dark:hover:bg-white/20 transition-all duration-200"
-              aria-label="Toggle language"
+              aria-label={tCommon('labels.language')}
             >
               <Globe className="h-4 w-4" />
               <span>{language === 'en' ? 'العربية' : 'EN'}</span>
@@ -146,7 +146,7 @@ export default function LoginPage() {
               type="button"
               onClick={toggleTheme}
               className="flex items-center gap-2 px-3 py-2 rounded-lg bg-raised text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-white/20 transition-all duration-200"
-              aria-label="Toggle theme"
+              aria-label={tCommon('header.toggleTheme')}
             >
               {theme === 'dark' ? (
                 <Sun className="h-4 w-4" />
@@ -284,7 +284,7 @@ export default function LoginPage() {
                   type="button"
                   onClick={() => setLanguage(language === 'en' ? 'ar' : 'en')}
                   className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg hover:bg-raised transition-colors"
-                  aria-label="Toggle language"
+                  aria-label={tCommon('labels.language')}
                 >
                   <Globe className="h-4 w-4" />
                   <span>{language === 'en' ? 'العربية' : 'EN'}</span>
@@ -293,7 +293,7 @@ export default function LoginPage() {
                   type="button"
                   onClick={toggleTheme}
                   className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg hover:bg-raised transition-colors"
-                  aria-label="Toggle theme"
+                  aria-label={tCommon('header.toggleTheme')}
                 >
                   {theme === 'dark' ? (
                     <Sun className="h-4 w-4" />

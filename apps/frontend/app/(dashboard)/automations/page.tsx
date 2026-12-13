@@ -41,7 +41,7 @@ interface AutomationFlow {
 type Tab = 'rules' | 'flows';
 
 export default function AutomationsPage() {
-  const { t } = useTranslation(['common', 'sidebar']);
+  const { t } = useTranslation(['common', 'sidebar', 'automations']);
   const [tab, setTab] = useState<Tab>('rules');
 
   // Rules state
@@ -101,7 +101,7 @@ export default function AutomationsPage() {
   };
 
   const handleDeleteFlow = async (id: string) => {
-    if (!confirm('Delete this flow?')) return;
+    if (!confirm(t('automations:page.deleteFlow'))) return;
     await api.delete(`/api/automations/flows/${id}`);
     fetchFlows();
   };
@@ -118,7 +118,7 @@ export default function AutomationsPage() {
           <div className="max-w-2xl">
             <h1 className="text-xl font-semibold tracking-[-0.01em] text-ink">{t('sidebar:nav.automations')}</h1>
             <p className="mt-1 max-w-2xl text-[13px] leading-5 text-ink-3">
-              Simple reply rules and multi-step drip flows.
+              {t('automations:page.intro')}
             </p>
           </div>
           <button
@@ -127,7 +127,7 @@ export default function AutomationsPage() {
             className="btn btn-primary inline-flex"
           >
             <Plus className="mr-2 h-4 w-4" />
-            {tab === 'rules' ? 'Add Rule' : 'Add Flow'}
+            {tab === 'rules' ? t('automations:addRule') : t('automations:page.addFlow')}
           </button>
         </div>
 
@@ -141,7 +141,7 @@ export default function AutomationsPage() {
                 : 'border-transparent text-ink-3 hover:text-ink-2'
             }`}
           >
-            Simple Rules
+            {t('automations:page.tabRules')}
           </button>
           <button
             type="button"
@@ -152,7 +152,7 @@ export default function AutomationsPage() {
                 : 'border-transparent text-ink-3 hover:text-ink-2'
             }`}
           >
-            Multi-step Flows
+            {t('automations:page.tabFlows')}
           </button>
         </div>
       </section>
@@ -195,7 +195,7 @@ export default function AutomationsPage() {
                   <div>
                     <p className="font-semibold text-ink">{flow.name}</p>
                     <p className="text-xs text-ink-3 mt-0.5">
-                      {flow.trigger}{flow.keyword ? ` · "${flow.keyword}"` : ''} · {flow.steps.length} steps
+                      {t(`automations:triggers.${flow.trigger}`, { defaultValue: flow.trigger })}{flow.keyword ? ` · "${flow.keyword}"` : ''} · {t('automations:page.steps', { count: flow.steps.length })}
                     </p>
                   </div>
                   <button
@@ -207,7 +207,7 @@ export default function AutomationsPage() {
                         : 'bg-raised text-ink-3'
                     }`}
                   >
-                    {flow.isActive ? t('common:status.active') : t('common:status.scheduled')}
+                    {flow.isActive ? t('automations:card.active') : t('automations:card.inactive')}
                   </button>
                 </div>
 
@@ -216,12 +216,12 @@ export default function AutomationsPage() {
                     <div key={step.id} className="flex items-center gap-2 text-xs text-ink-3">
                       <Zap className="h-3 w-3 shrink-0" />
                       {step.type === 'WAIT'
-                        ? `Wait ${Math.round((step.delayMs ?? 0) / 60000)} min`
-                        : `Send: ${(step.message ?? '').slice(0, 40)}${(step.message?.length ?? 0) > 40 ? '…' : ''}`}
+                        ? t('automations:page.waitMin', { n: Math.round((step.delayMs ?? 0) / 60000) })
+                        : t('automations:page.sendStep', { text: `${(step.message ?? '').slice(0, 40)}${(step.message?.length ?? 0) > 40 ? '…' : ''}` })}
                     </div>
                   ))}
                   {flow.steps.length > 3 && (
-                    <p className="text-xs text-ink-4">+{flow.steps.length - 3} more steps</p>
+                    <p className="text-xs text-ink-4">{t('automations:page.moreSteps', { count: flow.steps.length - 3 })}</p>
                   )}
                 </div>
 

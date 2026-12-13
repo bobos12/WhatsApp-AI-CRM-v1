@@ -6,7 +6,7 @@ import {
   Loader2, Upload, X, XCircle,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { api } from '../../../lib/api';
+import { api, errorMessage } from '../../../lib/api';
 import { cn } from '../../../lib/utils';
 import { Modal, ModalBody } from '../../ui/modal';
 import {
@@ -142,7 +142,7 @@ export default function ImportWizard({ onClose, onImported }: { onClose: () => v
           ? err.message
           : err instanceof Error
             ? err.message
-            : 'That file could not be read.',
+            : t('import.unreadable'),
       );
     } finally {
       setBusy(false);
@@ -216,7 +216,7 @@ export default function ImportWizard({ onClose, onImported }: { onClose: () => v
       setValidation(result.results);
       setStep('review');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not validate the file.');
+      setError(errorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -282,7 +282,7 @@ export default function ImportWizard({ onClose, onImported }: { onClose: () => v
         // A whole batch failing (network, auth, 500) is reported per row so the
         // error report stays complete and re-uploadable.
         totals.failed += batch.length;
-        const message = err instanceof Error ? err.message : 'Request failed';
+        const message = errorMessage(err);
         for (const entry of batch) {
           const sourceIndex = entry.row - (hasHeaderRow ? 2 : 1);
           collected.push({ row: entry.row, values: sheet.rows[sourceIndex] ?? [], errors: [message] });
@@ -533,10 +533,10 @@ export default function ImportWizard({ onClose, onImported }: { onClose: () => v
               </span>
               <span className="min-w-0">
                 <span className={cn('block text-sm font-semibold', strategy === entry.id ? 'text-brand' : 'text-ink')}>
-                  {entry.title}
+                  {t(`import.strategy.${entry.id}.title`, { defaultValue: entry.title })}
                 </span>
                 <span className="mt-0.5 block text-[11px] leading-snug text-ink-3">
-                  {entry.description}
+                  {t(`import.strategy.${entry.id}.body`, { defaultValue: entry.description })}
                 </span>
               </span>
             </button>
@@ -554,7 +554,7 @@ export default function ImportWizard({ onClose, onImported }: { onClose: () => v
               {value}
             </p>
             <p className="text-[10px] uppercase tracking-wider text-ink-3">
-              {OUTCOME_STYLES[key].label}
+              {t(`import.outcome.${key}`, { defaultValue: OUTCOME_STYLES[key].label })}
             </p>
           </div>
         ))}
@@ -588,7 +588,7 @@ export default function ImportWizard({ onClose, onImported }: { onClose: () => v
                   <td className="px-3 py-2 font-mono text-xs text-ink" dir="ltr">{row.phone ?? '—'}</td>
                   <td className="px-3 py-2">
                     <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-semibold', OUTCOME_STYLES[row.outcome].className)}>
-                      {OUTCOME_STYLES[row.outcome].label}
+                      {t(`import.outcome.${row.outcome}`, { defaultValue: OUTCOME_STYLES[row.outcome].label })}
                     </span>
                   </td>
                   <td className="px-3 py-2 text-xs text-ink-3">

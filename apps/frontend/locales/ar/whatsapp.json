@@ -90,7 +90,8 @@
       "back": "رجوع",
       "found_two": "وجدنا رقمين في حسابك على Meta.",
       "found_few": "وجدنا {{count}} أرقام في حسابك على Meta.",
-      "found_many": "وجدنا {{count}} رقماً في حسابك على Meta."
+      "found_many": "وجدنا {{count}} رقماً في حسابك على Meta.",
+      "found_zero": "لم نجد أي رقم في حسابك على Meta."
     },
     "finish": {
       "title": "جارٍ ربط {{number}}",

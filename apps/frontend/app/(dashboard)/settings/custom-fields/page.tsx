@@ -6,7 +6,7 @@ import {
   ArrowLeft, ArrowRight, Eye, EyeOff, Loader2, Pencil, Plus, SlidersHorizontal, Trash2,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { api } from '../../../../lib/api';
+import { api, errorMessage } from '../../../../lib/api';
 import { cn } from '../../../../lib/utils';
 import { useDirection } from '../../../../hooks/useDirection';
 import { refreshCustomFields, useCustomFields } from '../../../../hooks/useCustomFields';
@@ -46,7 +46,7 @@ export default function CustomFieldsSettingsPage() {
     } catch (err) {
       // Roll the list back rather than leaving the screen disagreeing with the DB.
       setOrdered(previous);
-      setError(err instanceof Error ? err.message : 'Could not save the new order.');
+      setError(errorMessage(err));
     } finally {
       setSavingOrder(false);
     }
@@ -86,7 +86,7 @@ export default function CustomFieldsSettingsPage() {
       await refreshCustomFields(true);
       await reload();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not update the field.');
+      setError(errorMessage(err));
     }
   };
 
@@ -99,7 +99,7 @@ export default function CustomFieldsSettingsPage() {
       await reload();
       setDeleting(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not delete the field.');
+      setError(errorMessage(err));
     }
   };
 
@@ -211,7 +211,7 @@ export default function CustomFieldsSettingsPage() {
                       {definition.label}
                     </p>
                     <span className="rounded-full bg-raised px-2 py-0.5 text-[10px] font-medium text-ink-3">
-                      {FIELD_TYPE_LABELS[definition.type]}
+                      {t(`customFields.types.${definition.type}`, { defaultValue: FIELD_TYPE_LABELS[definition.type] })}
                     </span>
                     {definition.required && (
                       <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-500">
@@ -263,7 +263,7 @@ export default function CustomFieldsSettingsPage() {
                 <button
                   type="button"
                   onClick={() => setEditing(definition)}
-                  aria-label="Edit field"
+                  aria-label={t('common:actions.edit')}
                   className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-3 transition hover:bg-raised hover:text-ink"
                 >
                   <Pencil className="h-4 w-4" />
@@ -271,7 +271,7 @@ export default function CustomFieldsSettingsPage() {
                 <button
                   type="button"
                   onClick={() => setDeleting(definition)}
-                  aria-label="Delete field"
+                  aria-label={t('common:actions.delete')}
                   className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-3 transition hover:bg-red-500/10 hover:text-red-400"
                 >
                   <Trash2 className="h-4 w-4" />

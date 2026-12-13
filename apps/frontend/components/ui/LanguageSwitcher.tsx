@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslation } from 'react-i18next';
 import { useLanguage } from '@/components/providers/I18nProvider';
 import { cn } from '@/lib/utils';
 import { Globe } from 'lucide-react';
@@ -15,6 +16,7 @@ const LANGUAGES = [
 ];
 
 export default function LanguageSwitcher({ variant = 'compact', className }: LanguageSwitcherProps) {
+  const { t } = useTranslation('common');
   const { language, setLanguage } = useLanguage();
 
   if (variant === 'full') {
@@ -38,10 +40,10 @@ export default function LanguageSwitcher({ variant = 'compact', className }: Lan
             <div className="flex-1">
               <div className="text-sm font-semibold">{lang.nativeLabel}</div>
               {lang.code === 'ar' && (
-                <div className="text-xs text-ink-3">Arabic — RTL</div>
+                <div className="text-xs text-ink-3">{t('a11y.arabicRtl')}</div>
               )}
               {lang.code === 'en' && (
-                <div className="text-xs text-ink-3">English — LTR</div>
+                <div className="text-xs text-ink-3">{t('a11y.englishLtr')}</div>
               )}
             </div>
             {language === lang.code && (

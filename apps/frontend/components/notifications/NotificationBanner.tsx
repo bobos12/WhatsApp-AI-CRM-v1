@@ -118,7 +118,7 @@ export default function NotificationBanner() {
   const seen = useRef<Map<string, number>>(new Map());
   const view = useRef({ pathname, chat: searchParams.get('c') });
   useEffect(() => { view.current = { pathname, chat: searchParams.get('c') }; }, [pathname, searchParams]);
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const isAr = i18n.language.startsWith('ar');
 
   // Known once per session: if this device gets phone pushes, the service
@@ -170,7 +170,7 @@ export default function NotificationBanner() {
   return (
     <div
       role="region"
-      aria-label="Notifications"
+      aria-label={t('common:header.notifications')}
       className="pointer-events-none fixed inset-x-0 top-0 z-[400] flex flex-col items-center gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))]"
     >
       {stack.map((n) => (

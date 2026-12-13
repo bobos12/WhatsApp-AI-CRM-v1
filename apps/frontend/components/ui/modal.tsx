@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslation } from 'react-i18next';
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useDragControls, useReducedMotion, type DragControls, type PanInfo } from 'motion/react';
@@ -265,6 +266,7 @@ export function ModalHeader({
   hideClose?: boolean;
   className?: string;
 }) {
+  const { t } = useTranslation('common');
   const ctx = useModal();
   return (
     <div
@@ -294,7 +296,7 @@ export function ModalHeader({
         <button
           type="button"
           onClick={ctx.close}
-          aria-label="Close"
+          aria-label={t('actions.close')}
           className="press-icon -me-1.5 -mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-raised hover:text-ink"
         >
           <X className="h-[18px] w-[18px]" aria-hidden="true" />

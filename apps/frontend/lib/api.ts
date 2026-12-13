@@ -3,6 +3,8 @@ import type { Session } from 'next-auth';
 import i18n from './i18n';
 import { plainKeyFor, templateErrorKey } from './friendly-error';
 import { cachedGet, invalidateReference } from './api-cache';
+import { localizeServerMessage } from './server-messages';
+import { API_UNREACHABLE_EVENT } from './net-events';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -134,7 +136,7 @@ function apiError(message: string, status?: number, data?: any): Error {
   const error = new Error(
     key ? i18n.t(`errors:plain.${key}`)
     : templateKey ? i18n.t(`errors:template.${templateKey}`, { example: '{{name}}' })
-    : message,
+    : localizeServerMessage(message, status),
   );
   (error as any).status = status;
   (error as any).data = data;
@@ -143,11 +145,27 @@ function apiError(message: string, status?: number, data?: any): Error {
   return error;
 }
 
+/**
+ * What to show for anything a `catch` received. API errors are already worded
+ * for the user; a deliberate `new Error(text)` is passed through the server
+ * dictionary; a crash (TypeError and friends) never reaches the screen as-is.
+ */
+export function errorMessage(err: unknown): string {
+  if (err instanceof Error && 'raw' in err && err.message) return err.message;
+  if (!(err instanceof Error) || err.name !== 'Error' || !err.message) return i18n.t('errors:generic');
+  return localizeServerMessage(err.message);
+}
+
 /** fetch() that turns "the network failed" into a sentence instead of `TypeError: Failed to fetch`. */
 async function send(url: string, init: RequestInit): Promise<Response> {
   try {
     return await fetch(url, init);
   } catch (err) {
+    // A request the app cancelled itself (navigation, a newer search) is not
+    // a connection problem — let it through untouched.
+    if (err instanceof DOMException && err.name === 'AbortError') throw err;
+    // Tell the connection banner; it checks whether the server is really down.
+    if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(API_UNREACHABLE_EVENT));
     const error = new Error(i18n.t('errors:plain.network'));
     (error as any).code = 'NETWORK';
     (error as any).raw = err instanceof Error ? err.message : String(err);

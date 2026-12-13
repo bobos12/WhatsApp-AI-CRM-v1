@@ -29,8 +29,17 @@ export function syncThemeColor() {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
 }
 
-function applyTheme(theme: Theme) {
-  document.documentElement.classList.toggle('dark', theme === 'dark');
+let fadeTimer = 0;
+
+function applyTheme(theme: Theme, fade = false) {
+  const root = document.documentElement;
+  if (fade) {
+    // Every colour cross-fades during the switch only (see .theme-fade).
+    root.classList.add('theme-fade');
+    window.clearTimeout(fadeTimer);
+    fadeTimer = window.setTimeout(() => root.classList.remove('theme-fade'), 320);
+  }
+  root.classList.toggle('dark', theme === 'dark');
   syncThemeColor();
 }
 
@@ -51,7 +60,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     setTheme((prev) => {
       const next: Theme = prev === 'dark' ? 'light' : 'dark';
       localStorage.setItem('crm-theme', next);
-      applyTheme(next);
+      applyTheme(next, true);
       return next;
     });
   };

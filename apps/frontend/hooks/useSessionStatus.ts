@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { api } from '../lib/api';
+import { api, errorMessage } from '../lib/api';
 import { useSocket } from './useSocket';
 
 export interface WarmupInfo {
@@ -48,7 +48,7 @@ export function useSessionStatus() {
       setData(response);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch session status');
+      setError(errorMessage(err));
       console.error('useSessionStatus fetch error:', err);
     } finally {
       setIsLoading(false);

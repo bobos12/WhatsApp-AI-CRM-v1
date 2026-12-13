@@ -264,7 +264,7 @@ export function TagListEditor({
                 type="button"
                 onClick={() => onChange(items.filter((_, idx) => idx !== i))}
                 className="mt-0.5 shrink-0 rounded p-0.5 text-ink-4 opacity-60 transition hover:bg-red-50 hover:text-red-600 group-hover:opacity-100 dark:hover:bg-red-500/10"
-                aria-label="Remove"
+                aria-label={t('common:actions.remove')}
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -337,7 +337,7 @@ export function KeyValueEditor({
             type="button"
             onClick={() => onChange(items.filter((_, idx) => idx !== i))}
             className="btn btn-ghost btn-icon btn-sm hover:text-red-600"
-            aria-label="Remove"
+            aria-label={t('common:actions.remove')}
           >
             <X aria-hidden="true" />
           </button>

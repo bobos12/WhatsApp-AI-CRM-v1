@@ -6,7 +6,7 @@ import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { useTranslation } from 'react-i18next';
 import { UsersRound, Plus, Pencil, Trash2, ShieldCheck, UserMinus, UserPlus } from 'lucide-react';
-import { api } from '../../../../lib/api';
+import { api, errorMessage } from '../../../../lib/api';
 import { Modal, ModalHeader, ModalBody, ModalFooter } from '../../../../components/ui/modal';
 import { isManager, roleLabel } from '../../../../lib/roles';
 import { useLiveData } from '../../../../hooks/useLiveData';
@@ -68,7 +68,7 @@ export default function AdminTeamsPage() {
       setShowForm(false); setEditing(null);
       await loadData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save team');
+      setError(errorMessage(err));
     } finally {
       setSaving(false);
     }
@@ -81,7 +81,7 @@ export default function AdminTeamsPage() {
       setSuccess(t('teams.toast.deleted'));
       await loadData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete team');
+      setError(errorMessage(err));
     }
   };
 
@@ -92,7 +92,7 @@ export default function AdminTeamsPage() {
       setAddUserId(''); setSuccess(t('teams.toast.memberAdded'));
       await loadData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to add member');
+      setError(errorMessage(err));
     }
   };
 
@@ -104,7 +104,7 @@ export default function AdminTeamsPage() {
         : t('teams.toast.autoAssignDisabled', { name: team.name }));
       await loadData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update setting');
+      setError(errorMessage(err));
     }
   };
 
@@ -114,7 +114,7 @@ export default function AdminTeamsPage() {
       setSuccess(t('teams.toast.memberRemoved'));
       await loadData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to remove member');
+      setError(errorMessage(err));
     }
   };
 

@@ -1,9 +1,11 @@
+import i18n from './i18n';
+
 export function formatPhone(phone?: string | null): string {
-  if (!phone) return 'Unknown number';
+  if (!phone) return i18n.t('common:phone.unknown');
 
   // Group/broadcast JIDs should never reach here after backend filtering
-  if (phone.includes('@g.us')) return 'Group Chat';
-  if (phone.includes('@broadcast')) return 'Broadcast';
+  if (phone.includes('@g.us')) return i18n.t('common:phone.group');
+  if (phone.includes('@broadcast')) return i18n.t('common:phone.broadcast');
 
   const digits = phone.replace(/[^\d]/g, '');
   if (!digits) return phone;

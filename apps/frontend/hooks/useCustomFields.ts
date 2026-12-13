@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '../lib/api';
+import { api, errorMessage } from '../lib/api';
 import type { CustomFieldDefinition } from '../lib/custom-fields';
 import { useLiveData } from './useLiveData';
 
@@ -48,7 +48,7 @@ export function useCustomFields(options: { includeInactive?: boolean } = {}) {
       if (!inflight) inflight = fetchDefinitions(includeInactive).finally(() => { inflight = null; });
       publish(await inflight);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load custom fields');
+      setError(errorMessage(err));
     } finally {
       setLoading(false);
     }

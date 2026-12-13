@@ -49,7 +49,11 @@ try {
   var ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
   var lowEnd = (navigator.hardwareConcurrency || 8) < 4 || (navigator.deviceMemory || 8) < 4;
   var lessGlass = window.matchMedia('(prefers-reduced-transparency: reduce)').matches;
+  // Never on touch screens: Chromium runs SVG backdrop filters on the CPU, so
+  // on a phone the tab bar re-refracted every scroll frame and dragged the
+  // whole page down. (The only lensed surface is that phone tab bar.)
+  var touch = window.matchMedia('(pointer: coarse)').matches;
   var supports = window.CSS && CSS.supports && CSS.supports('backdrop-filter', 'url(#lg) blur(1px)');
-  var on = pref === 'on' || (pref !== 'off' && chromium && !ios && !lowEnd && !lessGlass && supports);
+  var on = pref === 'on' || (pref !== 'off' && chromium && !ios && !touch && !lowEnd && !lessGlass && supports);
   if (on) document.documentElement.classList.add('lg-refract');
 } catch (e) {}

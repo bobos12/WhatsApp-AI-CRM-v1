@@ -142,7 +142,10 @@
     "interactiveList": "List message",
     "buttonReply": "Replied: {{text}}",
     "listReply": "Selected: {{text}}",
-    "selectMessage": "Select"
+    "selectMessage": "Select",
+    "expired": "Expired",
+    "sending": "Sending",
+    "textFallback": "Sent as plain text"
   },
   "details": {
     "title": "Details",
@@ -222,7 +225,9 @@
     "aiBotOffHint": "Never replies in this chat, ignoring global rules.",
     "callNumber": "Call",
     "copyNumber": "Copy number",
-    "numberCopied": "Number copied"
+    "numberCopied": "Number copied",
+    "headerBotEnableChat": "Enable bot for this conversation",
+    "headerBotDisableChat": "Disable bot for this conversation"
   },
   "resolve": "Resolve",
   "reopen": "Reopen",

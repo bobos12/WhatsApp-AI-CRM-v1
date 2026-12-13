@@ -63,5 +63,26 @@
     "delay5Min": "٥ د",
     "delay1Hr": "١ س",
     "delay24Hr": "٢٤ س"
+  },
+  "page": {
+    "intro": "قواعد رد بسيطة وتدفقات رسائل متعددة الخطوات.",
+    "addFlow": "إضافة تدفق",
+    "tabRules": "القواعد البسيطة",
+    "tabFlows": "التدفقات متعددة الخطوات",
+    "deleteFlow": "حذف هذا التدفق؟",
+    "steps_zero": "بدون خطوات",
+    "steps_one": "خطوة واحدة",
+    "steps_two": "خطوتان",
+    "steps_few": "{{count}} خطوات",
+    "steps_many": "{{count}} خطوة",
+    "steps_other": "{{count}} خطوة",
+    "waitMin": "انتظار {{n}} د",
+    "sendStep": "إرسال: {{text}}",
+    "moreSteps_zero": "",
+    "moreSteps_one": "+ خطوة أخرى",
+    "moreSteps_two": "+ خطوتان أخريان",
+    "moreSteps_few": "+{{count}} خطوات أخرى",
+    "moreSteps_many": "+{{count}} خطوة أخرى",
+    "moreSteps_other": "+{{count}} خطوة أخرى"
   }
 }

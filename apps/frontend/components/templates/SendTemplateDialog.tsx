@@ -230,7 +230,7 @@ export default function SendTemplateDialog({
       {/* Backdrop */}
       <button
         type="button"
-        aria-label="Close"
+        aria-label={t('common:actions.close')}
         onClick={onClose}
         className="absolute inset-0 bg-black/60 backdrop-blur-sm"
       />

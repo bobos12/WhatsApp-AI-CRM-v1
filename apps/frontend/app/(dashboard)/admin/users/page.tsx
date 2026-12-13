@@ -9,7 +9,7 @@ import {
   UserCog, Plus, Pencil, Trash2, ShieldCheck, Search,
   SlidersHorizontal, ArrowUpDown, ArrowUp, ArrowDown, X, Check, Loader2,
 } from 'lucide-react';
-import { api } from '../../../../lib/api';
+import { api, errorMessage } from '../../../../lib/api';
 import { TablePagination } from '../../../../components/ui/TablePagination';
 import { Modal, ModalHeader, ModalBody, ModalFooter } from '../../../../components/ui/modal';
 import { cn } from '../../../../lib/utils';
@@ -117,7 +117,7 @@ export default function AdminUsersPage() {
       setUsers(Array.isArray(usersData) ? usersData : []);
       setTeams(Array.isArray(teamsData) ? teamsData : []);
     } catch (err) {
-      toastError(err instanceof Error ? err.message : 'Failed to load users');
+      toastError(errorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -253,7 +253,7 @@ export default function AdminUsersPage() {
       setEditing(null);
       await loadData();
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Failed to save user');
+      setFormError(errorMessage(err));
     } finally {
       setSaving(false);
     }
@@ -269,7 +269,7 @@ export default function AdminUsersPage() {
       success('User deleted.');
     } catch (err) {
       setUsers(snapshot);
-      toastError(err instanceof Error ? err.message : 'Failed to delete user');
+      toastError(errorMessage(err));
     }
   };
 
@@ -510,7 +510,7 @@ export default function AdminUsersPage() {
             <thead>
               <tr className="border-b border-line bg-raised">
                 <th scope="col" className="w-10 px-5 py-3.5">
-                  <span className="sr-only">Select</span>
+                  <span className="sr-only">{t('common:a11y.select')}</span>
                   <input
                     type="checkbox"
                     checked={allPageSelected}
@@ -711,7 +711,7 @@ export default function AdminUsersPage() {
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                   className="field"
-                  placeholder="Ahmed Mohamed"
+                  placeholder={t('users.namePlaceholder')}
                 />
               </div>
               <div>

@@ -94,7 +94,13 @@
     "justNow": "Just now",
     "minutesAgo": "{{count}} min ago",
     "hoursAgo": "{{count}}h ago",
-    "daysAgo": "{{count}}d ago"
+    "daysAgo": "{{count}}d ago",
+    "short": {
+      "now": "now",
+      "m": "{{n}}m",
+      "h": "{{n}}h",
+      "d": "{{n}}d"
+    }
   },
   "roles": {
     "SYSTEM_MANAGER": "System Manager",
@@ -105,8 +111,7 @@
     "AGENT": "Employee",
     "ANALYST": "Employee",
     "VIEWER": "Employee",
-    "MEMBER": "Employee"
-,
+    "MEMBER": "Employee",
     "PLATFORM_OWNER": "Platform Owner"
   },
   "labels": {
@@ -270,7 +275,10 @@
     "country": "Country",
     "placeholder": "Phone number",
     "required": "Enter a phone number.",
-    "invalidFor": "Not a valid number for {{country}}. Check the digits or the country."
+    "invalidFor": "Not a valid number for {{country}}. Check the digits or the country.",
+    "unknown": "Unknown number",
+    "group": "Group chat",
+    "broadcast": "Broadcast"
   },
   "copy": {
     "copy": "Copy",
@@ -282,5 +290,17 @@
   "overlay": {
     "close": "Close",
     "dismiss": "Dismiss"
+  },
+  "a11y": {
+    "clear": "Clear",
+    "select": "Select",
+    "chat": "Chat",
+    "media": "Media",
+    "buttons": "Buttons",
+    "primaryNav": "Primary navigation",
+    "mainNav": "Main navigation",
+    "noOptions": "No options defined.",
+    "arabicRtl": "Arabic — right to left",
+    "englishLtr": "English — left to right"
   }
 }

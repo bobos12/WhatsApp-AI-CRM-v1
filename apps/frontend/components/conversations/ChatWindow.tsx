@@ -1546,7 +1546,7 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <h3 className="truncate text-[16px] font-semibold leading-5 text-ink"><bdi>{contactName}</bdi></h3>
-                {!isOpen && <span className="chip chip-neutral shrink-0">{t(`details.statusOptions.${conversation.status}`, { defaultValue: conversation.status })}</span>}
+                {!isOpen && conversation.status && <span className="chip chip-neutral shrink-0">{t(`details.statusOptions.${conversation.status}`, { defaultValue: conversation.status })}</span>}
               </div>
               {peerTyping ? (
                 <p className="truncate text-[13px] leading-4 text-[rgb(var(--wa-badge))]">{t('window.typing')}</p>
@@ -2034,8 +2034,8 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
                           >
                             <div className="flex items-center gap-1.5">
                               <p className="flex-1 truncate text-[13px] font-semibold text-ink">{tpl.name}</p>
-                              {hasMedia && <span className="chip chip-violet">Media</span>}
-                              {hasButtons && <span className="chip chip-info">Btns</span>}
+                              {hasMedia && <span className="chip chip-violet">{t('common:a11y.media')}</span>}
+                              {hasButtons && <span className="chip chip-info">{t('common:a11y.buttons')}</span>}
                             </div>
                             <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-ink-3"><bdi>{previewText}</bdi></p>
                           </button>

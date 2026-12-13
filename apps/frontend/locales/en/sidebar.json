@@ -57,5 +57,6 @@
     "latest": "Latest version · updated {{date}}",
     "updated": "✓ Updated to the latest version",
     "stale": "New version ready — refresh"
-  }
+  },
+  "searchShort": "Search"
 }

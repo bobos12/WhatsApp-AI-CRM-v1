@@ -53,7 +53,13 @@
     "deleteConfirm": "حذف {{count}}؟",
     "deleting": "جارٍ الحذف...",
     "yesDelete": "نعم، احذف",
-    "markAsConfirm": "وضع علامة {{status}}؟"
+    "markAsConfirm": "وضع علامة {{status}}؟",
+    "selected_zero": "لم تُحدَّد أي مهمة",
+    "selected_one": "مهمة واحدة محددة",
+    "selected_two": "مهمتان محددتان",
+    "selected_few": "{{count}} مهام محددة",
+    "selected_many": "{{count}} مهمة محددة",
+    "selected_other": "{{count}} مهمة محددة"
   },
   "overdue": "متأخر",
   "form": {

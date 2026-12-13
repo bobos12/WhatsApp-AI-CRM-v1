@@ -63,5 +63,18 @@
     "delay5Min": "5 min",
     "delay1Hr": "1 hr",
     "delay24Hr": "24 hr"
+  },
+  "page": {
+    "intro": "Simple reply rules and multi-step drip flows.",
+    "addFlow": "Add Flow",
+    "tabRules": "Simple Rules",
+    "tabFlows": "Multi-step Flows",
+    "deleteFlow": "Delete this flow?",
+    "steps_one": "{{count}} step",
+    "steps_other": "{{count}} steps",
+    "waitMin": "Wait {{n}} min",
+    "sendStep": "Send: {{text}}",
+    "moreSteps_one": "+{{count}} more step",
+    "moreSteps_other": "+{{count}} more steps"
   }
 }

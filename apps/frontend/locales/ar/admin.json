@@ -210,10 +210,15 @@
       "EMPLOYEE": "موظف"
     },
     "count_one": "مستخدم واحد",
-    "count_other": "{{count}} مستخدمين",
+    "count_other": "{{count}} مستخدم",
     "selectedCount": "{{count}} محدد",
     "noTeam": "بدون فريق",
-    "joined": "انضم {{date}}"
+    "joined": "انضم {{date}}",
+    "count_zero": "لا يوجد مستخدمون",
+    "count_two": "مستخدمان",
+    "count_few": "{{count}} مستخدمين",
+    "count_many": "{{count}} مستخدمًا",
+    "namePlaceholder": "أحمد محمد"
   },
   "teams": {
     "title": "إدارة الفرق",
@@ -253,5 +258,73 @@
       "autoAssignEnabled": "تم تفعيل التعيين التلقائي لـ {{name}}",
       "autoAssignDisabled": "تم تعطيل التعيين التلقائي لـ {{name}}"
     }
+  },
+  "platform": {
+    "title": "إدارة العملاء",
+    "badge": "لوحة المشغّل",
+    "description": "كل الأنشطة التجارية على هذه المنصة. أنشئ عميلًا أو علّقه أو افتحه أو احذفه — كل عميل معزول تمامًا.",
+    "new": "عميل جديد",
+    "search": "ابحث عن عميل…",
+    "count_zero": "لا يوجد عملاء",
+    "count_one": "عميل واحد",
+    "count_two": "عميلان",
+    "count_few": "{{count}} عملاء",
+    "count_many": "{{count}} عميلًا",
+    "count_other": "{{count}} عميل",
+    "stats": {
+      "total": "إجمالي العملاء",
+      "active": "نشط",
+      "suspended": "معلّق",
+      "online": "واتساب متصل",
+      "contacts": "إجمالي جهات الاتصال"
+    },
+    "cols": {
+      "business": "النشاط التجاري",
+      "status": "الحالة",
+      "whatsapp": "واتساب",
+      "members": "الأعضاء",
+      "contacts": "جهات الاتصال",
+      "created": "تاريخ الإنشاء",
+      "actions": "الإجراءات"
+    },
+    "wa": {
+      "notLinked": "غير مربوط",
+      "connected": "متصل",
+      "connecting": "جارٍ الاتصال",
+      "offline": "غير متصل"
+    },
+    "noMatch": "لا يوجد عملاء مطابقون لبحثك.",
+    "empty": "لا يوجد عملاء بعد. أنشئ أول عميل.",
+    "confirmDelete": "حذف كل البيانات؟",
+    "yesDelete": "نعم، احذف",
+    "reactivateToOpen": "أعد التفعيل للفتح",
+    "openTitle": "افتح مساحة عمل هذا العميل",
+    "open": "فتح",
+    "suspend": "تعليق",
+    "activate": "تفعيل",
+    "editTitle": "تعديل العميل",
+    "name": "اسم النشاط التجاري",
+    "namePlaceholder": "عيادة الأسنان",
+    "handle": "المعرّف",
+    "handleHint": "أحرف إنجليزية صغيرة وأرقام وشرطات. يُستخدم في السجلات والروابط.",
+    "saving": "جارٍ الحفظ…",
+    "readyTitle": "العميل جاهز",
+    "readyBody": "شارك بيانات الدخول هذه مع العميل. يسجّل الدخول من نفس التطبيق ويرى نشاطه التجاري فقط.",
+    "password": "كلمة المرور",
+    "copyBoth": "نسخ الاثنين",
+    "done": "تم",
+    "owner": "دخول المالك",
+    "ownerHint": "— اختياري، يمكنك إضافة الأعضاء لاحقًا",
+    "ownerName": "اسم المالك",
+    "tempPassword": "كلمة مرور مؤقتة",
+    "creating": "جارٍ الإنشاء…",
+    "create": "إنشاء العميل",
+    "errName": "اسم النشاط التجاري مطلوب.",
+    "errPassword": "كلمة المرور مطلوبة عند إدخال بريد المالك.",
+    "created": "تم إنشاء العميل.",
+    "updated": "تم تحديث العميل.",
+    "suspended": "تم تعليق {{name}}.",
+    "reactivated": "تمت إعادة تفعيل {{name}}.",
+    "deleted": "تم حذف {{name}} وكل بياناته."
   }
 }

@@ -30,15 +30,22 @@ function getAudioContext(): AudioContext | null {
 export function primeNotificationSound() {
   if (typeof window === 'undefined' || audioUnlockBound) return;
   audioUnlockBound = true;
+  // On click/touchend/keydown (gestures that unlock audio everywhere), and only
+  // until it has run: creating the context takes tens of milliseconds, and on
+  // pointerdown it held up the press feedback of the first tap.
   const unlock = () => {
     gestureReceived = true;
     if (!audioContext) audioContext = createAudioContext();
     // Do NOT call resume() here — Chrome warns even inside gesture handlers.
     // A context created during a gesture starts in "running" state automatically.
+    window.removeEventListener('click', unlock, true);
+    window.removeEventListener('touchend', unlock, true);
+    window.removeEventListener('keydown', unlock, true);
   };
-  window.addEventListener('pointerdown', unlock, { once: false, passive: true });
-  window.addEventListener('keydown', unlock, { once: false });
-  window.addEventListener('touchstart', unlock, { once: false, passive: true });
+  window.addEventListener('click', unlock, { capture: true, passive: true });
+  // iOS fires no click for a tap on plain content; the lift of the finger counts.
+  window.addEventListener('touchend', unlock, { capture: true, passive: true });
+  window.addEventListener('keydown', unlock, { capture: true });
 }
 
 /** Play a short, WhatsApp-like notification chime using the Web Audio API */

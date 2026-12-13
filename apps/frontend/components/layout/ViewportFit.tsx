@@ -18,17 +18,22 @@ export default function ViewportFit() {
     if (!vv) return;
     const root = document.documentElement;
     let frame = 0;
+    let lastH = '';
+    let lastTop = '';
 
     const sync = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         // Undo iOS's "scroll the page to the input" — the shell already fits.
         if (window.scrollY !== 0 && vv.height < window.innerHeight) window.scrollTo(0, 0);
-        root.style.setProperty('--app-h', `${Math.round(vv.height)}px`);
+        // Written only when they change: each write restyles the whole app.
+        const h = `${Math.round(vv.height)}px`;
+        if (h !== lastH) { lastH = h; root.style.setProperty('--app-h', h); }
         // iOS also pans the visible area down by the keyboard's height without
         // scrolling the page, which left the (shrunken, top-pinned) shell above
         // the screen — a blank view. Follow the pan so the shell stays on screen.
-        root.style.setProperty('--app-top', `${Math.max(0, Math.round(vv.offsetTop))}px`);
+        const top = `${Math.max(0, Math.round(vv.offsetTop))}px`;
+        if (top !== lastTop) { lastTop = top; root.style.setProperty('--app-top', top); }
         // Keyboard up: the home-indicator inset no longer applies under the composer.
         root.classList.toggle('kb-open', window.innerHeight - vv.height > 120);
       });

@@ -1,8 +1,11 @@
 // Bump this on every release that must reach installed clients: the byte
 // change is what makes browsers install the new SW and fire the update flow,
 // and the activate handler below deletes every older cache bucket.
-const CACHE_NAME = 'nexus-crm-v6';
-const STATIC_SHELL = ['/', '/login'];
+const CACHE_NAME = 'nexus-crm-v8';
+const OFFLINE_PAGE = '/offline.html';
+// Only what the worker itself serves. Pages behind auth redirect, and one
+// failed or redirected entry here would abort the whole install.
+const STATIC_SHELL = [OFFLINE_PAGE, '/icons/logo-tight.png'];
 
 // Listen for the client asking the new SW to take over immediately
 self.addEventListener('message', (event) => {
@@ -139,10 +142,15 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first for page navigations — fall back to cache on offline
+  // Network-first for page navigations. With no network, a friendly offline
+  // page (in the user's language) instead of the browser's error screen; it
+  // reloads by itself when the connection returns.
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request).catch(() => caches.match(request) || caches.match('/'))
+      fetch(request).catch(async () => {
+        const cache = await caches.open(CACHE_NAME);
+        return (await cache.match(OFFLINE_PAGE)) || Response.error();
+      })
     );
     return;
   }

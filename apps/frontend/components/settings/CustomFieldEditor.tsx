@@ -1,6 +1,8 @@
 'use client';
 
+import { errorMessage } from '@/lib/api';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { GripVertical, Loader2, Plus, Trash2, X } from 'lucide-react';
 import { Modal, ModalBody } from '../ui/modal';
 import { cn } from '../../lib/utils';
@@ -51,6 +53,7 @@ function OptionRows({
   options: CustomFieldOption[];
   onChange: (options: CustomFieldOption[]) => void;
 }) {
+  const { t } = useTranslation('settings');
   const update = (index: number, patch: Partial<CustomFieldOption>) =>
     onChange(options.map((option, i) => (i === index ? { ...option, ...patch } : option)));
 
@@ -60,7 +63,7 @@ function OptionRows({
         <div key={index} className="flex items-center gap-2">
           <input
             value={option.label}
-            placeholder="Label shown to users"
+            placeholder={t('customFields.editor.optionPlaceholder')}
             onChange={(event) => {
               // The stored value tracks the label until someone edits it directly,
               // so a fresh option never saves with an empty value.
@@ -75,13 +78,13 @@ function OptionRows({
             value={option.color ?? '#25D366'}
             onChange={(event) => update(index, { color: event.target.value })}
             className="h-9 w-9 shrink-0 cursor-pointer rounded-lg border border-line bg-transparent p-0.5"
-            aria-label="Option colour"
+            aria-label={t('customFields.editor.optionColour')}
           />
           <button
             type="button"
             onClick={() => onChange(options.filter((_, i) => i !== index))}
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-ink-3 hover:bg-red-500/10 hover:text-red-400"
-            aria-label="Remove option"
+            aria-label={t('customFields.editor.removeOption')}
           >
             <X className="h-4 w-4" />
           </button>
@@ -93,7 +96,7 @@ function OptionRows({
         className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-line-strong px-3 py-1.5 text-xs font-medium text-ink-3 hover:border-brand/50 hover:text-brand"
       >
         <Plus className="h-3.5 w-3.5" />
-        Add option
+        {t('customFields.editor.addOption')}
       </button>
     </div>
   );
@@ -109,6 +112,7 @@ export default function CustomFieldEditor({
   onSave: (draft: CustomFieldDraft) => Promise<void>;
   onCancel: () => void;
 }) {
+  const { t } = useTranslation('settings');
   const isEdit = Boolean(definition);
   const [draft, setDraft] = useState<CustomFieldDraft>(draftFrom(definition));
   const [error, setError] = useState<string | null>(null);
@@ -123,10 +127,10 @@ export default function CustomFieldEditor({
     event.preventDefault();
     setError(null);
 
-    if (!draft.label.trim()) return setError('Give the field a name.');
-    if (!derivedKey) return setError('That name produces no usable key — use letters or numbers.');
+    if (!draft.label.trim()) return setError(t('customFields.editor.errName'));
+    if (!derivedKey) return setError(t('customFields.editor.errKey'));
     if (needsOptions && draft.options.filter((option) => option.label.trim()).length === 0) {
-      return setError(`${FIELD_TYPE_LABELS[draft.type]} fields need at least one option.`);
+      return setError(t('customFields.editor.errOptions', { type: t(`customFields.types.${draft.type}`, { defaultValue: FIELD_TYPE_LABELS[draft.type] }) }));
     }
 
     try {
@@ -139,7 +143,7 @@ export default function CustomFieldEditor({
           .map((option) => ({ ...option, value: option.value || slugifyFieldKey(option.label) })),
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save this field.');
+      setError(errorMessage(err));
     } finally {
       setSaving(false);
     }
@@ -153,29 +157,29 @@ export default function CustomFieldEditor({
     >
       <ModalBody className="pt-5 sm:pt-6">
       <h3 className="mb-4 text-lg font-medium text-ink">
-        {isEdit ? 'Edit field' : 'New custom field'}
+        {isEdit ? t('customFields.editor.editTitle') : t('customFields.editor.newTitle')}
       </h3>
 
       <form onSubmit={submit} className="space-y-4">
         <div>
-          <label className="block text-sm font-medium text-ink-2">Field name</label>
+          <label className="block text-sm font-medium text-ink-2">{t('customFields.editor.name')}</label>
           <input
             autoFocus
             value={draft.label}
             onChange={(event) => setDraft({ ...draft, label: event.target.value })}
-            placeholder="e.g. Annual Revenue"
+            placeholder={t('customFields.editor.namePlaceholder')}
             className={cn(inputCls, 'mt-1')}
           />
           {derivedKey && (
             <p className="mt-1 text-xs text-ink-3">
-              Template token: <code className="font-mono text-brand">{`{{${derivedKey}}}`}</code>
-              {isEdit && ' · cannot be changed'}
+              {t('customFields.editor.token')} <code className="font-mono text-brand">{`{{${derivedKey}}}`}</code>
+              {isEdit && ` · ${t('customFields.editor.locked')}`}
             </p>
           )}
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-ink-2">Type</label>
+          <label className="block text-sm font-medium text-ink-2">{t('customFields.editor.type')}</label>
           <select
             value={draft.type}
             onChange={(event) => setDraft({ ...draft, type: event.target.value as CustomFieldType })}
@@ -183,23 +187,23 @@ export default function CustomFieldEditor({
           >
             {CUSTOM_FIELD_TYPES.map((type) => (
               <option key={type} value={type}>
-                {FIELD_TYPE_LABELS[type]}
+                {t(`customFields.types.${type}`, { defaultValue: FIELD_TYPE_LABELS[type] })}
               </option>
             ))}
           </select>
-          <p className="mt-1 text-xs text-ink-3">{FIELD_TYPE_HINTS[draft.type]}</p>
+          <p className="mt-1 text-xs text-ink-3">{t(`customFields.hints.${draft.type}`, { defaultValue: FIELD_TYPE_HINTS[draft.type] })}</p>
         </div>
 
         {needsOptions && (
           <div>
-            <label className="mb-2 block text-sm font-medium text-ink-2">Options</label>
+            <label className="mb-2 block text-sm font-medium text-ink-2">{t('customFields.editor.options')}</label>
             <OptionRows options={draft.options} onChange={(options) => setDraft({ ...draft, options })} />
           </div>
         )}
 
         {draft.type === 'CURRENCY' && (
           <div>
-            <label className="block text-sm font-medium text-ink-2">Currency</label>
+            <label className="block text-sm font-medium text-ink-2">{t('customFields.editor.currency')}</label>
             <input
               value={draft.currency}
               onChange={(event) => setDraft({ ...draft, currency: event.target.value.toUpperCase().slice(0, 3) })}
@@ -207,13 +211,13 @@ export default function CustomFieldEditor({
               maxLength={3}
               className={cn(inputCls, 'mt-1 uppercase')}
             />
-            <p className="mt-1 text-xs text-ink-3">Three-letter ISO code, e.g. USD, EGP, SAR.</p>
+            <p className="mt-1 text-xs text-ink-3">{t('customFields.editor.currencyHint')}</p>
           </div>
         )}
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="block text-sm font-medium text-ink-2">Placeholder</label>
+            <label className="block text-sm font-medium text-ink-2">{t('customFields.editor.placeholder')}</label>
             <input
               value={draft.placeholder}
               onChange={(event) => setDraft({ ...draft, placeholder: event.target.value })}
@@ -221,7 +225,7 @@ export default function CustomFieldEditor({
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-ink-2">Help text</label>
+            <label className="block text-sm font-medium text-ink-2">{t('customFields.editor.helpText')}</label>
             <input
               value={draft.helpText}
               onChange={(event) => setDraft({ ...draft, helpText: event.target.value })}
@@ -237,7 +241,7 @@ export default function CustomFieldEditor({
             onChange={(event) => setDraft({ ...draft, required: event.target.checked })}
             className="h-4 w-4 rounded border-line-strong text-brand focus:ring-brand"
           />
-          <span className="text-sm text-ink-2">Required on new contacts</span>
+          <span className="text-sm text-ink-2">{t('customFields.editor.requiredLabel')}</span>
         </label>
 
         {error && (
@@ -250,7 +254,7 @@ export default function CustomFieldEditor({
             onClick={onCancel}
             className="btn btn-secondary"
           >
-            Cancel
+            {t('common:actions.cancel')}
           </button>
           <button
             type="submit"
@@ -258,7 +262,7 @@ export default function CustomFieldEditor({
             className="btn btn-primary inline-flex disabled:opacity-50"
           >
             {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-            {isEdit ? 'Save changes' : 'Create field'}
+            {isEdit ? t('customFields.editor.save') : t('customFields.editor.create')}
           </button>
         </div>
       </form>
@@ -277,6 +281,7 @@ export function DeleteFieldDialog({
   onConfirm: (purgeValues: boolean) => Promise<void>;
   onCancel: () => void;
 }) {
+  const { t } = useTranslation('settings');
   const [purge, setPurge] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -292,10 +297,9 @@ export function DeleteFieldDialog({
           <Trash2 className="h-5 w-5" />
         </div>
         <div>
-          <h3 className="text-lg font-medium text-ink">Delete “{definition.label}”?</h3>
+          <h3 className="text-lg font-medium text-ink">{t('customFields.editor.deleteTitle', { name: definition.label })}</h3>
           <p className="mt-1 text-sm text-ink-3">
-            The field disappears from every form, filter and import. Values already saved on your contacts are kept, so
-            re-creating a field with the same key brings them back.
+            {t('customFields.editor.deleteBody')}
           </p>
         </div>
       </div>
@@ -308,7 +312,7 @@ export function DeleteFieldDialog({
           className="mt-0.5 h-4 w-4 rounded border-line-strong text-red-500 focus:ring-red-500"
         />
         <span className="text-xs text-red-600 dark:text-red-300">
-          Also erase this field&apos;s value from every contact. This cannot be undone.
+          {t('customFields.editor.purge')}
         </span>
       </label>
 
@@ -318,7 +322,7 @@ export function DeleteFieldDialog({
           onClick={onCancel}
           className="btn btn-secondary"
         >
-          Cancel
+          {t('common:actions.cancel')}
         </button>
         <button
           type="button"
@@ -330,7 +334,7 @@ export function DeleteFieldDialog({
           className="btn bg-red-600 text-white hover:bg-red-700 inline-flex disabled:opacity-50"
         >
           {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-          Delete field
+          {t('customFields.editor.deleteConfirm')}
         </button>
       </div>
       </ModalBody>

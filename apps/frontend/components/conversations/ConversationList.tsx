@@ -54,8 +54,9 @@ function useDismiss(open: boolean, onClose: () => void) {
 
 /** Sent / delivered / read ticks ahead of the last-message preview. */
 function ListTick({ status }: { status?: string }) {
+  const { t } = useTranslation('chat');
   if (!status || status === 'RECEIVED' || status === 'PROCESSED') return null;
-  if (status === 'FAILED') return <span className="me-1 text-red-500" aria-label="Failed">!</span>;
+  if (status === 'FAILED') return <span className="me-1 text-red-500" aria-label={t('message.failed')}>!</span>;
   const double = status === 'DELIVERED' || status === 'READ';
   return (
     <svg viewBox={double ? '0 0 20 11' : '0 0 16 11'} className={cn('me-1 inline-block h-[11px] w-auto align-[-1px]', status === 'READ' ? 'text-[rgb(var(--wa-tick))]' : 'text-ink-3')} fill="currentColor" aria-hidden="true">
@@ -587,7 +588,7 @@ const ConversationList = forwardRef<ConversationListHandle, ConversationListProp
                             <Bookmark className="h-3.5 w-3.5 text-ink-4" aria-hidden="true" />
                             <span className="truncate">{v.name}</span>
                           </button>
-                          <button type="button" onClick={() => removeSavedView(v.id)} className="me-1 rounded p-1 text-ink-4 opacity-0 hover:text-red-500 group-hover:opacity-100" aria-label="Remove">
+                          <button type="button" onClick={() => removeSavedView(v.id)} className="me-1 rounded p-1 text-ink-4 opacity-0 hover:text-red-500 group-hover:opacity-100" aria-label={t('common:actions.remove')}>
                             <XIcon className="h-3.5 w-3.5" />
                           </button>
                         </li>

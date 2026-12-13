@@ -18,7 +18,14 @@
     "MARKETING": "Marketing",
     "UTILITY": "Utility",
     "AUTHENTICATION": "Authentication",
-    "all": "All Categories"
+    "all": "All Categories",
+    "GENERAL": "General",
+    "ONBOARDING": "Onboarding",
+    "SALES": "Sales",
+    "SUPPORT": "Support",
+    "ECOMMERCE": "E-commerce",
+    "APPOINTMENTS": "Appointments",
+    "FOLLOW_UP": "Follow-up"
   },
   "status": {
     "APPROVED": "Approved",
@@ -232,6 +239,24 @@
       "reminders": "Reminders",
       "onboarding": "Onboarding",
       "reengagement": "Re-engagement"
+    },
+    "desc": {
+      "Welcome Friendly": "Warm greeting for new contacts",
+      "Onboarding Welcome": "Post sign-up onboarding with a get-started link",
+      "Order Confirmed": "Transactional order confirmation with a tracking link",
+      "Order Shipped": "Dispatch notification with live tracking link",
+      "Abandoned Cart": "Recover lost sales with a cart reminder and checkout link",
+      "Payment Failed": "Alert customer of failed payment with a direct link",
+      "Appointment Reminder": "24h reminder — customer replies to confirm or reschedule",
+      "Booking Confirmed": "Instant booking confirmation with reference number",
+      "Support Welcome": "Greet new support conversations",
+      "Ticket Opened": "Acknowledge a support request with a ticket number",
+      "Ticket Resolved": "Close a ticket and invite follow-up",
+      "Flash Sale Offer": "Time-limited discount with urgency and redemption code",
+      "Win-Back Offer": "Re-engage inactive customers with a personalised discount",
+      "Feedback Request": "Collect a satisfaction rating after purchase or service",
+      "No Reply Follow-up": "Gentle nudge for contacts who haven't responded",
+      "Subscription Renewal": "Notify customers of an upcoming subscription renewal"
     }
   },
   "deleteConfirm": {
@@ -285,5 +310,20 @@
       "RED": "low"
     }
   },
-  "duplicateAction": "Duplicate"
+  "duplicateAction": "Duplicate",
+  "tabs": {
+    "library": "My Templates",
+    "presets": "Preset Library"
+  },
+  "kind": {
+    "TEXT": "TEXT",
+    "MEDIA": "MEDIA"
+  },
+  "duplicated": "Template duplicated",
+  "inLibrary": "In Library",
+  "adding": "Adding…",
+  "vars_one": "{{count}} var",
+  "vars_other": "{{count}} vars",
+  "count_one": "{{count}} template",
+  "count_other": "{{count}} templates"
 }

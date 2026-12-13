@@ -213,7 +213,8 @@
     "count_other": "{{count}} users",
     "selectedCount": "{{count}} selected",
     "noTeam": "No team",
-    "joined": "Joined {{date}}"
+    "joined": "Joined {{date}}",
+    "namePlaceholder": "Ahmed Mohamed"
   },
   "teams": {
     "title": "Team Management",
@@ -253,5 +254,69 @@
       "autoAssignEnabled": "Auto-assign enabled for {{name}}",
       "autoAssignDisabled": "Auto-assign disabled for {{name}}"
     }
+  },
+  "platform": {
+    "title": "Client Management",
+    "badge": "Operator console",
+    "description": "Every business on this deployment. Create, suspend, open, or remove a client — each one is fully isolated.",
+    "new": "New client",
+    "search": "Search clients…",
+    "count_one": "{{count}} client",
+    "count_other": "{{count}} clients",
+    "stats": {
+      "total": "Total clients",
+      "active": "Active",
+      "suspended": "Suspended",
+      "online": "WhatsApp online",
+      "contacts": "Total contacts"
+    },
+    "cols": {
+      "business": "Business",
+      "status": "Status",
+      "whatsapp": "WhatsApp",
+      "members": "Members",
+      "contacts": "Contacts",
+      "created": "Created",
+      "actions": "Actions"
+    },
+    "wa": {
+      "notLinked": "Not linked",
+      "connected": "Connected",
+      "connecting": "Connecting",
+      "offline": "Offline"
+    },
+    "noMatch": "No clients match your search.",
+    "empty": "No clients yet. Create your first one.",
+    "confirmDelete": "Delete all data?",
+    "yesDelete": "Yes, delete",
+    "reactivateToOpen": "Reactivate to open",
+    "openTitle": "Open this client’s workspace",
+    "open": "Open",
+    "suspend": "Suspend",
+    "activate": "Activate",
+    "editTitle": "Edit client",
+    "name": "Business name",
+    "namePlaceholder": "Acme Dental",
+    "handle": "Handle",
+    "handleHint": "Lowercase letters, numbers and dashes. Used in logs and links.",
+    "saving": "Saving…",
+    "readyTitle": "Client is ready",
+    "readyBody": "Share these login details with the client. They log in at the same app and see only their own business.",
+    "password": "Password",
+    "copyBoth": "Copy both",
+    "done": "Done",
+    "owner": "Owner login",
+    "ownerHint": "— optional, you can add members later",
+    "ownerName": "Owner name",
+    "tempPassword": "Temporary password",
+    "creating": "Creating…",
+    "create": "Create client",
+    "errName": "Business name is required.",
+    "errPassword": "A password is required when you set an owner email.",
+    "created": "Client created.",
+    "updated": "Client updated.",
+    "suspended": "{{name}} suspended.",
+    "reactivated": "{{name}} reactivated.",
+    "deleted": "{{name}} and all its data were deleted."
   }
 }

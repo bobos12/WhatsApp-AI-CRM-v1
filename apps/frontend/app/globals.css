@@ -542,10 +542,23 @@ html.dark.lg-refract .lg[data-lg-lens='on'] {
   outline: none;
 }
 
-/* ─── Smooth transitions on theme change ─────────────────── */
-*,
-*::before,
-*::after {
+/* ─── Colour fades ───────────────────────────────────────────
+   Controls fade their hover tints. Everything else fades only while the theme
+   is switching (ThemeProvider sets .theme-fade for a moment): a transition on
+   every element and pseudo-element made each DOM change cost more style work,
+   which phones felt as a hitch whenever a menu or sheet opened. The inbox
+   keeps the old behaviour untouched. */
+:where(a, button, summary, label, [role='button'], [role='tab'], [role='menuitem'], [role='option']) {
+  transition-property: background-color, border-color, color, fill, stroke;
+  transition-duration: 0.15s;
+  transition-timing-function: ease;
+}
+:where(html.theme-fade) *,
+:where(html.theme-fade) *::before,
+:where(html.theme-fade) *::after,
+:where(.wa) *,
+:where(.wa) *::before,
+:where(.wa) *::after {
   transition-property: background-color, border-color, color, fill, stroke;
   transition-duration: 0.15s;
   transition-timing-function: ease;
@@ -1383,7 +1396,7 @@ html.pwa-standalone #app-splash {
 
 /* Staged content reveal — sections fade + rise in as their data arrives,
    replacing the skeleton in place (layout stays stable, no jumps). */
-.section-reveal { animation: sectionReveal var(--dur-slow) var(--ease-out) both; }
+.section-reveal { animation: sectionReveal var(--dur-slow) var(--ease-out) backwards; }
 @keyframes sectionReveal {
   from { opacity: 0; transform: translateY(8px); }
   to   { opacity: 1; transform: translateY(0); }
@@ -1407,7 +1420,6 @@ html.pwa-standalone #app-splash {
     background-color var(--dur-fast) ease,
     border-color var(--dur-fast) ease,
     box-shadow var(--dur-base) var(--ease-swift);
-  will-change: transform;
 }
 .press:active      { transform: scale(0.97); transition-duration: 60ms; }
 .press-icon:active { transform: scale(0.88); transition-duration: 60ms; }
@@ -1590,7 +1602,17 @@ input, textarea, select {
     border-radius: var(--r-float);
     transform-origin: var(--radix-dropdown-menu-content-transform-origin, var(--radix-select-content-transform-origin, var(--radix-popover-content-transform-origin, var(--menu-origin, top center))));
   }
-  .menu[data-state='open'], .menu-enter { animation: menuIn var(--dur-base) var(--ease-out) both; }
+  .menu[data-state='open'], .menu-enter { animation: menuIn var(--dur-base) var(--ease-out) backwards; }
+  /* A floating panel that holds reading matter (notifications): solid, so its
+     text is crisp whatever lies behind it. Short menus stay glass. */
+  .float-panel {
+    @apply overflow-hidden text-ink outline-none;
+    border-radius: var(--r-float);
+    background-color: rgb(var(--surface));
+    box-shadow: 0 0 0 1px rgb(var(--line)), var(--elev-3);
+    transform-origin: var(--menu-origin, top center);
+  }
+  html.dark .float-panel { box-shadow: 0 0 0 1px rgb(var(--line-strong) / 0.7), var(--elev-3); }
   .menu[data-state='closed'] { animation: menuOut 120ms ease-in both; }
   .menu-item {
     @apply relative flex min-h-[36px] w-full cursor-pointer select-none items-center gap-2.5 rounded-[10px] px-2.5 text-start text-[13px] font-medium text-ink-2 outline-none;
@@ -1653,12 +1675,20 @@ input, textarea, select {
 @keyframes nxGrowX { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes nxGrowY { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 
-.enter { animation: nxEnter var(--dur-slow) var(--ease-out) both; }
-.pop-enter { animation: nxPop var(--dur-base) var(--ease-out) both; }
+/* Entrances fill backwards only: the first frame is held through any delay,
+   and once they finish the element is back on its own style — no transform
+   left behind to hold a compositor layer or trap a fixed child. */
+.enter { animation: nxEnter var(--dur-slow) var(--ease-out) backwards; }
+.pop-enter { animation: nxPop var(--dur-base) var(--ease-out) backwards; }
+.wa .pop-enter { animation-fill-mode: both; }
+/* Sidebar rail <-> full: the new content fades in as the panel's width glides.
+   Opacity only, so the More menu (position: fixed) inside isn't re-anchored. */
+@keyframes navSwap { from { opacity: 0; } }
+.nav-swap { animation: navSwap var(--dur-base) var(--ease-out) 40ms backwards; }
 
 /* Children arrive in sequence — fast enough (35ms apart) that it reads as one
    motion, not a queue. Beyond the twelfth the delay stops growing. */
-.stagger > * { animation: nxEnter var(--dur-slow) var(--ease-out) both; }
+.stagger > * { animation: nxEnter var(--dur-slow) var(--ease-out) backwards; }
 .stagger > :nth-child(2)  { animation-delay: 35ms; }
 .stagger > :nth-child(3)  { animation-delay: 70ms; }
 .stagger > :nth-child(4)  { animation-delay: 105ms; }
@@ -1672,9 +1702,9 @@ input, textarea, select {
 .stagger > :nth-child(n+12) { animation-delay: 385ms; }
 
 /* Bars and meters build from their origin on first paint. */
-.grow-x { transform-origin: left; animation: nxGrowX 0.7s var(--ease-out) both; }
+.grow-x { transform-origin: left; animation: nxGrowX 0.7s var(--ease-out) backwards; }
 html[dir="rtl"] .grow-x { transform-origin: right; }
-.grow-y { transform-origin: bottom; animation: nxGrowY 0.7s var(--ease-out) both; }
+.grow-y { transform-origin: bottom; animation: nxGrowY 0.7s var(--ease-out) backwards; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -1830,18 +1860,35 @@ html.kb-open .sheet-pad { padding-bottom: 0; }
    change, so the transition is a cheap colour fade. */
 .app-bar {
   position: relative;
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
   background-color: rgb(var(--canvas) / 0);
   box-shadow: 0 0.5px 0 transparent;
   transition: background-color var(--dur-base) var(--ease-swift), box-shadow var(--dur-base) var(--ease-swift);
 }
 .app-bar[data-scrolled='true'] {
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
   background-color: rgb(var(--glass-tint) / var(--glass-alpha-strong));
   box-shadow: 0 0.5px 0 rgb(var(--glass-edge));
 }
 @media (prefers-reduced-transparency: reduce) {
   .app-bar[data-scrolled='true'] { background-color: rgb(var(--surface)); }
+}
+
+/* ─── Touch screens: glass only where it stays still ────────────────────
+   A backdrop blur has to be redrawn every frame the surface or what's behind
+   it moves. On a phone GPU, sheets, menus and the dimmer behind them all
+   re-blurring at once is what made opening anything stutter. Moving surfaces
+   go solid (and easier to read); the fixed chrome — tab bar, app bar — keeps
+   its glass with a lighter blur. */
+@media (pointer: coarse) {
+  :root { --glass-blur: 12px; }
+  .scrim { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .menu,
+  .lg-strong {
+    background-color: rgb(var(--surface));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 /* ─── Floating tab bar ───────────────────────────────────────────────────
@@ -1869,7 +1916,7 @@ html.dark .tab-droplet {
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 0 0 0.5px rgb(255 255 255 / 0.06);
 }
 /* Tooltips grow out of the edge they're attached to. */
-.tooltip { transform-origin: var(--radix-tooltip-content-transform-origin); animation: tipIn var(--dur-fast) var(--ease-out) both; }
+.tooltip { transform-origin: var(--radix-tooltip-content-transform-origin); animation: tipIn var(--dur-fast) var(--ease-out) backwards; }
 .tooltip[data-state='closed'] { animation: menuOut 90ms ease-in both; }
 @keyframes tipIn { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: none; } }
 @media (hover: none) { .tooltip { display: none; } }

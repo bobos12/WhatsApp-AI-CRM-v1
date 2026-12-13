@@ -155,7 +155,8 @@
     "addTag": "Add tag",
     "newNamePlaceholder": "New tag name...",
     "create": "Create",
-    "allAssigned": "All tags assigned"
+    "allAssigned": "All tags assigned",
+    "searchPlaceholder": "Search tags…"
   },
   "deleteConfirm": {
     "title": "Delete Contact",
@@ -213,7 +214,33 @@
     "start": "Import {{count}} contacts",
     "startAll": "Import {{count}} rows",
     "phoneCountry": "Numbers without + are from",
-    "phoneCountryHint": "Numbers from other countries must have their code (+971…, +20…) or a country_code column. Anything else is listed as an error, not guessed."
+    "phoneCountryHint": "Numbers from other countries must have their code (+971…, +20…) or a country_code column. Anything else is listed as an error, not guessed.",
+    "unreadable": "That file could not be read.",
+    "strategy": {
+      "SKIP": {
+        "title": "Skip duplicates",
+        "body": "Leave existing contacts exactly as they are."
+      },
+      "UPDATE": {
+        "title": "Update existing",
+        "body": "Overwrite existing fields with the values in your file."
+      },
+      "MERGE": {
+        "title": "Merge",
+        "body": "Only fill in fields that are currently empty. Nothing is overwritten."
+      },
+      "CREATE_ONLY": {
+        "title": "Create new only",
+        "body": "Report any contact that already exists as an error."
+      }
+    },
+    "outcome": {
+      "create": "New",
+      "update": "Update",
+      "merge": "Merge",
+      "skip": "Skip",
+      "error": "Error"
+    }
   },
   "export": {
     "button": "Export ({{count}})",
@@ -236,5 +263,6 @@
       "updatedAt": "Last updated"
     }
   },
-  "call": "Call"
+  "call": "Call",
+  "edit": "Edit"
 }

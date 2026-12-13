@@ -48,7 +48,7 @@ export default function NotificationSettings() {
     setBusy(true);
     try {
       if (device === 'on') await disablePush();
-      else if ((await enablePush()) === 'failed') toastError(t('saveFailed'));
+      else if ((await enablePush()) === 'failed') toastError(t('notify.saveFailed'));
     } finally {
       await readDevice();
       setBusy(false);

@@ -20,7 +20,7 @@ import { useTranslation } from 'react-i18next';
 import {
   Activity, AlertOctagon, Clock, FlaskConical, Gauge, Loader2, Play, ShieldAlert,
 } from 'lucide-react';
-import { api } from '../../lib/api';
+import { api, errorMessage } from '../../lib/api';
 import { cn } from '../../lib/utils';
 import { useLiveData } from '../../hooks/useLiveData';
 
@@ -167,7 +167,7 @@ export default function CampaignMonitor({
       await load();
       onResumed?.();
     } catch (err) {
-      setResumeError(err instanceof Error ? err.message : 'Could not resume this campaign.');
+      setResumeError(errorMessage(err));
     } finally {
       setResuming(false);
     }

@@ -98,7 +98,7 @@ export default function BottomNav() {
     <>
       <LiquidGlass
         as="nav"
-        aria-label="Primary"
+        aria-label={t('common:a11y.primaryNav')}
         strength="regular"
         radius="pill"
         bezel={24}

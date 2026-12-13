@@ -8,7 +8,7 @@ import {
   SlidersHorizontal, ArrowUpDown, ArrowUp, ArrowDown, Loader2, Check,
 } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
-import { api } from '../../../lib/api';
+import { api, errorMessage } from '../../../lib/api';
 import { Input } from '../../../components/ui/input';
 import { TablePagination } from '../../../components/ui/TablePagination';
 import { Modal, ModalHeader, ModalBody, ModalFooter } from '../../../components/ui/modal';
@@ -145,7 +145,7 @@ export default function TasksPage() {
       setContacts(Array.isArray(contactData) ? contactData : []);
       setMembers(Array.isArray(agentData) ? agentData : []);
     } catch (err) {
-      toastError(err instanceof Error ? err.message : 'Failed to load tasks');
+      toastError(errorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -320,7 +320,7 @@ export default function TasksPage() {
       setEditing(null);
       await loadAll();
     } catch (err) {
-      toastError(err instanceof Error ? err.message : 'Failed to save task');
+      toastError(errorMessage(err));
     } finally {
       setSaving(false);
     }
@@ -336,7 +336,7 @@ export default function TasksPage() {
       success('Task deleted.');
     } catch (err) {
       setTasks(snapshot);
-      toastError(err instanceof Error ? err.message : 'Failed to delete task');
+      toastError(errorMessage(err));
     }
   };
 
@@ -346,7 +346,7 @@ export default function TasksPage() {
       await api.put(`/api/tasks/${task.id}`, { status });
     } catch (err) {
       setTasks((prev) => prev.map((t) => t.id === task.id ? task : t));
-      toastError(err instanceof Error ? err.message : 'Failed to update status');
+      toastError(errorMessage(err));
     }
   };
 
@@ -596,7 +596,7 @@ export default function TasksPage() {
             <thead>
               <tr className="border-b border-line bg-raised">
                 <th scope="col" className="w-10 px-5 py-3.5">
-                  <span className="sr-only">Select</span>
+                  <span className="sr-only">{tc('a11y.select')}</span>
                   <input
                     type="checkbox"
                     checked={allPageSelected}

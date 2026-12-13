@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { useTranslation } from 'react-i18next';
 import {
@@ -13,18 +14,12 @@ import { notificationHref, useNotifications, useNotificationStore, type AppNotif
 import { NotificationAvatar } from './NotificationBanner';
 import { OPEN_INBOX_EVENT } from '@/components/providers/NotificationProvider';
 import { useOverlay, useOutsidePress } from '@/lib/overlay';
+import { formatAgo } from '@/lib/format';
 
 const SCORE_COLOR = (s: number) =>
   s >= 80 ? '#ef4444' : s >= 65 ? '#f59e0b' : '#25D366';
 
-function timeAgo(iso: string): string {
-  const min = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
-  if (min < 1) return '·';
-  if (min < 60) return `${min}m`;
-  const h = Math.floor(min / 60);
-  if (h < 24) return `${h}h`;
-  return `${Math.floor(h / 24)}d`;
-}
+const timeAgo = (iso: string) => formatAgo(iso);
 
 interface HotLead {
   id: string;
@@ -35,7 +30,11 @@ interface HotLead {
   contact: { name: string | null; phone: string } | null;
 }
 
-export default function NotificationBell({ placement = 'bar' }: { placement?: 'nav' | 'bar' }) {
+/**
+ * `rail`: the collapsed sidebar (a pill under search). `nav`: the expanded
+ * sidebar, beside its search bar. `bar`: the phone app bar.
+ */
+export default function NotificationBell({ placement = 'bar' }: { placement?: 'rail' | 'nav' | 'bar' }) {
   const router = useRouter();
   const { t, i18n } = useTranslation('leads');
   const { t: tCommon } = useTranslation('common');
@@ -44,26 +43,30 @@ export default function NotificationBell({ placement = 'bar' }: { placement?: 'n
 
   const [open, setOpen]           = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [hotLeads, setHotLeads]   = useState<HotLead[]>([]);
-  const [loadingLeads, setLoadingLeads] = useState(false);
+  // null until the first load. Reopening shows what was there and refreshes it
+  // quietly, instead of a skeleton that swaps out mid-animation every time.
+  const [hotLeads, setHotLeads]   = useState<HotLead[] | null>(null);
   const ref = useRef<HTMLDivElement>(null);
-  // In the sidebar the panel opens beside the trigger, positioned from its
-  // rect — an absolute dropdown would be clipped by the sidebar's overflow.
+  const panelRef = useRef<HTMLDivElement>(null);
+  const inSidebar = placement !== 'bar';
+  // In the sidebar the panel opens beside it, level with the bell. It is
+  // portalled to <body> everywhere: inside the phone app bar (which blurs what
+  // is behind it) its own blur had nothing to work with and the page showed
+  // through sharp.
   const [anchor, setAnchor] = useState<{ top: number; side: number } | null>(null);
   useEffect(() => {
-    if (!open || placement !== 'nav' || !ref.current) { setAnchor(null); return; }
+    if (!open || !inSidebar || !ref.current) { setAnchor(null); return; }
     const r = ref.current.getBoundingClientRect();
-    const top = Math.max(12, Math.min(r.top, window.innerHeight - 520));
-    setAnchor({ top, side: isAr ? window.innerWidth - r.left + 10 : r.right + 10 });
-  }, [open, placement, isAr]);
+    const edge = ref.current.closest('aside')?.getBoundingClientRect() ?? r;
+    const top = Math.max(12, Math.min(r.top - 4, window.innerHeight - 600));
+    setAnchor({ top, side: isAr ? window.innerWidth - edge.left + 10 : edge.right + 10 });
+  }, [open, inSidebar, isAr]);
 
   const fetchHotLeads = useCallback(async () => {
-    setLoadingLeads(true);
     try {
       const data = await api.get('/api/leads?status=HOT,QUALIFIED&limit=6');
       setHotLeads(Array.isArray(data) ? data : []);
-    } catch { setHotLeads([]); }
-    finally  { setLoadingLeads(false); }
+    } catch { setHotLeads((prev) => prev ?? []); }
   }, []);
 
   useEffect(() => { if (open) fetchHotLeads(); }, [open, fetchHotLeads]);
@@ -106,7 +109,7 @@ export default function NotificationBell({ placement = 'bar' }: { placement?: 'n
 
   // One overlay stack app-wide: Escape closes only the top-most thing open.
   useOverlay(open, () => setOpen(false), { lockScroll: false });
-  useOutsidePress(open, [ref], () => setOpen(false));
+  useOutsidePress(open, [ref, panelRef], () => setOpen(false));
 
   // Refresh reloads what the panel shows. It used to fire a fresh alert for
   // every unhandled lead, which cascaded banner after banner across the screen.
@@ -143,7 +146,9 @@ export default function NotificationBell({ placement = 'bar' }: { placement?: 'n
     else                         router.push('/leads');
   };
 
-  const hasContent = loadingLeads || hotLeads.length > 0 || items.length > 0;
+  const loadingLeads = hotLeads === null;
+  const leads = hotLeads ?? [];
+  const hasContent = loadingLeads || leads.length > 0 || items.length > 0;
 
   return (
     <div className="relative" ref={ref}>
@@ -156,32 +161,34 @@ export default function NotificationBell({ placement = 'bar' }: { placement?: 'n
         aria-expanded={open}
         aria-haspopup="dialog"
         className={cn(
-          'press-icon relative flex items-center justify-center transition-colors duration-fast',
-          placement === 'nav'
-            ? cn('h-8 w-8 rounded-full', open ? 'bg-nav-hover text-nav-ink' : 'text-nav-muted hover:bg-nav-hover hover:text-nav-ink')
-            : cn('h-10 w-10 rounded-full', open ? 'bg-ink/[0.07] text-ink' : 'text-ink-2 active:bg-ink/[0.06]'),
+          'press-icon relative flex items-center justify-center rounded-full outline-none transition-colors duration-fast focus-visible:ring-2',
+          inSidebar
+            // Matches the search field it sits with: a pill in the rail, a circle beside the full search bar.
+            ? cn('h-9 shrink-0 border focus-visible:ring-brand-400/60', placement === 'rail' ? 'w-12' : 'w-9', open ? 'border-white/15 bg-nav-hover text-nav-ink' : 'border-nav-line bg-white/[0.03] text-nav-muted hover:border-white/15 hover:text-nav-ink')
+            : cn('h-10 w-10 focus-visible:ring-brand/40', open ? 'bg-ink/[0.07] text-ink' : 'text-ink-2 active:bg-ink/[0.06]'),
         )}
       >
-        <Bell className={placement === 'nav' ? 'h-[18px] w-[18px]' : 'h-[19px] w-[19px]'} aria-hidden="true" />
+        <Bell className={inSidebar ? 'h-4 w-4' : 'h-[19px] w-[19px]'} aria-hidden="true" />
         {unread > 0 && (
-          <span className={cn('absolute flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold tabular-nums text-white ring-2', placement === 'nav' ? '-end-1 -top-1 ring-nav' : 'end-0.5 top-0.5 ring-canvas')}>
+          <span className={cn('absolute flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold tabular-nums text-white ring-2', inSidebar ? '-end-1 -top-1 ring-nav' : 'end-0.5 top-0.5 ring-canvas')}>
             {unread > 99 ? '99+' : unread}
           </span>
         )}
       </button>
 
-      {/* ── Dropdown panel ────────────────────────────── */}
-      {open && (placement !== 'nav' || anchor) && (
+      {/* ── Panel ─────────────────────────────────────── */}
+      {open && (!inSidebar || anchor) && typeof document !== 'undefined' && createPortal(
         <div
+          ref={panelRef}
           style={anchor ? { top: anchor.top, [isAr ? 'right' : 'left']: anchor.side } : undefined}
           role="dialog"
           aria-label={t('notifications.title')}
           className={cn(
-            'menu menu-enter z-[9999] flex w-[min(380px,calc(100vw-24px))] flex-col p-0',
-            placement === 'nav'
-              ? 'fixed [--menu-origin:left_top] rtl:[--menu-origin:right_top]'
-              // Mobile header: a floating glass card under the bar, end-aligned.
-              : cn('fixed top-[calc(env(safe-area-inset-top)+60px)] [--menu-origin:right_top]', isAr ? 'left-3' : 'right-3'),
+            'float-panel menu-enter fixed z-[9999] flex w-[min(380px,calc(100vw-24px))] flex-col',
+            inSidebar
+              ? '[--menu-origin:left_top] rtl:[--menu-origin:right_top]'
+              // Phone: a card under the app bar, end-aligned.
+              : cn('top-[calc(var(--app-top,0px)+env(safe-area-inset-top)+60px)]', isAr ? 'left-3 [--menu-origin:left_top]' : 'right-3 [--menu-origin:right_top]'),
           )}
         >
           {/* ── Header ────────────────────────────────── */}
@@ -224,7 +231,7 @@ export default function NotificationBell({ placement = 'bar' }: { placement?: 'n
           <div className="max-h-[min(60vh,480px)] overflow-y-auto overscroll-contain divide-y divide-ink/[0.06]">
 
             {/* Hot / Qualified leads */}
-            {(loadingLeads || hotLeads.length > 0) && (
+            {(loadingLeads || leads.length > 0) && (
               <div className="px-3 py-2.5">
                 <div className="mb-2 flex items-center gap-1.5 px-1">
                   <Flame className="h-3 w-3 text-red-400" />
@@ -248,7 +255,7 @@ export default function NotificationBell({ placement = 'bar' }: { placement?: 'n
                   </div>
                 ) : (
                   <div className="space-y-0.5">
-                    {hotLeads.map((lead) => {
+                    {leads.map((lead) => {
                       const name = lead.contact?.name || lead.contact?.phone || '—';
                       const isPhone = !lead.contact?.name && (lead.contact?.phone ?? '').startsWith('+');
                       const isHot = lead.status === 'HOT';
@@ -311,7 +318,7 @@ export default function NotificationBell({ placement = 'bar' }: { placement?: 'n
             {/* Notification events */}
             {items.length > 0 && (
               <div className="py-1.5">
-                {hotLeads.length > 0 && (
+                {leads.length > 0 && (
                   <p className="px-4 pb-1.5 pt-2 text-[10px] font-bold uppercase tracking-widest text-ink-4">
                     {t('notifications.title')}
                   </p>
@@ -369,7 +376,8 @@ export default function NotificationBell({ placement = 'bar' }: { placement?: 'n
             {t('notifications.viewAll')}
             <ChevronRight className={cn('h-3.5 w-3.5', isAr && 'rotate-180')} />
           </button>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

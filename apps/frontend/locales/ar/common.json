@@ -94,7 +94,13 @@
     "justNow": "الآن",
     "minutesAgo": "منذ {{count}} دقيقة",
     "hoursAgo": "منذ {{count}} ساعة",
-    "daysAgo": "منذ {{count}} يوم"
+    "daysAgo": "منذ {{count}} يوم",
+    "short": {
+      "now": "الآن",
+      "m": "{{n}} د",
+      "h": "{{n}} س",
+      "d": "{{n}} ي"
+    }
   },
   "roles": {
     "SYSTEM_MANAGER": "مدير النظام",
@@ -105,8 +111,7 @@
     "AGENT": "موظف",
     "ANALYST": "موظف",
     "VIEWER": "موظف",
-    "MEMBER": "موظف"
-,
+    "MEMBER": "موظف",
     "PLATFORM_OWNER": "مالك المنصة"
   },
   "labels": {
@@ -270,7 +275,10 @@
     "country": "الدولة",
     "placeholder": "رقم الجوال",
     "required": "أدخل رقم الجوال.",
-    "invalidFor": "ليس رقمًا صحيحًا في {{country}}. تحقق من الخانات أو الدولة."
+    "invalidFor": "ليس رقمًا صحيحًا في {{country}}. تحقق من الخانات أو الدولة.",
+    "unknown": "رقم غير معروف",
+    "group": "محادثة جماعية",
+    "broadcast": "بث"
   },
   "copy": {
     "copy": "نسخ",
@@ -282,5 +290,17 @@
   "overlay": {
     "close": "إغلاق",
     "dismiss": "إخفاء"
+  },
+  "a11y": {
+    "clear": "مسح",
+    "select": "تحديد",
+    "chat": "محادثة",
+    "media": "وسائط",
+    "buttons": "أزرار",
+    "primaryNav": "التنقل الرئيسي",
+    "mainNav": "القائمة الرئيسية",
+    "noOptions": "لا توجد خيارات.",
+    "arabicRtl": "العربية — من اليمين إلى اليسار",
+    "englishLtr": "الإنجليزية — من اليسار إلى اليمين"
   }
 }

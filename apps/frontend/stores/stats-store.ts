@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { api } from '../lib/api';
+import { api, errorMessage } from '../lib/api';
 
 /**
  * Dashboard statistics, as one shared source of truth.
@@ -140,7 +140,7 @@ export const useStatsStore = create<StatsState>((set) => {
       })
       .catch((err: unknown) => {
         if (section === 'overview') {
-          set({ error: err instanceof Error ? err.message : 'Failed to load dashboard data' });
+          set({ error: errorMessage(err) });
         } else if (section === 'series') {
           set({ series: [] });
         } else if (section === 'agents') {

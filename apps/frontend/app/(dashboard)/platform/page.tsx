@@ -7,7 +7,8 @@ import {
   Building2, Plus, Trash2, Search, Users, Smartphone, CheckCircle2, PauseCircle,
   Play, Pause, LogIn, Copy, ShieldCheck, RefreshCw, X, Circle, Pencil,
 } from 'lucide-react';
-import { api, startImpersonation } from '../../../lib/api';
+import { api, startImpersonation, errorMessage } from '../../../lib/api';
+import { useTranslation } from 'react-i18next';
 import { Modal, ModalHeader, ModalBody, ModalFooter } from '../../../components/ui/modal';
 import { Copyable } from '../../../components/ui/copy';
 import { cn } from '../../../lib/utils';
@@ -50,13 +51,14 @@ function StatCard({ icon: Icon, label, value, tint }: { icon: React.ElementType;
 }
 
 function WaBadge({ s, hasSession }: { s: WaStatus; hasSession: boolean }) {
+  const { t: tp } = useTranslation('admin');
   if (!hasSession) {
-    return <span className="inline-flex items-center gap-1.5 text-xs text-ink-4"><Circle className="h-2 w-2 fill-current" /> Not linked</span>;
+    return <span className="inline-flex items-center gap-1.5 text-xs text-ink-4"><Circle className="h-2 w-2 fill-current" /> {tp('platform.wa.notLinked')}</span>;
   }
   const map: Record<WaStatus, { c: string; t: string }> = {
-    connected:    { c: 'text-brand', t: 'Connected' },
-    connecting:   { c: 'text-amber-500 dark:text-amber-400', t: 'Connecting' },
-    disconnected: { c: 'text-ink-4', t: 'Offline' },
+    connected:    { c: 'text-brand', t: tp('platform.wa.connected') },
+    connecting:   { c: 'text-amber-500 dark:text-amber-400', t: tp('platform.wa.connecting') },
+    disconnected: { c: 'text-ink-4', t: tp('platform.wa.offline') },
   };
   const m = map[s];
   return <span className={cn('inline-flex items-center gap-1.5 text-xs font-medium', m.c)}><Circle className="h-2 w-2 fill-current" /> {m.t}</span>;
@@ -64,6 +66,7 @@ function WaBadge({ s, hasSession }: { s: WaStatus; hasSession: boolean }) {
 
 export default function PlatformPage() {
   const router = useRouter();
+  const { t: tp } = useTranslation('admin');
   const { success, error: toastError } = useToast();
   const { isOperator, loading: accessLoading } = useOperatorAccess();
 
@@ -101,7 +104,7 @@ export default function PlatformPage() {
       const data = await api.get<{ tenants: Tenant[] }>('/api/platform/tenants');
       setTenants(data.tenants ?? []);
     } catch (err) {
-      if (!silent) toastError(err instanceof Error ? err.message : 'Failed to load clients');
+      if (!silent) toastError(errorMessage(err));
     } finally {
       if (!silent) setLoading(false);
     }
@@ -135,8 +138,8 @@ export default function PlatformPage() {
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
-    if (!form.name.trim()) { setFormError('Business name is required.'); return; }
-    if (form.ownerEmail && !form.ownerPassword) { setFormError('A password is required when you set an owner email.'); return; }
+    if (!form.name.trim()) { setFormError(tp('platform.errName')); return; }
+    if (form.ownerEmail && !form.ownerPassword) { setFormError(tp('platform.errPassword')); return; }
     setSaving(true);
     try {
       await api.post('/api/platform/tenants', {
@@ -148,12 +151,12 @@ export default function PlatformPage() {
       // Keep the credentials on screen so the operator can hand them over.
       if (form.ownerEmail) setCreated({ email: form.ownerEmail.trim(), password: form.ownerPassword });
       else setCreated(null);
-      success('Client created.');
+      success(tp('platform.created'));
       setForm(emptyForm);
       if (!form.ownerEmail) setShowForm(false);
       await loadTenants(true);
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Failed to create client');
+      setFormError(errorMessage(err));
     } finally {
       setSaving(false);
     }
@@ -164,10 +167,10 @@ export default function PlatformPage() {
     const action = t.status === 'ACTIVE' ? 'suspend' : 'activate';
     try {
       await api.post(`/api/platform/tenants/${t.id}/${action}`, {});
-      success(action === 'suspend' ? `${t.name} suspended.` : `${t.name} reactivated.`);
+      success(action === 'suspend' ? tp('platform.suspended', { name: t.name }) : tp('platform.reactivated', { name: t.name }));
       await loadTenants(true);
     } catch (err) {
-      toastError(err instanceof Error ? err.message : `Failed to ${action}`);
+      toastError(errorMessage(err));
     } finally {
       setBusyId(null);
     }
@@ -180,10 +183,10 @@ export default function PlatformPage() {
     setTenants((prev) => prev.filter((x) => x.id !== t.id));
     try {
       await api.delete(`/api/platform/tenants/${t.id}`);
-      success(`${t.name} and all its data were deleted.`);
+      success(tp('platform.deleted', { name: t.name }));
     } catch (err) {
       setTenants(snapshot);
-      toastError(err instanceof Error ? err.message : 'Failed to delete client');
+      toastError(errorMessage(err));
     } finally {
       setBusyId(null);
     }
@@ -201,15 +204,15 @@ export default function PlatformPage() {
     setEditError('');
     const name = editForm.name.trim();
     const slug = editForm.slug.trim().toLowerCase();
-    if (!name) { setEditError('Business name is required.'); return; }
+    if (!name) { setEditError(tp('platform.errName')); return; }
     setEditSaving(true);
     try {
       await api.patch(`/api/platform/tenants/${editing.id}`, { name, slug });
-      success('Client updated.');
+      success(tp('platform.updated'));
       setEditing(null);
       await loadTenants(true);
     } catch (err) {
-      setEditError(err instanceof Error ? err.message : 'Failed to update client');
+      setEditError(errorMessage(err));
     } finally {
       setEditSaving(false);
     }
@@ -226,13 +229,13 @@ export default function PlatformPage() {
       // Full reload so every provider re-initialises under the tenant token.
       window.location.href = '/dashboard';
     } catch (err) {
-      toastError(err instanceof Error ? err.message : 'Failed to open client');
+      toastError(errorMessage(err));
       setBusyId(null);
     }
   };
 
   const copy = (text: string) => {
-    navigator.clipboard?.writeText(text).then(() => success('Copied.')).catch(() => {});
+    navigator.clipboard?.writeText(text).then(() => success(tp('common:copy.copied'))).catch(() => {});
   };
 
   if (accessLoading || !isOperator) return null;
@@ -241,20 +244,20 @@ export default function PlatformPage() {
     <div className="space-y-6">
       <PageHeader
         className="mb-0"
-        title="Client Management"
-        meta={<span className="chip chip-brand gap-1"><ShieldCheck className="h-3 w-3" aria-hidden="true" />Operator console</span>}
-        description="Every business on this deployment. Create, suspend, open, or remove a client — each one is fully isolated."
+        title={tp('platform.title')}
+        meta={<span className="chip chip-brand gap-1"><ShieldCheck className="h-3 w-3" aria-hidden="true" />{tp('platform.badge')}</span>}
+        description={tp('platform.description')}
         actions={
           <>
             <button type="button" onClick={() => loadTenants()} className="btn btn-secondary inline-flex">
-              <RefreshCw className={cn('h-4 w-4', loading && 'animate-spin')} /> Refresh
+              <RefreshCw className={cn('h-4 w-4', loading && 'animate-spin')} /> {tp('common:actions.refresh')}
             </button>
             <button
               type="button"
               onClick={() => { setCreated(null); setForm(emptyForm); setFormError(''); setShowForm(true); }}
               className="btn btn-primary inline-flex"
             >
-              <Plus className="h-4 w-4" /> New client
+              <Plus className="h-4 w-4" /> {tp('platform.new')}
             </button>
           </>
         }
@@ -262,11 +265,11 @@ export default function PlatformPage() {
 
       {/* ── Stats ── */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
-        <StatCard icon={Building2}    label="Total clients"  value={stats.total}     tint="bg-brand/15 text-brand dark:text-brand" />
-        <StatCard icon={CheckCircle2} label="Active"         value={stats.active}    tint="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400" />
-        <StatCard icon={PauseCircle}  label="Suspended"      value={stats.suspended} tint="bg-amber-500/15 text-amber-600 dark:text-amber-400" />
-        <StatCard icon={Smartphone}   label="WhatsApp online" value={stats.online}   tint="bg-sky-500/15 text-sky-600 dark:text-sky-400" />
-        <StatCard icon={Users}        label="Total contacts" value={stats.contacts}  tint="bg-violet-500/15 text-violet-600 dark:text-violet-400" />
+        <StatCard icon={Building2}    label={tp('platform.stats.total')} value={stats.total}     tint="bg-brand/15 text-brand dark:text-brand" />
+        <StatCard icon={CheckCircle2} label={tp('platform.stats.active')} value={stats.active}    tint="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400" />
+        <StatCard icon={PauseCircle}  label={tp('platform.stats.suspended')} value={stats.suspended} tint="bg-amber-500/15 text-amber-600 dark:text-amber-400" />
+        <StatCard icon={Smartphone}   label={tp('platform.stats.online')} value={stats.online}   tint="bg-sky-500/15 text-sky-600 dark:text-sky-400" />
+        <StatCard icon={Users}        label={tp('platform.stats.contacts')} value={stats.contacts}  tint="bg-violet-500/15 text-violet-600 dark:text-violet-400" />
       </div>
 
       {/* ── Table ── */}
@@ -276,14 +279,14 @@ export default function PlatformPage() {
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-4" />
             <input
               type="text"
-              placeholder="Search clients…"
+              placeholder={tp('platform.search')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="field w-full pl-10 pr-4"
             />
           </div>
           <span className="ml-auto text-xs text-ink-3">
-            {filtered.length} {filtered.length === 1 ? 'client' : 'clients'}
+            {tp('platform.count', { count: filtered.length })}
           </span>
         </div>
 
@@ -291,13 +294,13 @@ export default function PlatformPage() {
           <table className="w-full">
             <thead>
               <tr className="border-b border-line bg-raised">
-                <th className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-ink-3">Business</th>
-                <th className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-ink-3">Status</th>
-                <th className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-ink-3">WhatsApp</th>
-                <th className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-ink-3">Members</th>
-                <th className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-ink-3">Contacts</th>
-                <th className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-ink-3">Created</th>
-                <th className="px-5 py-3.5"><span className="sr-only">Actions</span></th>
+                <th className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-ink-3">{tp('platform.cols.business')}</th>
+                <th className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-ink-3">{tp('platform.cols.status')}</th>
+                <th className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-ink-3">{tp('platform.cols.whatsapp')}</th>
+                <th className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-ink-3">{tp('platform.cols.members')}</th>
+                <th className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-ink-3">{tp('platform.cols.contacts')}</th>
+                <th className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-ink-3">{tp('platform.cols.created')}</th>
+                <th className="px-5 py-3.5"><span className="sr-only">{tp('platform.cols.actions')}</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -313,7 +316,7 @@ export default function PlatformPage() {
                 <tr>
                   <td colSpan={7} className="px-5 py-16 text-center">
                     <Building2 className="mx-auto mb-3 h-8 w-8 text-ink-4" />
-                    <p className="text-sm text-ink-3">{search ? 'No clients match your search.' : 'No clients yet. Create your first one.'}</p>
+                    <p className="text-sm text-ink-3">{search ? tp('platform.noMatch') : tp('platform.empty')}</p>
                   </td>
                 </tr>
               ) : (
@@ -337,7 +340,7 @@ export default function PlatformPage() {
                           ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300'
                           : 'bg-amber-100 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300',
                       )}>
-                        {t.status === 'ACTIVE' ? 'Active' : 'Suspended'}
+                        {t.status === 'ACTIVE' ? tp('platform.stats.active') : tp('platform.stats.suspended')}
                       </span>
                     </td>
                     <td className="px-5 py-3.5">
@@ -352,9 +355,9 @@ export default function PlatformPage() {
                     <td className="px-5 py-3.5">
                       {confirmDeleteId === t.id ? (
                         <div className="flex items-center justify-end gap-2">
-                          <span className="text-xs text-red-500 dark:text-red-300">Delete all data?</span>
-                          <button type="button" onClick={() => handleDelete(t)} className="btn btn-sm bg-red-600 text-white hover:bg-red-700">Yes, delete</button>
-                          <button type="button" onClick={() => setConfirmDeleteId(null)} className="btn btn-secondary btn-sm">Cancel</button>
+                          <span className="text-xs text-red-500 dark:text-red-300">{tp('platform.confirmDelete')}</span>
+                          <button type="button" onClick={() => handleDelete(t)} className="btn btn-sm bg-red-600 text-white hover:bg-red-700">{tp('platform.yesDelete')}</button>
+                          <button type="button" onClick={() => setConfirmDeleteId(null)} className="btn btn-secondary btn-sm">{tp('common:actions.cancel')}</button>
                         </div>
                       ) : (
                         <div className="flex items-center justify-end gap-2">
@@ -362,10 +365,10 @@ export default function PlatformPage() {
                             type="button"
                             onClick={() => impersonate(t)}
                             disabled={busyId === t.id || t.status === 'SUSPENDED'}
-                            title={t.status === 'SUSPENDED' ? 'Reactivate to open' : 'Open this client’s workspace'}
+                            title={t.status === 'SUSPENDED' ? tp('platform.reactivateToOpen') : tp('platform.openTitle')}
                             className="btn btn-secondary btn-sm inline-flex disabled:opacity-40"
                           >
-                            <LogIn className="h-3 w-3" /> Open
+                            <LogIn className="h-3 w-3" /> {tp('platform.open')}
                           </button>
                           <button
                             type="button"
@@ -373,7 +376,7 @@ export default function PlatformPage() {
                             disabled={busyId === t.id}
                             className="btn btn-secondary btn-sm inline-flex disabled:opacity-40"
                           >
-                            <Pencil className="h-3 w-3" /> Edit
+                            <Pencil className="h-3 w-3" /> {tp('common:actions.edit')}
                           </button>
                           {!t.protected && (<>
                           <button
@@ -387,7 +390,7 @@ export default function PlatformPage() {
                                 : 'border-emerald-200 dark:border-emerald-500/20 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-500/20',
                             )}
                           >
-                            {t.status === 'ACTIVE' ? <><Pause className="h-3 w-3" /> Suspend</> : <><Play className="h-3 w-3" /> Activate</>}
+                            {t.status === 'ACTIVE' ? <><Pause className="h-3 w-3" /> {tp('platform.suspend')}</> : <><Play className="h-3 w-3" /> {tp('platform.activate')}</>}
                           </button>
                           <button
                             type="button"
@@ -395,7 +398,7 @@ export default function PlatformPage() {
                             disabled={busyId === t.id}
                             className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 dark:border-red-500/20 bg-red-50 dark:bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-500/20 disabled:opacity-40 transition-colors"
                           >
-                            <Trash2 className="h-3 w-3" /> Delete
+                            <Trash2 className="h-3 w-3" /> {tp('common:actions.delete')}
                           </button>
                           </>)}
                         </div>
@@ -412,22 +415,22 @@ export default function PlatformPage() {
       {/* ── Edit client modal ── */}
       <Modal open={editing !== null} onClose={() => setEditing(null)} size="md">
         <form onSubmit={handleEdit} className="flex min-h-0 flex-1 flex-col">
-          <ModalHeader icon={Pencil} tone="brand" title="Edit client" />
+          <ModalHeader icon={Pencil} tone="brand" title={tp('platform.editTitle')} />
           <ModalBody className="space-y-4">
             <div>
-              <label htmlFor="client-name" className="label">Business name</label>
+              <label htmlFor="client-name" className="label">{tp('platform.name')}</label>
               <input id="client-name" required data-autofocus value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} className="field" />
             </div>
             <div>
-              <label htmlFor="client-slug" className="label">Handle</label>
+              <label htmlFor="client-slug" className="label">{tp('platform.handle')}</label>
               <input id="client-slug" value={editForm.slug} onChange={(e) => setEditForm({ ...editForm, slug: e.target.value })} placeholder="acme-dental" dir="ltr" className="field" />
-              <p className="hint">Lowercase letters, numbers and dashes. Used in logs and links.</p>
+              <p className="hint">{tp('platform.handleHint')}</p>
             </div>
             {editError && <p role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">{editError}</p>}
           </ModalBody>
           <ModalFooter>
-            <button type="button" onClick={() => setEditing(null)} className="btn btn-secondary">Cancel</button>
-            <button type="submit" disabled={editSaving} className="btn btn-primary">{editSaving ? 'Saving…' : 'Save'}</button>
+            <button type="button" onClick={() => setEditing(null)} className="btn btn-secondary">{tp('common:actions.cancel')}</button>
+            <button type="submit" disabled={editSaving} className="btn btn-primary">{editSaving ? tp('platform.saving') : tp('common:actions.save')}</button>
           </ModalFooter>
         </form>
       </Modal>
@@ -439,49 +442,49 @@ export default function PlatformPage() {
             <ModalHeader
               icon={CheckCircle2}
               tone="brand"
-              title="Client is ready"
-              description="Share these login details with the client. They log in at the same app and see only their own business."
+              title={tp('platform.readyTitle')}
+              description={tp('platform.readyBody')}
             />
             <ModalBody>
               <dl className="divide-y divide-line overflow-hidden rounded-[12px] border border-line bg-raised/60">
                 <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-                  <dt className="text-xs text-ink-3">Email</dt>
-                  <dd className="min-w-0 text-sm font-medium text-ink"><Copyable value={created.email} label="Email" mono /></dd>
+                  <dt className="text-xs text-ink-3">{tp('common:labels.email')}</dt>
+                  <dd className="min-w-0 text-sm font-medium text-ink"><Copyable value={created.email} label={tp('common:labels.email')} mono /></dd>
                 </div>
                 <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-                  <dt className="text-xs text-ink-3">Password</dt>
-                  <dd className="min-w-0 font-mono text-sm font-medium text-ink"><Copyable value={created.password} label="Password" mono /></dd>
+                  <dt className="text-xs text-ink-3">{tp('platform.password')}</dt>
+                  <dd className="min-w-0 font-mono text-sm font-medium text-ink"><Copyable value={created.password} label={tp('platform.password')} mono /></dd>
                 </div>
               </dl>
             </ModalBody>
             <ModalFooter>
               <button type="button" onClick={() => copy(`${created.email}\n${created.password}`)} className="btn btn-secondary">
-                <Copy aria-hidden="true" /> Copy both
+                <Copy aria-hidden="true" /> {tp('platform.copyBoth')}
               </button>
-              <button type="button" onClick={() => { setShowForm(false); setCreated(null); }} className="btn btn-primary">Done</button>
+              <button type="button" onClick={() => { setShowForm(false); setCreated(null); }} className="btn btn-primary">{tp('platform.done')}</button>
             </ModalFooter>
           </>
         ) : (
           <form onSubmit={handleCreate} className="flex min-h-0 flex-1 flex-col">
-            <ModalHeader icon={Building2} tone="brand" title="New client" />
+            <ModalHeader icon={Building2} tone="brand" title={tp('platform.new')} />
             <ModalBody className="space-y-4">
               <div>
-                <label htmlFor="new-client-name" className="label">Business name</label>
-                <input id="new-client-name" required data-autofocus value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Acme Dental" className="field" />
+                <label htmlFor="new-client-name" className="label">{tp('platform.name')}</label>
+                <input id="new-client-name" required data-autofocus value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder={tp('platform.namePlaceholder')} className="field" />
               </div>
               <fieldset className="rounded-[12px] border border-line bg-raised/50 p-3.5">
-                <legend className="px-1 text-xs font-medium text-ink-2">Owner login <span className="font-normal text-ink-3">— optional, you can add members later</span></legend>
+                <legend className="px-1 text-xs font-medium text-ink-2">{tp('platform.owner')} <span className="font-normal text-ink-3">{tp('platform.ownerHint')}</span></legend>
                 <div className="space-y-2.5">
-                  <input value={form.ownerName} onChange={(e) => setForm({ ...form, ownerName: e.target.value })} placeholder="Owner name" autoComplete="off" className="field" />
+                  <input value={form.ownerName} onChange={(e) => setForm({ ...form, ownerName: e.target.value })} placeholder={tp('platform.ownerName')} autoComplete="off" className="field" />
                   <input type="email" dir="ltr" value={form.ownerEmail} onChange={(e) => setForm({ ...form, ownerEmail: e.target.value })} placeholder="owner@business.com" autoComplete="off" className="field" />
-                  <input type="text" dir="ltr" value={form.ownerPassword} onChange={(e) => setForm({ ...form, ownerPassword: e.target.value })} placeholder="Temporary password" autoComplete="off" className="field" />
+                  <input type="text" dir="ltr" value={form.ownerPassword} onChange={(e) => setForm({ ...form, ownerPassword: e.target.value })} placeholder={tp('platform.tempPassword')} autoComplete="off" className="field" />
                 </div>
               </fieldset>
               {formError && <p role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">{formError}</p>}
             </ModalBody>
             <ModalFooter>
-              <button type="button" onClick={() => setShowForm(false)} className="btn btn-secondary">Cancel</button>
-              <button type="submit" disabled={saving} className="btn btn-primary">{saving ? 'Creating…' : 'Create client'}</button>
+              <button type="button" onClick={() => setShowForm(false)} className="btn btn-secondary">{tp('common:actions.cancel')}</button>
+              <button type="submit" disabled={saving} className="btn btn-primary">{saving ? tp('platform.creating') : tp('platform.create')}</button>
             </ModalFooter>
           </form>
         )}

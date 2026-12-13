@@ -15,7 +15,7 @@ import ContactTimeline from '../../../components/contacts/ContactTimeline';
 import ContactTagSelector from '../../../components/contacts/ContactTagSelector';
 import ImportWizard from '../../../components/contacts/import/ImportWizard';
 import { TablePagination } from '../../../components/ui/TablePagination';
-import { api } from '../../../lib/api';
+import { api, errorMessage } from '../../../lib/api';
 import { useSession } from 'next-auth/react';
 import { useSocket } from '../../../hooks/useSocket';
 import { useTags } from '../../../hooks/useTags';
@@ -303,7 +303,7 @@ export default function ContactsPage() {
       fetchContacts();
     } catch (err) {
       const s = err && typeof err === 'object' && 'status' in err ? (err as { status?: number }).status : undefined;
-      const message = err instanceof Error ? err.message : 'Failed to delete contact';
+      const message = errorMessage(err);
       setConfirmDeleteId(null);
       if (s === 409 || message === 'Contact has conversations and cannot be deleted') {
         setError('This contact has conversations and cannot be deleted.');
@@ -339,7 +339,7 @@ export default function ContactsPage() {
       const data = await api.get(`/api/contacts/${contact.id}/details`);
       setDetails(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load contact details');
+      setError(errorMessage(err));
       setSelectedContact(contact);
       setDetails(null);
     } finally {

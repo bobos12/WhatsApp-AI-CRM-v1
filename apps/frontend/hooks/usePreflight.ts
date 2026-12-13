@@ -11,7 +11,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api } from '../lib/api';
+import { api, errorMessage } from '../lib/api';
 import type { PreflightReport } from '../lib/preflight';
 
 export interface PreflightDraft {
@@ -95,7 +95,7 @@ export function usePreflight(draft: PreflightDraft, options: { enabled?: boolean
       setError(null);
     } catch (err) {
       if (token !== requestRef.current) return;
-      setError(err instanceof Error ? err.message : 'Could not analyse this campaign');
+      setError(errorMessage(err));
     } finally {
       if (token === requestRef.current) setLoading(false);
     }

@@ -5,7 +5,7 @@ import { PageHeader } from '@/components/ui/page';
 import { Plus, Trash2, MessageSquareReply, AtSign } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 import { useTranslation } from 'react-i18next';
-import { api } from '../../../lib/api';
+import { api, errorMessage } from '../../../lib/api';
 import { useRemembered } from '@/hooks/useRemembered';
 import { useLiveData } from '../../../hooks/useLiveData';
 
@@ -61,7 +61,7 @@ export default function SavedRepliesPage() {
       setMessage('');
       await fetchReplies();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save reply');
+      setError(errorMessage(err));
     }
   };
 
@@ -71,7 +71,7 @@ export default function SavedRepliesPage() {
       await api.delete(`/api/saved-replies/${id}`);
       await fetchReplies();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete reply');
+      setError(errorMessage(err));
     }
   };
 

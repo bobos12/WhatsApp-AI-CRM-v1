@@ -236,36 +236,37 @@ function formatClock(s: number) {
 // ── Status ticks (§7.2 of design doc) ────────────────────────────────────────
 
 function StatusTick({ status }: { status: MessageStatus }) {
+  const { t } = useTranslation('chat');
   if (status === 'received' || status === 'processed' || !status) return null;
 
   if (status === 'failed') {
-    return <span className="text-red-500 text-xs leading-none" title="Failed">⚠</span>;
+    return <span className="text-red-500 text-xs leading-none" title={t('message.failed')}>⚠</span>;
   }
   if (status === 'queued' || status === 'sending' || status === 'expired') {
     // WhatsApp's pending clock, drawn in the timestamp colour.
     return (
-      <svg viewBox="0 0 16 16" className={`h-3 w-3 shrink-0 ${status === 'expired' ? 'text-red-400' : ''}`} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-label={status === 'expired' ? 'Expired' : 'Sending'}>
+      <svg viewBox="0 0 16 16" className={`h-3 w-3 shrink-0 ${status === 'expired' ? 'text-red-400' : ''}`} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-label={status === 'expired' ? t('message.expired') : t('message.sending')}>
         <circle cx="8" cy="8" r="6.25" /><path d="M8 4.5V8l2.25 1.5" />
       </svg>
     );
   }
   if (status === 'provider_accepted') {
     return (
-      <svg viewBox="0 0 16 11" className="h-[11px] w-auto shrink-0" fill="currentColor" aria-label="Sent">
+      <svg viewBox="0 0 16 11" className="h-[11px] w-auto shrink-0" fill="currentColor" aria-label={t('message.sent')}>
         <path d="M11.071.653a.75.75 0 0 1 .025 1.06L5.196 8.1 3.12 6.079a.75.75 0 1 0-1.06 1.072L4.67 9.76a.75.75 0 0 0 1.072-.012l6.389-6.889a.75.75 0 0 0-1.061-1.206z" />
       </svg>
     );
   }
   if (status === 'server_confirmed') {
     return (
-      <svg viewBox="0 0 16 11" className="h-[11px] w-auto shrink-0" fill="currentColor" aria-label="Confirmed">
+      <svg viewBox="0 0 16 11" className="h-[11px] w-auto shrink-0" fill="currentColor" aria-label={t('message.sent')}>
         <path d="M11.071.653a.75.75 0 0 1 .025 1.06L5.196 8.1 3.12 6.079a.75.75 0 1 0-1.06 1.072L4.67 9.76a.75.75 0 0 0 1.072-.012l6.389-6.889a.75.75 0 0 0-1.061-1.206z" />
       </svg>
     );
   }
   const isRead = status === 'read';
   return (
-    <svg viewBox="0 0 20 11" className={`h-[11px] w-auto shrink-0 ${isRead ? 'text-[rgb(var(--wa-tick))]' : ''}`} fill="currentColor" aria-label={isRead ? 'Read' : 'Delivered'}>
+    <svg viewBox="0 0 20 11" className={`h-[11px] w-auto shrink-0 ${isRead ? 'text-[rgb(var(--wa-tick))]' : ''}`} fill="currentColor" aria-label={isRead ? t('message.read') : t('message.delivered')}>
       <path d="M15.071.653a.75.75 0 0 1 .025 1.06L9.196 8.1 7.12 6.079a.75.75 0 1 0-1.06 1.072L8.67 9.76a.75.75 0 0 0 1.072-.012l6.389-6.889a.75.75 0 0 0-1.061-1.206z" />
       <path d="M11.071.653a.75.75 0 0 1 .025 1.06L5.196 8.1 3.12 6.079a.75.75 0 1 0-1.06 1.072L4.67 9.76a.75.75 0 0 0 1.072-.012l6.389-6.889a.75.75 0 0 0-1.061-1.206z" />
     </svg>
@@ -845,6 +846,7 @@ function BubbleFooter({ timestamp, status, compatibility, isFromMe, overlay }: {
   /** Sit on top of an image/video rather than below the content. */
   overlay?: boolean;
 }) {
+  const { t } = useTranslation('chat');
   // Only show the downgrade badge for true fallback_text (not baileys_native, which is intentional rich rendering)
   const showDowngradeBadge = compatibility.downgraded && compatibility.mode === 'fallback_text';
   return (
@@ -854,7 +856,7 @@ function BubbleFooter({ timestamp, status, compatibility, isFromMe, overlay }: {
         overlay ? 'rounded-full bg-black/40 px-1.5 py-1 text-white' : isFromMe ? 'text-[rgb(var(--wa-meta-out))]' : 'text-[rgb(var(--wa-meta-in))]'
       }`}
     >
-      {showDowngradeBadge && <span className="opacity-60" title="Sent as text fallback">📝</span>}
+      {showDowngradeBadge && <span className="opacity-60" title={t('message.textFallback')}>📝</span>}
       {formatTime(timestamp)}
       {isFromMe && <StatusTick status={status} />}
     </span>

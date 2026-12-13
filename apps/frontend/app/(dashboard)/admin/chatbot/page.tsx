@@ -225,7 +225,7 @@ export default function ChatbotAdminPage() {
 
   if (sessionStatus === 'loading' || loading) {
     return (
-      <div className="space-y-5" role="status" aria-label="Loading AI settings">
+      <div className="space-y-5" role="status" aria-label={t('common:loading')}>
         <div className="space-y-2"><Skeleton className="h-6 w-44 rounded" /><Skeleton className="h-3.5 w-80 max-w-full rounded" /></div>
         <Skeleton className="h-9 w-80 rounded-lg" />
         <Skeleton className="h-48 rounded-xl" />
