@@ -394,6 +394,12 @@
       "media": "Media"
     },
     "error": "Couldn't load the numbers",
-    "retry": "Retry"
+    "retry": "Retry",
+    "campaigns": {
+      "title": "Campaigns",
+      "all": "All campaigns →",
+      "none": "Nothing sending or scheduled right now.",
+      "new": "New campaign"
+    }
   }
 }

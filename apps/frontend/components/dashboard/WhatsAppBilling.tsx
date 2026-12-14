@@ -9,6 +9,7 @@ import { billingAccountsUrl, paymentMethodsUrl, type SendingStatus } from '@/lib
 import { useWhatsAppConnection } from '@/components/whatsapp/WhatsAppConnectProvider';
 import { BRAND } from '@/components/neon/primitives';
 import { useRefreshNonce } from './data';
+import CampaignsLive from './CampaignsLive';
 import { WhatsAppFees, NumberHealth, type FeeLine, type HealthCheck, type Quality } from './NeonWidgets';
 
 interface Usage {
@@ -106,6 +107,7 @@ export default function WhatsAppBilling({ phone = false }: { phone?: boolean }) 
         runChecks={runChecks}
         style={phone ? { flex: 'none', alignSelf: 'stretch' } : undefined}
       />
+      {!phone && <CampaignsLive />}
     </section>
   );
 }

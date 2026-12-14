@@ -321,6 +321,69 @@ function BotTestPanel({ conversationId }: { conversationId: string }) {
   );
 }
 
+const PANEL_KEY = 'chat-details-width';
+const PANEL_DEFAULT = 360;
+const clampPanel = (w: number) => Math.round(Math.min(560, Math.max(300, w)));
+const PANEL_EASE = [0.16, 1, 0.3, 1] as const;
+
+/** phone: full screen · overlay: floats over the chat · docked: sits beside it (1440px+). */
+function usePanelMode(): 'phone' | 'overlay' | 'docked' {
+  const [mode, setMode] = useState<'phone' | 'overlay' | 'docked'>('overlay');
+  useEffect(() => {
+    const dock = window.matchMedia('(min-width: 1440px)'), wide = window.matchMedia('(min-width: 640px)');
+    const read = () => setMode(dock.matches ? 'docked' : wide.matches ? 'overlay' : 'phone');
+    read();
+    dock.addEventListener('change', read); wide.addEventListener('change', read);
+    return () => { dock.removeEventListener('change', read); wide.removeEventListener('change', read); };
+  }, []);
+  return mode;
+}
+
+/** The drag edge on the panel's chat side. Drag to resize, double-click to reset, arrows for keyboard. */
+function PanelResizer({ width, isRTL, onResize, onResizing, label }: {
+  width: number; isRTL: boolean; onResize: (w: number, save?: boolean) => void; onResizing: (on: boolean) => void; label: string;
+}) {
+  const [active, setActive] = useState(false);
+  const start = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const x0 = e.clientX, w0 = width;
+    const el = e.currentTarget;
+    el.setPointerCapture(e.pointerId);
+    setActive(true); onResizing(true);
+    const at = (x: number) => clampPanel(w0 + (isRTL ? x - x0 : x0 - x));
+    const move = (ev: PointerEvent) => onResize(at(ev.clientX));
+    const up = (ev: PointerEvent) => {
+      onResize(at(ev.clientX), true);
+      setActive(false); onResizing(false);
+      el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
+    };
+    el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  };
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={label}
+      aria-valuemin={300}
+      aria-valuemax={560}
+      aria-valuenow={width}
+      tabIndex={0}
+      onPointerDown={start}
+      onDoubleClick={() => onResize(PANEL_DEFAULT, true)}
+      onKeyDown={(e) => {
+        const grow = isRTL ? 'ArrowRight' : 'ArrowLeft', shrink = isRTL ? 'ArrowLeft' : 'ArrowRight';
+        if (e.key === grow || e.key === shrink) { e.preventDefault(); onResize(clampPanel(width + (e.key === grow ? 24 : -24)), true); }
+      }}
+      className="group absolute inset-y-0 start-0 z-20 hidden w-3 cursor-col-resize touch-none select-none outline-none sm:block"
+    >
+      <span
+        aria-hidden="true"
+        className={`absolute start-1 top-1/2 h-12 w-1 -translate-y-1/2 rounded-full transition-all duration-200 group-hover:h-16 group-hover:bg-brand/70 group-focus-visible:bg-brand ${active ? 'h-20 bg-brand' : 'bg-line'}`}
+      />
+    </div>
+  );
+}
+
 export default function ChatWindow({ conversationId, recipientContacts = [], onContactSaved, onConversationNotFound, onBack, onDeleted }: ChatWindowProps) {
   const { t, i18n } = useTranslation(['chat', 'common', 'templates']);
   const chatLocale = localeFor(i18n.language);
@@ -367,6 +430,13 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
   // Default the details panel open only where it docks inline (2xl+). On smaller
   // screens it overlays the chat, so start closed to avoid covering it on load.
   const [showRightPanel, setShowRightPanel] = useState(false);
+  const panelMode = usePanelMode();
+  const [panelW, setPanelW] = useState(PANEL_DEFAULT);
+  const [resizing, setResizing] = useState(false);
+  useEffect(() => {
+    const saved = Number(localStorage.getItem(PANEL_KEY));
+    if (saved) setPanelW(clampPanel(saved));
+  }, []);
   const [isAssigning, setIsAssigning] = useState(false);
   const [peerTyping, setPeerTyping] = useState(false);
   const [replyTo, setReplyTo] = useState<{ id: string; body: string; fromMe: boolean } | null>(null);
@@ -2132,19 +2202,33 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
             {/* Overlay below the width where the panel can dock beside the chat */}
             <motion.div
               key="details-backdrop"
-              className="absolute inset-0 z-40 bg-[rgb(8_12_10/0.3)] min-[1440px]:hidden"
-              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              className="absolute inset-0 z-40 bg-[rgb(8_12_10/0.3)] backdrop-blur-[2px] min-[1440px]:hidden"
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}
               onClick={() => setShowRightPanel(false)}
               aria-hidden="true"
             />
             <motion.aside
               key="details-panel"
-              initial={{ x: isRTL ? '-100%' : '100%', opacity: 0.6 }}
-              animate={{ x: 0, opacity: 1 }}
-              exit={{ x: isRTL ? '-100%' : '100%', opacity: 0.6 }}
-              transition={{ type: 'spring', stiffness: 420, damping: 42 }}
-              className="absolute inset-y-0 end-0 z-50 flex w-full flex-col bg-surface pb-safe pt-safe sm:w-[min(92vw,360px)] sm:border-s sm:border-line sm:shadow-pop min-[1440px]:relative min-[1440px]:z-0 min-[1440px]:w-[340px] min-[1440px]:shadow-none"
+              initial={panelMode === 'docked' ? { width: 0, opacity: 0 } : { x: isRTL ? '-104%' : '104%', opacity: 0.4 }}
+              animate={panelMode === 'docked' ? { width: panelW + 16, opacity: 1 } : { x: 0, opacity: 1 }}
+              exit={panelMode === 'docked' ? { width: 0, opacity: 0 } : { x: isRTL ? '-104%' : '104%', opacity: 0.4 }}
+              transition={resizing ? { duration: 0 } : { duration: 0.42, ease: PANEL_EASE }}
+              style={panelMode === 'overlay' ? { width: `min(92vw, ${panelW}px)` } : undefined}
+              className="absolute inset-y-0 end-0 z-50 flex w-full flex-col pb-safe pt-safe max-sm:bg-surface sm:inset-y-2 sm:end-2 sm:pb-0 sm:pt-0 min-[1440px]:relative min-[1440px]:inset-auto min-[1440px]:end-auto min-[1440px]:z-0 min-[1440px]:shrink-0 min-[1440px]:overflow-hidden min-[1440px]:py-2 min-[1440px]:pe-2"
             >
+              <div
+                className="relative flex h-full min-h-0 flex-col sm:overflow-hidden sm:rounded-[22px] sm:border sm:border-line sm:bg-surface sm:shadow-pop min-[1440px]:shadow-[0_18px_40px_-24px_rgb(0_0_0/0.55)]"
+                style={panelMode === 'docked' ? { width: panelW } : undefined}
+              >
+              {panelMode !== 'phone' && (
+                <PanelResizer
+                  width={panelW}
+                  isRTL={isRTL}
+                  label={t('details.conversationDetails')}
+                  onResizing={setResizing}
+                  onResize={(w, save) => { setPanelW(w); if (save) localStorage.setItem(PANEL_KEY, String(w)); }}
+                />
+              )}
               {showInteractiveSidebar ? (
                 <div className="flex h-full flex-col overflow-hidden">
                   <InteractiveSidebar
@@ -2374,6 +2458,7 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
                   )}
                 </>
               )}
+              </div>
             </motion.aside>
           </>
         )}
