@@ -21,6 +21,7 @@ import enAutomations from '../locales/en/automations.json';
 import enLeads from '../locales/en/leads.json';
 import enAiConfig from '../locales/en/aiconfig.json';
 import enWhatsApp from '../locales/en/whatsapp.json';
+import enIntegrations from '../locales/en/integrations.json';
 
 // ── Arabic translations ───────────────────────────────────────────────────────
 import arCommon from '../locales/ar/common.json';
@@ -42,6 +43,7 @@ import arAutomations from '../locales/ar/automations.json';
 import arLeads from '../locales/ar/leads.json';
 import arAiConfig from '../locales/ar/aiconfig.json';
 import arWhatsApp from '../locales/ar/whatsapp.json';
+import arIntegrations from '../locales/ar/integrations.json';
 
 export type Language = 'en' | 'ar';
 export const SUPPORTED_LANGUAGES: Language[] = ['en', 'ar'];
@@ -65,7 +67,7 @@ if (!i18n.isInitialized) {
     ns: [
       'common', 'auth', 'dashboard', 'chat', 'contacts',
       'templates', 'broadcasts', 'settings', 'sidebar',
-      'errors', 'validation', 'notifications', 'deals', 'tasks', 'admin', 'automations', 'leads', 'aiconfig', 'whatsapp',
+      'errors', 'validation', 'notifications', 'deals', 'tasks', 'admin', 'automations', 'leads', 'aiconfig', 'whatsapp', 'integrations',
     ],
     resources: {
       en: {
@@ -88,6 +90,7 @@ if (!i18n.isInitialized) {
         leads: enLeads,
         aiconfig: enAiConfig,
         whatsapp: enWhatsApp,
+        integrations: enIntegrations,
       },
       ar: {
         common: arCommon,
@@ -109,6 +112,7 @@ if (!i18n.isInitialized) {
         leads: arLeads,
         aiconfig: arAiConfig,
         whatsapp: arWhatsApp,
+        integrations: arIntegrations,
       },
     },
     interpolation: { escapeValue: false },

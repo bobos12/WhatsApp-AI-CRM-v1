@@ -7,6 +7,7 @@ import { Readable } from 'stream';
 import { z } from 'zod';
 import { authMiddleware, checkPermission } from '../../auth/auth.middleware';
 import { prisma } from '../../lib/prisma';
+import { automationOnTagAdded } from '../../integrations/automations/hooks';
 import { HttpError, type AuthActor } from '../../auth/authorize';
 import { validateBody } from '../validate';
 import { AUDIENCE_OPERATORS } from '../../broadcasts/audience';
@@ -331,6 +332,7 @@ router.post('/', checkPermission('create', 'contacts'), validateBody(contactSche
         data: tagIds.map((tagId: string) => ({ contactId: contact.id, tagId })),
         skipDuplicates: true,
       });
+      for (const tagId of tagIds) automationOnTagAdded(contact.id, tagId);
     }
 
     res.json(contact);

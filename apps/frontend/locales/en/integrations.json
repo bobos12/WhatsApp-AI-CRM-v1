@@ -1,0 +1,561 @@
+{
+  "title": "Integrations",
+  "subtitle": "Every lead from every channel lands in Neon, and automations act on it instantly.",
+  "tabs": {
+    "integrations": "Integrations",
+    "automations": "Automations"
+  },
+  "sections": {
+    "connected": "Your lead sources",
+    "google": "Google account",
+    "add": "Add a lead source",
+    "soon": "Coming next"
+  },
+  "status": {
+    "CONNECTED": "Connected",
+    "NEEDS_ATTENTION": "Needs attention",
+    "DISCONNECTED": "Disconnected"
+  },
+  "leads": "leads",
+  "speed": {
+    "instant": "Instant",
+    "every": "Every {{count}} minutes",
+    "everyOne": "Every minute"
+  },
+  "meta": {
+    "noLeads": "No leads yet",
+    "synced": "Synced {{time}}",
+    "never": "Not synced yet"
+  },
+  "linked": "Linked",
+  "connect": "Connect",
+  "addFile": "Add file",
+  "reconnect": "Reconnect",
+  "sourceSettings": "Source settings",
+  "emptyConnected": "No sources connected yet. Pick one below and every lead from it lands in Neon automatically.",
+  "notManager": "Only a manager can connect or change sources.",
+  "nextUpdate": "This source arrives in the next update.",
+  "google": {
+    "signedIn": "Signed in with Google. Reads only the files you pick in Neon.",
+    "notConnected": "No Google account connected",
+    "notConnectedSub": "Connect it once to pick sheets and forms from it.",
+    "connect": "Connect Google",
+    "check": "Check connection",
+    "checking": "Checking…",
+    "disconnect": "Disconnect Google",
+    "disconnectConfirm": "Disconnecting Google pauses every linked sheet until you reconnect. Continue?",
+    "ok": "Connection is healthy",
+    "needsReconnect": "The connection expired. Reconnect so your sheets keep working.",
+    "notConfigured": "Google sign-in is not enabled on the server yet.",
+    "connected": "Google account connected",
+    "cancelled": "Sign-in cancelled",
+    "error": "Could not connect Google. Please try again.",
+    "missingScope": "File access was not granted. Reconnect and allow access to files."
+  },
+  "catalog": {
+    "META_LEAD_ADS": {
+      "name": "Meta Lead Ads",
+      "desc": "Facebook and Instagram instant forms, in real time, with campaign, ad set and ad."
+    },
+    "GOOGLE_SHEETS": {
+      "name": "Google Sheets",
+      "desc": "Any sheet with one lead per row. New rows arrive automatically."
+    },
+    "GOOGLE_FORMS": {
+      "name": "Google Forms",
+      "desc": "Through the form's response sheet, every response becomes a lead."
+    },
+    "GOOGLE_ADS": {
+      "name": "Google Ads lead forms",
+      "desc": "Lead form assets on Search, YouTube and Discovery, sent straight here."
+    },
+    "WEBSITE_FORM": {
+      "name": "Website form",
+      "desc": "Your site's contact and landing-page forms, with the campaign from the page link."
+    },
+    "TIKTOK": {
+      "name": "TikTok Lead Generation",
+      "desc": "Leads from your TikTok instant forms, through Zapier."
+    },
+    "ZAPIER": {
+      "name": "Zapier",
+      "desc": "Connect 6,000+ apps with a single webhook URL."
+    },
+    "MAKE": {
+      "name": "Make",
+      "desc": "Send leads from any Make scenario with one HTTP module."
+    },
+    "CRM_API": {
+      "name": "Another CRM",
+      "desc": "Two-way sync of leads, statuses and notes between Neon and your other system."
+    },
+    "WEBHOOK": {
+      "name": "Webhook / API",
+      "desc": "Any system that can send a web request, as JSON or form data."
+    }
+  },
+  "soon": {
+    "email": {
+      "name": "Email inbox",
+      "desc": "Leads from incoming emails."
+    },
+    "salla": {
+      "name": "Salla",
+      "desc": "Your store's customers and orders."
+    },
+    "zid": {
+      "name": "Zid",
+      "desc": "Your store's customers and orders."
+    }
+  },
+  "sheets": {
+    "title": "Connect Google Sheets",
+    "titleForms": "Connect Google Forms",
+    "subtitle": "Takes less than a minute",
+    "close": "Close",
+    "steps": {
+      "account": "Account",
+      "file": "File",
+      "columns": "Columns",
+      "actions": "Actions"
+    },
+    "account": {
+      "title": "Google account",
+      "linked": "Your account is already connected, no need to sign in again. Neon only reads the file you pick.",
+      "linkedBadge": "Connected · picked files only",
+      "other": "Use another account",
+      "needed": "Sign in with the Google account that has the sheet. We only ask for the files you pick and never see the rest of your Drive.",
+      "signIn": "Sign in with Google"
+    },
+    "file": {
+      "title": "Pick the file and sheet",
+      "titleForms": "Pick the form's response sheet",
+      "formsHint": "In Google Forms: Responses → the Sheets icon creates the response sheet. Then pick it here.",
+      "pick": "Pick a file from Google Drive",
+      "change": "Change file",
+      "fromDrive": "From Google Drive",
+      "rows": "{{count}} rows",
+      "sheet": "Sheet",
+      "import": "Import",
+      "newOnly": "New rows only",
+      "existingAndNew": "All current rows + new ones",
+      "pickerNotReady": "The Google file picker is not enabled on the server yet.",
+      "loading": "Reading the file…"
+    },
+    "columns": {
+      "title": "Match the columns",
+      "sub": "We matched the sheet's columns to Neon fields automatically. Change any of them if needed.",
+      "example": "e.g. {{value}}",
+      "auto": "Matched automatically",
+      "ignore": "Ignore this column",
+      "custom": "Custom field: {{label}}",
+      "info": "Rows without a phone number are skipped, and repeated numbers merge into the existing contact.",
+      "needPhone": "Choose the column that holds the phone number.",
+      "targets": {
+        "phone": "Phone number",
+        "name": "Name",
+        "first_name": "First name",
+        "last_name": "Last name",
+        "email": "Email",
+        "company": "Company",
+        "notes": "Notes",
+        "tags": "Tag",
+        "city": "City",
+        "campaign": "Campaign",
+        "consent": "Consent to contact",
+        "country_code": "Country code"
+      }
+    },
+    "actions": {
+      "title": "What happens to a new lead?",
+      "contact": "Add as a contact and lead",
+      "contactSub": "Tagged “{{source}}” with the file name as its source.",
+      "welcome": "Send a WhatsApp welcome template",
+      "welcomeSub": "Reaches the lead within a minute of the row being added.",
+      "noTemplates": "No Meta-approved templates yet.",
+      "assign": "Assign to the team automatically",
+      "assignSub": "Round-robin between available team members.",
+      "sync": "Sync status back to the sheet",
+      "syncSub": "We write the lead's status and owner into new columns in the same sheet.",
+      "consent": "Skip leads who did not agree to be contacted",
+      "consentSub": "Needs a column matched to “Consent to contact”."
+    },
+    "done": {
+      "title": "Connected",
+      "sub": "From now on every new row in <b>{{name}}</b> shows up in Neon within {{minutes}} minutes.",
+      "importing": "Importing current leads",
+      "imported": "Current leads imported"
+    },
+    "back": "Back",
+    "next": "Continue",
+    "connectSheet": "Connect sheet",
+    "finish": "Done"
+  },
+  "details": {
+    "speed": "Speed",
+    "leads": "Leads",
+    "lastSync": "Last sync",
+    "syncNow": "Sync now",
+    "synced": "Synced · {{count}} new",
+    "activity": "Activity",
+    "noActivity": "No leads have arrived yet.",
+    "outcome": {
+      "PROCESSED": "Added",
+      "SKIPPED": "Skipped",
+      "FAILED": "Failed",
+      "PENDING": "Waiting",
+      "PROCESSING": "Processing"
+    },
+    "newContact": "New contact",
+    "merged": "Merged into existing contact",
+    "retry": "Retry",
+    "instant": "Instant delivery (optional)",
+    "instantSub": "Instead of waiting up to 5 minutes: paste this script once in the sheet (Extensions → Apps Script), then run installNeon and allow it.",
+    "copyScript": "Copy script",
+    "copied": "Copied",
+    "writeBack": "Sync status back to the sheet",
+    "consent": "Skip leads who did not agree to be contacted",
+    "disconnect": "Disconnect source",
+    "disconnectConfirm": "Leads stop arriving from this source. Existing leads stay. Continue?",
+    "disconnected": "Source disconnected",
+    "saved": "Saved"
+  },
+  "errors": {
+    "TOKEN_EXPIRED": "The Google connection expired. Reconnect it.",
+    "FILE_NOT_SHARED": "The file is no longer shared with your account. Pick it again.",
+    "FILE_NOT_FOUND": "The file or sheet no longer exists.",
+    "PROVIDER_ERROR": "Temporary Google error. Try again shortly.",
+    "RATE_LIMITED": "Google asked us to slow down. Try again in a minute.",
+    "GOOGLE_NOT_CONNECTED": "Connect a Google account first.",
+    "GOOGLE_NOT_CONFIGURED": "Google sign-in is not enabled on the server yet.",
+    "PHONE_COLUMN_REQUIRED": "Choose the column that holds the phone number.",
+    "HEADERS_CHANGED": "The sheet columns changed. Review the mapping."
+  },
+  "auto": {
+    "arrow": "→",
+    "intro": "Every automation: <b>when</b> something happens → <b>do</b> steps automatically.",
+    "new": "New automation",
+    "notManager": "Only a manager can create or change automations.",
+    "empty": "No automations yet. Start from a template below or create your own.",
+    "running": "Running",
+    "paused": "Paused",
+    "runs_one": "{{count}} run",
+    "runs_other": "{{count}} runs",
+    "lastRun": "last {{time}}",
+    "waiting_one": "{{count}} waiting",
+    "waiting_other": "{{count}} waiting",
+    "failed7d_one": "{{count}} run failed this week",
+    "failed7d_other": "{{count}} runs failed this week",
+    "edit": "Edit automation",
+    "toggle": "Turn automation on or off",
+    "whenChip": "When: {{trigger}}",
+    "recipesTitle": "Start from a template",
+    "units": {
+      "minutes_one": "{{count}} minute",
+      "minutes_other": "{{count}} minutes",
+      "hours_one": "{{count}} hour",
+      "hours_other": "{{count}} hours",
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days"
+    },
+    "trigger": {
+      "lead": {
+        "created": {
+          "label": "A new lead arrives",
+          "any": "A new lead from any source",
+          "from": "A new lead from {{source}}",
+          "row": "A new row in {{source}}",
+          "fromMany": "A new lead from {{count}} sources"
+        },
+        "status_changed": {
+          "label": "A lead's status changes",
+          "any": "A lead's status changes",
+          "to": "Lead status becomes {{status}}"
+        },
+        "score_reached": {
+          "label": "AI score reaches a number",
+          "sentence": "AI score {{min}} or higher"
+        }
+      },
+      "conversation": {
+        "no_reply": {
+          "label": "No reply for a while",
+          "sentence": "No reply within {{hours}} hours"
+        }
+      },
+      "tag": {
+        "added": {
+          "label": "A tag is added",
+          "sentence": "Tag “{{tag}}” is added"
+        }
+      },
+      "message": {
+        "received": {
+          "label": "A message comes in",
+          "any": "A message comes in",
+          "first": "A customer's first message",
+          "keyword": "A message contains “{{keyword}}”"
+        }
+      }
+    },
+    "action": {
+      "send_template": {
+        "label": "Send a WhatsApp template",
+        "sentence": "Send template {{name}}"
+      },
+      "hand_to_ai": {
+        "label": "Hand the chat to the AI agent"
+      },
+      "assign": {
+        "label": "Assign the conversation",
+        "round_robin": "Assign round-robin",
+        "user": "Assign to {{name}}",
+        "team": "Assign to team {{name}}"
+      },
+      "add_tag": {
+        "label": "Add a tag",
+        "sentence": "Add tag “{{tag}}”"
+      },
+      "set_status": {
+        "label": "Change the lead status",
+        "sentence": "Move to “{{status}}”"
+      },
+      "create_task": {
+        "label": "Create a task",
+        "sentence": "Task: {{title}}"
+      },
+      "notify": {
+        "label": "Notify someone",
+        "owner": "Notify the owner",
+        "managers": "Notify managers",
+        "user": "Notify {{name}}"
+      },
+      "update_sheet_row": {
+        "label": "Update the row in Google Sheets"
+      },
+      "append_sheet_row": {
+        "label": "Add a row in Google Sheets",
+        "sentence": "Add a row in {{name}}"
+      },
+      "wait": {
+        "label": "Wait",
+        "sentence": "Wait {{d}}"
+      }
+    },
+    "cond": {
+      "has_tag": {
+        "label": "Has a tag",
+        "sentence": "Has tag “{{tag}}”"
+      },
+      "not_tag": {
+        "label": "Doesn't have a tag",
+        "sentence": "Doesn't have tag “{{tag}}”"
+      },
+      "status_is": {
+        "label": "Lead status is",
+        "sentence": "Status is {{status}}"
+      },
+      "score_gte": {
+        "label": "AI score at least",
+        "sentence": "AI score {{min}} or higher"
+      },
+      "source_is": {
+        "label": "Came from a source",
+        "sentence": "From {{source}}"
+      },
+      "has_consent": {
+        "label": "Agreed to be contacted",
+        "sub": "Recorded consent and has not opted out of marketing."
+      },
+      "field": {
+        "label": "Field rule",
+        "sentence": "{{key}} {{op}} {{value}}",
+        "ops": {
+          "equals": "is",
+          "contains": "contains",
+          "exists": "is filled",
+          "not_exists": "is empty"
+        }
+      }
+    },
+    "builder": {
+      "titleNew": "New automation",
+      "titleEdit": "Edit automation",
+      "sub": "When something happens → do steps automatically",
+      "name": "Name",
+      "when": "When",
+      "onlyIf": "Only if",
+      "then": "Do",
+      "addCondition": "Add a condition (optional)",
+      "addStep": "Add a step",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "remove": "Remove",
+      "source": "Source",
+      "anySource": "Any source",
+      "anyOf": "Any {{what}}",
+      "pickSource": "Pick a source",
+      "becomes": "Becomes",
+      "anyStatus": "Any status",
+      "minScore": "Minimum score (1–100)",
+      "silentHours": "Hours without a reply",
+      "tag": "Tag",
+      "tagPh": "e.g. VIP",
+      "keyword": "Contains the word (optional)",
+      "keywordPh": "e.g. price",
+      "firstOnly": "Only the customer's first message",
+      "template": "Template",
+      "pickTemplate": "Pick a template",
+      "notApproved": "not approved yet",
+      "noTemplates": "No WhatsApp templates yet. Create one in Templates and submit it to Meta.",
+      "templatePending": "This template is waiting for Meta approval. Sends wait until it is approved.",
+      "templateRejected": "Meta rejected this template: {{reason}}",
+      "slot": "Value for {{slot}}",
+      "fallbackName": "dear customer",
+      "tokensHint": "Use name, first_name, phone, email, company or any sheet column. Add a fallback after | so the value is never empty, e.g. {{example}}",
+      "requireConsent": "Only send to leads who agreed to be contacted",
+      "whatsappOff": "WhatsApp Cloud API isn't connected, so template steps will wait until it is.",
+      "aiOff": "The AI agent is switched off in Chatbot settings, so this step will be skipped.",
+      "goal": "Goal for the agent (optional)",
+      "goalPh": "e.g. Book a call and ask about their budget",
+      "assignHow": "How",
+      "assignMode": {
+        "round_robin": "Round-robin across the team",
+        "user": "A specific person",
+        "team": "A team"
+      },
+      "person": "Person",
+      "pickPerson": "Pick a person",
+      "team": "Team",
+      "pickTeam": "Pick a team",
+      "taskTitle": "Task title",
+      "due": "Due in (hours)",
+      "taskFor": "For",
+      "who": {
+        "owner": "The conversation owner",
+        "managers": "All managers",
+        "user": "A specific person"
+      },
+      "notifyWho": "Who",
+      "message": "Message (optional)",
+      "updateSheetNote": "Writes the lead's status and owner into the sheet the lead came from.",
+      "sheet": "Sheet",
+      "pickSheet": "Pick a sheet",
+      "noSheets": "Connect a Google sheet on the Integrations tab first.",
+      "waitFor": "Wait for",
+      "unit": "Unit",
+      "units": {
+        "minutes": "Minutes",
+        "hours": "Hours",
+        "days": "Days"
+      },
+      "stopOnReply": "Stop if the customer replies",
+      "stopOnReplySub": "Waiting steps are cancelled as soon as the customer writes back.",
+      "save": "Save automation",
+      "create": "Turn on automation",
+      "saved": "Automation saved",
+      "created": "Automation is on",
+      "delete": "Delete automation",
+      "deleteConfirm": "Delete this automation? Runs that are waiting stop.",
+      "deleted": "Automation deleted",
+      "history": "Run history",
+      "noRuns": "It hasn't run yet.",
+      "waitingUntil": "Waiting until {{time}}"
+    },
+    "problems": {
+      "needStep": "Add at least one step.",
+      "needTemplate": "Pick a template for the WhatsApp step.",
+      "needTag": "Write the tag.",
+      "needTaskTitle": "Give the task a title.",
+      "needSheet": "Pick the sheet to add rows to.",
+      "needPerson": "Pick the person.",
+      "needTeam": "Pick the team.",
+      "needSource": "Pick the source."
+    },
+    "runStatus": {
+      "PENDING": "Queued",
+      "RUNNING": "Running",
+      "WAITING": "Waiting",
+      "COMPLETED": "Done",
+      "FAILED": "Failed",
+      "SKIPPED": "Skipped",
+      "CANCELLED": "Stopped"
+    },
+    "stepStatus": {
+      "ok": "done",
+      "skipped": "skipped",
+      "failed": "failed",
+      "sending": "sending",
+      "deferred": "will retry",
+      "uncertain": "unconfirmed",
+      "waiting": "waiting"
+    },
+    "codes": {
+      "ALREADY_ASSIGNED": "Already assigned",
+      "ALREADY_IN_STATUS": "Already in that status",
+      "ALREADY_SENT": "This template was sent recently",
+      "ALREADY_TAGGED": "Already has the tag",
+      "CHANNEL_RESTRICTED": "WhatsApp has restricted the number",
+      "CONTACT_GONE": "The contact was deleted",
+      "FIELD_INVALID": "A setting in this step is invalid",
+      "LIMIT_REACHED": "Daily messaging limit reached, will continue later",
+      "NOT_ON_WHATSAPP": "This number isn't on WhatsApp",
+      "NO_AGENTS": "No team members available",
+      "NO_CONSENT": "The lead hasn't agreed to be contacted",
+      "NO_SHEET": "The lead didn't come from a sheet",
+      "OPTED_OUT": "The customer opted out",
+      "PROCESSING_FAILED": "Something went wrong",
+      "RATE_LIMITED": "Slowed down to protect the number",
+      "SAME_SHEET": "Skipped: the lead came from this sheet",
+      "SEND_FAILED": "WhatsApp didn't accept the message",
+      "TEAM_GONE": "The team was deleted",
+      "TEMPLATE_MISSING": "The template was deleted",
+      "TEMPLATE_PENDING": "Waiting for Meta to approve the template",
+      "TEMPLATE_REJECTED": "Meta rejected the template",
+      "TEMPLATE_VALUE_MISSING": "A template value was empty",
+      "USER_GONE": "The person was removed",
+      "WHATSAPP_NOT_CONNECTED": "WhatsApp isn't connected",
+      "CUSTOMER_REPLIED": "Stopped: the customer replied"
+    },
+    "recipes": {
+      "sheet_welcome": {
+        "chip": "New sheet row → welcome + AI agent",
+        "name": "Instant welcome for Google Sheets leads"
+      },
+      "hot_lead": {
+        "chip": "AI score 90+ → task + notify",
+        "name": "Follow up hot leads",
+        "task": "Call this hot lead"
+      },
+      "status_sync": {
+        "chip": "Status change → update the sheet",
+        "name": "Sync status back to the sheet"
+      },
+      "no_reply": {
+        "chip": "No reply in 24h → reminder",
+        "name": "Reminder after 24 hours without a reply",
+        "tag": "Follow-up"
+      },
+      "meta_welcome": {
+        "chip": "New lead from Meta → welcome message",
+        "name": "Welcome Meta leads"
+      },
+      "reply_interested": {
+        "chip": "Customer replies → mark as warm",
+        "name": "Mark leads who reply as warm"
+      },
+      "deal_thanks": {
+        "chip": "Deal won → thank-you message",
+        "name": "Thank new customers"
+      },
+      "lead_to_sheet": {
+        "chip": "New lead → add a Google Sheets row",
+        "name": "Log every new lead in Google Sheets"
+      },
+      "tag_assign": {
+        "chip": "Tag added → assign to a team",
+        "name": "Assign by tag"
+      }
+    }
+  }
+}

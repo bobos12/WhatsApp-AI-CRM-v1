@@ -38,6 +38,15 @@ const TENANT_SCOPED_MODELS = new Set<string>([
   'LeadStatusEvent',
   'Notification',
   'Setting',
+  'IntegrationAccount',
+  'IntegrationSource',
+  'IngestEvent',
+  'IntegrationLog',
+  'Automation',
+  'AutomationRun',
+  'ApiKey',
+  'OutgoingWebhook',
+  'WebhookDelivery',
 ]);
 
 /** Operations that accept a `where` we can inject the tenant filter into. */

@@ -1,0 +1,585 @@
+{
+  "title": "التكاملات",
+  "subtitle": "كل عميل من كل قناة يصل مباشرة إلى Neon — وتعمل الأتمتة عليه فوراً.",
+  "tabs": {
+    "integrations": "التكاملات",
+    "automations": "الأتمتة"
+  },
+  "sections": {
+    "connected": "مصادر العملاء المتصلة",
+    "google": "حساب Google",
+    "add": "أضف مصدراً جديداً",
+    "soon": "قريباً"
+  },
+  "status": {
+    "CONNECTED": "متصل",
+    "NEEDS_ATTENTION": "يحتاج انتباه",
+    "DISCONNECTED": "مفصول"
+  },
+  "leads": "عميل",
+  "speed": {
+    "instant": "لحظي",
+    "every": "كل {{count}} دقائق",
+    "everyOne": "كل دقيقة"
+  },
+  "meta": {
+    "noLeads": "لا عملاء بعد",
+    "synced": "آخر مزامنة {{time}}",
+    "never": "لم تتم المزامنة بعد"
+  },
+  "linked": "مربوط",
+  "connect": "ربط",
+  "addFile": "إضافة ملف",
+  "reconnect": "إعادة الربط",
+  "sourceSettings": "إعدادات المصدر",
+  "emptyConnected": "لا مصادر متصلة بعد. اختر مصدراً بالأسفل وسيصل كل عميل منه إلى Neon تلقائياً.",
+  "notManager": "يمكن للمدير فقط ربط المصادر أو تغييرها.",
+  "nextUpdate": "هذا المصدر يصل في التحديث القادم.",
+  "google": {
+    "signedIn": "مسجّل الدخول عبر Google. يقرأ فقط الملفات التي تختارها في Neon.",
+    "notConnected": "لم يُربط حساب Google بعد",
+    "notConnectedSub": "اربطه مرة واحدة لتختار منه الأوراق والنماذج.",
+    "connect": "ربط حساب Google",
+    "check": "فحص الاتصال",
+    "checking": "جارٍ الفحص…",
+    "disconnect": "فصل Google",
+    "disconnectConfirm": "فصل Google يوقف كل الأوراق المربوطة حتى تعيد الربط. متأكد؟",
+    "ok": "الاتصال سليم",
+    "needsReconnect": "انتهت صلاحية الربط. أعد الربط لتعود الأوراق للعمل.",
+    "notConfigured": "ربط Google غير مفعّل على الخادم بعد.",
+    "connected": "تم ربط حساب Google",
+    "cancelled": "تم إلغاء تسجيل الدخول",
+    "error": "تعذّر ربط حساب Google. حاول مرة أخرى.",
+    "missingScope": "لم تُمنح صلاحية الملفات. أعد الربط ووافق على الوصول للملفات."
+  },
+  "catalog": {
+    "META_LEAD_ADS": {
+      "name": "Meta Lead Ads",
+      "desc": "نماذج فيسبوك وإنستغرام الفورية لحظياً، مع اسم الحملة والمجموعة والإعلان."
+    },
+    "GOOGLE_SHEETS": {
+      "name": "Google Sheets",
+      "desc": "أي ورقة فيها عميل في كل صف. الصفوف الجديدة تصل تلقائياً."
+    },
+    "GOOGLE_FORMS": {
+      "name": "Google Forms",
+      "desc": "عبر ورقة الردود، كل رد على النموذج يصبح عميلاً."
+    },
+    "GOOGLE_ADS": {
+      "name": "Google Ads lead forms",
+      "desc": "نماذج العملاء في البحث ويوتيوب وDiscovery تصل مباشرة."
+    },
+    "WEBSITE_FORM": {
+      "name": "نموذج الموقع",
+      "desc": "نماذج التواصل وصفحات الهبوط في موقعك، مع الحملة من رابط الصفحة."
+    },
+    "TIKTOK": {
+      "name": "TikTok Lead Generation",
+      "desc": "عملاء نماذج تيك توك الفورية عبر Zapier."
+    },
+    "ZAPIER": {
+      "name": "Zapier",
+      "desc": "اربط أكثر من 6,000 تطبيق عبر رابط Webhook واحد."
+    },
+    "MAKE": {
+      "name": "Make",
+      "desc": "أرسل العملاء من أي سيناريو في Make بوحدة HTTP واحدة."
+    },
+    "CRM_API": {
+      "name": "نظام CRM آخر",
+      "desc": "مزامنة في الاتجاهين: العملاء والحالات والملاحظات بين Neon ونظامك الآخر."
+    },
+    "WEBHOOK": {
+      "name": "Webhook / API",
+      "desc": "أي نظام يرسل طلب ويب بصيغة JSON أو نموذج."
+    }
+  },
+  "soon": {
+    "email": {
+      "name": "صندوق البريد",
+      "desc": "العملاء من رسائل البريد الواردة."
+    },
+    "salla": {
+      "name": "سلة",
+      "desc": "عملاء متجرك وطلباتهم."
+    },
+    "zid": {
+      "name": "زد",
+      "desc": "عملاء متجرك وطلباتهم."
+    }
+  },
+  "sheets": {
+    "title": "ربط Google Sheets",
+    "titleForms": "ربط Google Forms",
+    "subtitle": "يستغرق أقل من دقيقة",
+    "close": "إغلاق",
+    "steps": {
+      "account": "الحساب",
+      "file": "الملف",
+      "columns": "الأعمدة",
+      "actions": "الإجراءات"
+    },
+    "account": {
+      "title": "حساب Google",
+      "linked": "حسابك مربوط مسبقاً، لا حاجة لتسجيل الدخول مرة أخرى. Neon يقرأ فقط الملف الذي ستختاره.",
+      "linkedBadge": "متصل · صلاحية الملفات المختارة فقط",
+      "other": "استخدام حساب آخر",
+      "needed": "سجّل الدخول بحساب Google الذي فيه الورقة. نطلب صلاحية الملفات التي تختارها فقط، ولا نرى بقية ملفاتك.",
+      "signIn": "تسجيل الدخول عبر Google"
+    },
+    "file": {
+      "title": "اختر الملف والورقة",
+      "titleForms": "اختر ورقة ردود النموذج",
+      "formsHint": "من Google Forms: الردود ← أيقونة Sheets لإنشاء ورقة الردود، ثم اخترها هنا.",
+      "pick": "اختر ملفاً من Google Drive",
+      "change": "تغيير الملف",
+      "fromDrive": "من Google Drive",
+      "rows": "{{count}} صفاً",
+      "sheet": "الورقة",
+      "import": "الاستيراد",
+      "newOnly": "الصفوف الجديدة فقط",
+      "existingAndNew": "كل الصفوف الحالية + الجديدة",
+      "pickerNotReady": "منتقي ملفات Google غير مفعّل على الخادم بعد.",
+      "loading": "جارٍ قراءة الملف…"
+    },
+    "columns": {
+      "title": "طابِق الأعمدة",
+      "sub": "طابقنا أعمدة الورقة مع حقول Neon تلقائياً. غيّر أي حقل إن احتجت.",
+      "example": "مثال: {{value}}",
+      "auto": "تمت المطابقة تلقائياً",
+      "ignore": "تجاهل هذا العمود",
+      "custom": "حقل مخصص: {{label}}",
+      "info": "الصفوف بدون رقم جوال تُتخطّى، والأرقام المكررة تُدمج مع جهة الاتصال الموجودة.",
+      "needPhone": "اختر العمود الذي فيه رقم الجوال.",
+      "targets": {
+        "phone": "رقم الجوال",
+        "name": "الاسم",
+        "first_name": "الاسم الأول",
+        "last_name": "اسم العائلة",
+        "email": "البريد الإلكتروني",
+        "company": "الشركة",
+        "notes": "ملاحظات",
+        "tags": "وسم",
+        "city": "المدينة",
+        "campaign": "الحملة",
+        "consent": "الموافقة على التواصل",
+        "country_code": "رمز الدولة"
+      }
+    },
+    "actions": {
+      "title": "ماذا يحدث عند وصول عميل جديد؟",
+      "contact": "إضافة كجهة اتصال وعميل محتمل",
+      "contactSub": "مع وسم «{{source}}» واسم الملف كمصدر.",
+      "welcome": "إرسال قالب ترحيب على واتساب",
+      "welcomeSub": "يصل للعميل خلال دقيقة من إضافته للورقة.",
+      "noTemplates": "لا توجد قوالب معتمدة من Meta بعد.",
+      "assign": "إسناد تلقائي للفريق",
+      "assignSub": "بالتناوب بين أعضاء الفريق المتاحين.",
+      "sync": "مزامنة الحالة إلى الورقة",
+      "syncSub": "نكتب حالة العميل ومسؤوله في عمود جديد داخل نفس الورقة.",
+      "consent": "تخطّي من لم يوافق على التواصل",
+      "consentSub": "يتطلب عموداً مطابقاً لحقل «الموافقة على التواصل»."
+    },
+    "done": {
+      "title": "تم الربط بنجاح",
+      "sub": "من الآن كل صف جديد في <b>{{name}}</b> يظهر في Neon خلال {{minutes}} دقائق.",
+      "importing": "جارٍ استيراد العملاء الحاليين",
+      "imported": "تم استيراد العملاء الحاليين"
+    },
+    "back": "رجوع",
+    "next": "متابعة",
+    "connectSheet": "ربط الورقة",
+    "finish": "تم"
+  },
+  "details": {
+    "speed": "سرعة الوصول",
+    "leads": "العملاء",
+    "lastSync": "آخر مزامنة",
+    "syncNow": "مزامنة الآن",
+    "synced": "تمت المزامنة · {{count}} جديد",
+    "activity": "سجل النشاط",
+    "noActivity": "لم يصل أي عميل بعد.",
+    "outcome": {
+      "PROCESSED": "أُضيف",
+      "SKIPPED": "تُخطّي",
+      "FAILED": "فشل",
+      "PENDING": "في الانتظار",
+      "PROCESSING": "قيد المعالجة"
+    },
+    "newContact": "جهة اتصال جديدة",
+    "merged": "دُمج مع جهة موجودة",
+    "retry": "إعادة المحاولة",
+    "instant": "وصول فوري (اختياري)",
+    "instantSub": "بدل الانتظار حتى 5 دقائق: الصق هذا السكربت مرة واحدة في الورقة (الإضافات ← Apps Script)، ثم شغّل installNeon ووافق.",
+    "copyScript": "نسخ السكربت",
+    "copied": "تم النسخ",
+    "writeBack": "مزامنة الحالة إلى الورقة",
+    "consent": "تخطّي من لم يوافق على التواصل",
+    "disconnect": "فصل المصدر",
+    "disconnectConfirm": "يتوقف وصول العملاء من هذا المصدر. العملاء الحاليون يبقون. متأكد؟",
+    "disconnected": "تم فصل المصدر",
+    "saved": "تم الحفظ"
+  },
+  "errors": {
+    "TOKEN_EXPIRED": "انتهت صلاحية ربط Google. أعد الربط.",
+    "FILE_NOT_SHARED": "الملف لم يعد مشاركاً مع حسابك. اختره من جديد.",
+    "FILE_NOT_FOUND": "الملف أو الورقة لم تعد موجودة.",
+    "PROVIDER_ERROR": "خطأ مؤقت لدى Google. حاول بعد قليل.",
+    "RATE_LIMITED": "Google طلب التمهّل. حاول بعد دقيقة.",
+    "GOOGLE_NOT_CONNECTED": "اربط حساب Google أولاً.",
+    "GOOGLE_NOT_CONFIGURED": "ربط Google غير مفعّل على الخادم بعد.",
+    "PHONE_COLUMN_REQUIRED": "اختر العمود الذي فيه رقم الجوال.",
+    "HEADERS_CHANGED": "تغيّرت أعمدة الورقة، راجع المطابقة."
+  },
+  "auto": {
+    "arrow": "←",
+    "intro": "كل أتمتة: <b>عندما</b> يحدث شيء ← <b>نفّذ</b> خطوات تلقائياً.",
+    "new": "أتمتة جديدة",
+    "notManager": "فقط المدير يمكنه إنشاء الأتمتة أو تعديلها.",
+    "empty": "لا توجد أتمتة بعد. ابدأ من قالب جاهز بالأسفل أو أنشئ أتمتتك.",
+    "running": "تعمل الآن",
+    "paused": "متوقفة",
+    "runs_zero": "{{count}} تشغيل",
+    "runs_one": "تشغيل واحد",
+    "runs_two": "تشغيلان",
+    "runs_few": "{{count}} تشغيلات",
+    "runs_many": "{{count}} تشغيلاً",
+    "runs_other": "{{count}} تشغيل",
+    "lastRun": "آخر تشغيل {{time}}",
+    "waiting_zero": "{{count}} بالانتظار",
+    "waiting_one": "واحد بالانتظار",
+    "waiting_two": "اثنان بالانتظار",
+    "waiting_few": "{{count}} بالانتظار",
+    "waiting_many": "{{count}} بالانتظار",
+    "waiting_other": "{{count}} بالانتظار",
+    "failed7d_zero": "{{count}} فشل هذا الأسبوع",
+    "failed7d_one": "تشغيل واحد فشل هذا الأسبوع",
+    "failed7d_two": "تشغيلان فشلا هذا الأسبوع",
+    "failed7d_few": "{{count}} تشغيلات فشلت هذا الأسبوع",
+    "failed7d_many": "{{count}} تشغيلاً فشل هذا الأسبوع",
+    "failed7d_other": "{{count}} تشغيل فشل هذا الأسبوع",
+    "edit": "تعديل الأتمتة",
+    "toggle": "تشغيل الأتمتة أو إيقافها",
+    "whenChip": "عندما: {{trigger}}",
+    "recipesTitle": "ابدأ من قالب جاهز",
+    "units": {
+      "minutes_zero": "{{count}} دقيقة",
+      "minutes_one": "دقيقة",
+      "minutes_two": "دقيقتان",
+      "minutes_few": "{{count}} دقائق",
+      "minutes_many": "{{count}} دقيقة",
+      "minutes_other": "{{count}} دقيقة",
+      "hours_zero": "{{count}} ساعة",
+      "hours_one": "ساعة",
+      "hours_two": "ساعتان",
+      "hours_few": "{{count}} ساعات",
+      "hours_many": "{{count}} ساعة",
+      "hours_other": "{{count}} ساعة",
+      "days_zero": "{{count}} يوم",
+      "days_one": "يوم",
+      "days_two": "يومان",
+      "days_few": "{{count}} أيام",
+      "days_many": "{{count}} يوماً",
+      "days_other": "{{count}} يوم"
+    },
+    "trigger": {
+      "lead": {
+        "created": {
+          "label": "وصول عميل جديد",
+          "any": "عميل جديد من أي مصدر",
+          "from": "عميل جديد من {{source}}",
+          "row": "صف جديد في {{source}}",
+          "fromMany": "عميل جديد من {{count}} مصادر"
+        },
+        "status_changed": {
+          "label": "تغيّر حالة العميل",
+          "any": "تغيّر حالة العميل",
+          "to": "تصبح حالة العميل {{status}}"
+        },
+        "score_reached": {
+          "label": "وصول تقييم الذكاء الاصطناعي لرقم",
+          "sentence": "تقييم الذكاء الاصطناعي {{min}} أو أعلى"
+        }
+      },
+      "conversation": {
+        "no_reply": {
+          "label": "عدم الرد لفترة",
+          "sentence": "لا رد من العميل خلال {{hours}} ساعة"
+        }
+      },
+      "tag": {
+        "added": {
+          "label": "إضافة وسم",
+          "sentence": "إضافة وسم «{{tag}}»"
+        }
+      },
+      "message": {
+        "received": {
+          "label": "وصول رسالة",
+          "any": "وصول رسالة من العميل",
+          "first": "أول رسالة من العميل",
+          "keyword": "رسالة تحتوي «{{keyword}}»"
+        }
+      }
+    },
+    "action": {
+      "send_template": {
+        "label": "إرسال قالب واتساب",
+        "sentence": "إرسال قالب {{name}}"
+      },
+      "hand_to_ai": {
+        "label": "تسليم المحادثة للوكيل الذكي"
+      },
+      "assign": {
+        "label": "إسناد المحادثة",
+        "round_robin": "إسناد بالتناوب",
+        "user": "إسناد إلى {{name}}",
+        "team": "إسناد لفريق {{name}}"
+      },
+      "add_tag": {
+        "label": "إضافة وسم",
+        "sentence": "إضافة وسم «{{tag}}»"
+      },
+      "set_status": {
+        "label": "تغيير حالة العميل",
+        "sentence": "نقل إلى «{{status}}»"
+      },
+      "create_task": {
+        "label": "إنشاء مهمة",
+        "sentence": "مهمة: {{title}}"
+      },
+      "notify": {
+        "label": "تنبيه شخص",
+        "owner": "تنبيه المسؤول",
+        "managers": "تنبيه المدراء",
+        "user": "تنبيه {{name}}"
+      },
+      "update_sheet_row": {
+        "label": "تحديث الصف في Google Sheets"
+      },
+      "append_sheet_row": {
+        "label": "إضافة صف في Google Sheets",
+        "sentence": "إضافة صف في {{name}}"
+      },
+      "wait": {
+        "label": "انتظار",
+        "sentence": "انتظار {{d}}"
+      }
+    },
+    "cond": {
+      "has_tag": {
+        "label": "لديه وسم",
+        "sentence": "لديه وسم «{{tag}}»"
+      },
+      "not_tag": {
+        "label": "ليس لديه وسم",
+        "sentence": "ليس لديه وسم «{{tag}}»"
+      },
+      "status_is": {
+        "label": "حالة العميل",
+        "sentence": "الحالة {{status}}"
+      },
+      "score_gte": {
+        "label": "تقييم الذكاء الاصطناعي على الأقل",
+        "sentence": "التقييم {{min}} أو أعلى"
+      },
+      "source_is": {
+        "label": "جاء من مصدر",
+        "sentence": "من {{source}}"
+      },
+      "has_consent": {
+        "label": "وافق على التواصل",
+        "sub": "موافقة مسجّلة ولم يلغِ الاشتراك في الرسائل التسويقية."
+      },
+      "field": {
+        "label": "شرط على حقل",
+        "sentence": "{{key}} {{op}} {{value}}",
+        "ops": {
+          "equals": "يساوي",
+          "contains": "يحتوي",
+          "exists": "مُعبّأ",
+          "not_exists": "فارغ"
+        }
+      }
+    },
+    "builder": {
+      "titleNew": "أتمتة جديدة",
+      "titleEdit": "تعديل الأتمتة",
+      "sub": "عندما يحدث شيء ← نفّذ خطوات تلقائياً",
+      "name": "الاسم",
+      "when": "عندما",
+      "onlyIf": "فقط إذا",
+      "then": "نفّذ",
+      "addCondition": "إضافة شرط (اختياري)",
+      "addStep": "إضافة خطوة",
+      "moveUp": "تحريك للأعلى",
+      "moveDown": "تحريك للأسفل",
+      "remove": "حذف",
+      "source": "المصدر",
+      "anySource": "أي مصدر",
+      "anyOf": "أي {{what}}",
+      "pickSource": "اختر مصدراً",
+      "becomes": "تصبح",
+      "anyStatus": "أي حالة",
+      "minScore": "أقل تقييم (1–100)",
+      "silentHours": "ساعات بدون رد",
+      "tag": "الوسم",
+      "tagPh": "مثال: VIP",
+      "keyword": "تحتوي كلمة (اختياري)",
+      "keywordPh": "مثال: السعر",
+      "firstOnly": "أول رسالة من العميل فقط",
+      "template": "القالب",
+      "pickTemplate": "اختر قالباً",
+      "notApproved": "غير معتمد بعد",
+      "noTemplates": "لا توجد قوالب واتساب بعد. أنشئ قالباً من صفحة القوالب وأرسله لاعتماد Meta.",
+      "templatePending": "القالب بانتظار اعتماد Meta. الإرسال ينتظر حتى يُعتمد.",
+      "templateRejected": "رفضت Meta هذا القالب: {{reason}}",
+      "slot": "قيمة {{slot}}",
+      "fallbackName": "عميلنا",
+      "tokensHint": "استخدم name أو first_name أو phone أو email أو company أو أي عمود من الورقة. أضف قيمة بديلة بعد | حتى لا تكون فارغة، مثال: {{example}}",
+      "requireConsent": "الإرسال فقط لمن وافق على التواصل",
+      "whatsappOff": "واتساب Cloud API غير مربوط، لذلك ستنتظر خطوات القوالب حتى يُربط.",
+      "aiOff": "الوكيل الذكي متوقف في إعدادات الشات بوت، لذلك ستُتخطّى هذه الخطوة.",
+      "goal": "هدف الوكيل (اختياري)",
+      "goalPh": "مثال: احجز مكالمة واسأل عن الميزانية",
+      "assignHow": "الطريقة",
+      "assignMode": {
+        "round_robin": "بالتناوب بين أعضاء الفريق",
+        "user": "شخص محدد",
+        "team": "فريق"
+      },
+      "person": "الشخص",
+      "pickPerson": "اختر شخصاً",
+      "team": "الفريق",
+      "pickTeam": "اختر فريقاً",
+      "taskTitle": "عنوان المهمة",
+      "due": "الموعد بعد (ساعات)",
+      "taskFor": "لـ",
+      "who": {
+        "owner": "مسؤول المحادثة",
+        "managers": "كل المدراء",
+        "user": "شخص محدد"
+      },
+      "notifyWho": "من",
+      "message": "الرسالة (اختياري)",
+      "updateSheetNote": "نكتب حالة العميل ومسؤوله في الورقة التي جاء منها.",
+      "sheet": "الورقة",
+      "pickSheet": "اختر ورقة",
+      "noSheets": "اربط ورقة Google من تبويب التكاملات أولاً.",
+      "waitFor": "انتظر",
+      "unit": "الوحدة",
+      "units": {
+        "minutes": "دقائق",
+        "hours": "ساعات",
+        "days": "أيام"
+      },
+      "stopOnReply": "إيقاف إذا ردّ العميل",
+      "stopOnReplySub": "تُلغى خطوات الانتظار فور ردّ العميل.",
+      "save": "حفظ الأتمتة",
+      "create": "تشغيل الأتمتة",
+      "saved": "تم حفظ الأتمتة",
+      "created": "الأتمتة تعمل الآن",
+      "delete": "حذف الأتمتة",
+      "deleteConfirm": "حذف هذه الأتمتة؟ تتوقف التشغيلات المنتظرة.",
+      "deleted": "تم حذف الأتمتة",
+      "history": "سجل التشغيل",
+      "noRuns": "لم تعمل بعد.",
+      "waitingUntil": "بالانتظار حتى {{time}}"
+    },
+    "problems": {
+      "needStep": "أضف خطوة واحدة على الأقل.",
+      "needTemplate": "اختر قالباً لخطوة واتساب.",
+      "needTag": "اكتب الوسم.",
+      "needTaskTitle": "اكتب عنوان المهمة.",
+      "needSheet": "اختر الورقة التي تُضاف إليها الصفوف.",
+      "needPerson": "اختر الشخص.",
+      "needTeam": "اختر الفريق.",
+      "needSource": "اختر المصدر."
+    },
+    "runStatus": {
+      "PENDING": "في الطابور",
+      "RUNNING": "قيد التنفيذ",
+      "WAITING": "بالانتظار",
+      "COMPLETED": "تم",
+      "FAILED": "فشل",
+      "SKIPPED": "تم التخطّي",
+      "CANCELLED": "أُوقف"
+    },
+    "stepStatus": {
+      "ok": "تم",
+      "skipped": "تُخطّي",
+      "failed": "فشل",
+      "sending": "يُرسل",
+      "deferred": "ستُعاد المحاولة",
+      "uncertain": "غير مؤكد",
+      "waiting": "بالانتظار"
+    },
+    "codes": {
+      "ALREADY_ASSIGNED": "مُسند مسبقاً",
+      "ALREADY_IN_STATUS": "في هذه الحالة مسبقاً",
+      "ALREADY_SENT": "أُرسل هذا القالب مؤخراً",
+      "ALREADY_TAGGED": "لديه الوسم مسبقاً",
+      "CHANNEL_RESTRICTED": "واتساب قيّد الرقم",
+      "CONTACT_GONE": "جهة الاتصال حُذفت",
+      "FIELD_INVALID": "أحد إعدادات هذه الخطوة غير صالح",
+      "LIMIT_REACHED": "وصلنا حد الرسائل اليومي، نكمل لاحقاً",
+      "NOT_ON_WHATSAPP": "الرقم غير مسجّل في واتساب",
+      "NO_AGENTS": "لا يوجد أعضاء متاحون في الفريق",
+      "NO_CONSENT": "العميل لم يوافق على التواصل",
+      "NO_SHEET": "العميل لم يأتِ من ورقة",
+      "OPTED_OUT": "العميل ألغى الاشتراك",
+      "PROCESSING_FAILED": "حدث خطأ",
+      "RATE_LIMITED": "أبطأنا الإرسال لحماية الرقم",
+      "SAME_SHEET": "تُخطّي: العميل جاء من نفس الورقة",
+      "SEND_FAILED": "واتساب لم يقبل الرسالة",
+      "TEAM_GONE": "الفريق حُذف",
+      "TEMPLATE_MISSING": "القالب حُذف",
+      "TEMPLATE_PENDING": "بانتظار اعتماد Meta للقالب",
+      "TEMPLATE_REJECTED": "رفضت Meta القالب",
+      "TEMPLATE_VALUE_MISSING": "إحدى قيم القالب فارغة",
+      "USER_GONE": "الشخص أُزيل",
+      "WHATSAPP_NOT_CONNECTED": "واتساب غير مربوط",
+      "CUSTOMER_REPLIED": "أُوقفت: العميل ردّ"
+    },
+    "recipes": {
+      "sheet_welcome": {
+        "chip": "صف جديد في الورقة ← ترحيب + الوكيل الذكي",
+        "name": "ترحيب فوري بعملاء Google Sheets"
+      },
+      "hot_lead": {
+        "chip": "تقييم 90+ ← مهمة + تنبيه",
+        "name": "متابعة العميل الساخن",
+        "task": "اتصل بهذا العميل الساخن"
+      },
+      "status_sync": {
+        "chip": "تغيّر الحالة ← تحديث الورقة",
+        "name": "مزامنة الحالة إلى الورقة"
+      },
+      "no_reply": {
+        "chip": "لا رد خلال 24 ساعة ← تذكير",
+        "name": "تذكير بعد 24 ساعة بلا رد",
+        "tag": "متابعة"
+      },
+      "meta_welcome": {
+        "chip": "عميل جديد من Meta ← رسالة ترحيب",
+        "name": "ترحيب بعملاء Meta"
+      },
+      "reply_interested": {
+        "chip": "رد العميل ← نقل إلى «مهتم»",
+        "name": "نقل من يرد إلى «مهتم»"
+      },
+      "deal_thanks": {
+        "chip": "صفقة مغلقة ← رسالة شكر",
+        "name": "رسالة شكر للعملاء الجدد"
+      },
+      "lead_to_sheet": {
+        "chip": "عميل جديد ← إضافة صف في Google Sheets",
+        "name": "حفظ كل عميل جديد في Google Sheets"
+      },
+      "tag_assign": {
+        "chip": "وسم معيّن ← إسناد لفريق",
+        "name": "إسناد حسب الوسم"
+      }
+    }
+  }
+}

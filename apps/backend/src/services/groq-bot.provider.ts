@@ -31,11 +31,16 @@ export class GroqBotProvider implements AiBotProvider {
 
     // ── Single, deterministic prompt source. buildSystemPrompt honors the
     //    rawPromptOverride escape hatch internally. ─────────────────────────────
-    const systemPrompt = buildSystemPrompt(cfg, {
+    const basePrompt = buildSystemPrompt(cfg, {
       customerName: ctx.contactName,
       language: ctx.locale,
       isFirstMessage: ctx.isFirstMessage,
     });
+    // An automation's goal for this chat sits below every configured rule.
+    const goal = ctx.goal?.trim().slice(0, 600);
+    const systemPrompt = goal
+      ? `${basePrompt}\n\n## Goal for this conversation\nWork toward this goal while following every rule above. If a rule conflicts with it, the rule wins.\n${goal}`
+      : basePrompt;
 
     try {
       const { content } = await routeChat('bot', {

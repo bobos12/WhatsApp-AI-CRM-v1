@@ -27,6 +27,8 @@ const QUIET = [
   /^\/api\/conversations\/[^/]+\/(read|reply|interactive|messages\/)/,
   /^\/api\/conversations\/[^/]+\/bot\/(simulate|test)/,
   /^\/api\/whatsapp\/meta-webhook/,
+  // Ingestion announces contacts/leads/integrations itself once a lead is processed.
+  /^\/api\/hooks\//,
 ];
 
 export function liveChanges(req: Request, res: Response, next: NextFunction) {

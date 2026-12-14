@@ -18,6 +18,8 @@ export interface ConversationContext {
   locale?: string;
   /** True when this is the customer's first inbound message (drives the welcome). */
   isFirstMessage?: boolean;
+  /** Goal an automation set for this chat; added under the bot's rules. */
+  goal?: string;
 }
 
 // ── Human-handoff keyword map (English + common Arabic terms) ────────────────
@@ -467,7 +469,7 @@ class AiBotService {
     // prompt when "remember name" is on.
     const convForName = await prisma.conversation.findUnique({
       where: { id: conversationId },
-      select: { contact: { select: { name: true } } },
+      select: { botGoal: true, contact: { select: { name: true } } },
     });
     const contactName = convForName?.contact?.name ?? undefined;
 
@@ -512,6 +514,7 @@ class AiBotService {
         // The welcome was already sent above for non-exact mode, so don't let
         // the model greet again — treat this follow-up as a normal reply.
         isFirstMessage: welcomeHandled ? false : isFirstReply,
+        goal: convForName?.botGoal ?? undefined,
       });
     } catch (err) {
       logger.warn('ai_bot.provider_error', {

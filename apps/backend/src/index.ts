@@ -49,6 +49,13 @@ import pushRoutes from './api/routes/push.routes';
 import searchRoutes from './api/routes/search.routes';
 import platformRoutes from './api/routes/platform.routes';
 import channelRoutes from './api/routes/channel.routes';
+import integrationsRoutes from './api/routes/integrations.routes';
+import leadAutomationsRoutes from './api/routes/lead-automations.routes';
+import googleIntegrationRoutes from './api/routes/google.routes';
+import { startSheetsPoller } from './integrations/google/sheets.service';
+import hooksRoutes from './api/routes/hooks.routes';
+import { startIngestWorker } from './integrations/ingest.queue';
+import { startAutomationWorker } from './integrations/automations/queue';
 
 // Fail fast on missing/weak required configuration before binding the server.
 const config = loadEnv();
@@ -85,19 +92,21 @@ app.use(
   }),
 );
 
-app.use(
-  cors({
-    origin(origin, callback) {
-      if (!origin || allowedOrigins.has(origin)) {
-        callback(null, true);
-        return;
-      }
-
-      callback(new Error(`CORS blocked for origin: ${origin}`));
-    },
-    credentials: true,
-  }),
-);
+// Public lead intake is called from customers' websites and from Zapier/Make:
+// any origin, no cookies. Mounted before the strict CORS below so it never
+// reaches the allow-list (which would reject the customer's site).
+app.use('/api/hooks', cors({ origin: true, credentials: false }));
+const strictCors = cors({
+  origin(origin, callback) {
+    if (!origin || allowedOrigins.has(origin)) {
+      callback(null, true);
+      return;
+    }
+    callback(new Error(`CORS blocked for origin: ${origin}`));
+  },
+  credentials: true,
+});
+app.use((req, res, next) => (req.path.startsWith('/api/hooks') ? next() : strictCors(req, res, next)));
 app.options(
   '*',
   cors({
@@ -166,7 +175,8 @@ app.get('/health', (_req, res) => {
 // rate-limited, and a busy tenant's delivery receipts arrive in bursts from
 // Meta's own IPs — throttling them means Meta retries, then disables the
 // subscription, and the CRM silently stops receiving messages.
-const POLL_EXEMPT = /\/api\/whatsapp\/(status|qr|meta-webhook)\b/;
+// Lead hooks have their own per-source and per-IP limits (hooks.routes.ts).
+const POLL_EXEMPT = /\/api\/(whatsapp\/(status|qr|meta-webhook)|hooks\/)/;
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 3000,
@@ -214,6 +224,11 @@ app.use('/api/push', pushRoutes);
 app.use('/api/search', searchRoutes);
 app.use('/api/platform', platformRoutes);
 app.use('/api/channel', channelRoutes);
+// Before the generic router, whose '/:id' would otherwise swallow '/google'.
+app.use('/api/integrations/google', googleIntegrationRoutes);
+app.use('/api/integrations/automations', leadAutomationsRoutes);
+app.use('/api/integrations', integrationsRoutes);
+app.use('/api/hooks', hooksRoutes);
 
 // ── DEV ONLY: force re-analysis of the most recent 1-to-1 chats. Runs inside
 // the live server so lead notifications/popups are pushed over the socket.
@@ -334,6 +349,10 @@ server.listen(PORT, async () => {
     startBroadcastScheduler();
     ensureFlowWorker();
     startNoReplyDetector();
+    // Lead intake: queue worker + sweeper that re-queues anything a restart dropped.
+    startIngestWorker();
+    startAutomationWorker();
+    startSheetsPoller();
     aiBotService.register(new GroqBotProvider());
     // Nothing to reconnect at boot: the Cloud API is stateless HTTP, so a
     // tenant is reachable the moment their credentials are stored. The old

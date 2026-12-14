@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { authMiddleware } from '../../auth/auth.middleware';
 import { prisma } from '../../lib/prisma';
 import { emitRealtime } from '../../realtime/socket';
+import { automationOnTagAdded } from '../../integrations/automations/hooks';
 
 const router = Router();
 
@@ -71,11 +72,16 @@ router.delete('/:id', async (req, res) => {
 router.post('/contacts/:contactId/tags/:tagId', async (req, res) => {
   try {
     const teamId = (req as any).user?.teamId;
+    const already = await prisma.contactTag.findUnique({
+      where: { contactId_tagId: { contactId: req.params.contactId, tagId: req.params.tagId } },
+      select: { tagId: true },
+    });
     await prisma.contactTag.upsert({
       where: { contactId_tagId: { contactId: req.params.contactId, tagId: req.params.tagId } },
       create: { contactId: req.params.contactId, tagId: req.params.tagId },
       update: {},
     });
+    if (!already) automationOnTagAdded(req.params.contactId, req.params.tagId);
     emitRealtime('contact:tag_added', { contactId: req.params.contactId, tagId: req.params.tagId }, teamId);
     res.json({ success: true });
   } catch (error) {

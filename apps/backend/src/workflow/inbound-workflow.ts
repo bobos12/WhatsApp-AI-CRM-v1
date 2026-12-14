@@ -16,6 +16,7 @@ import { getOrCreateConversationByPhone } from '../conversations/conversation-re
 import { checkAutomationRules } from '../automations/engine';
 import { autoAssignConversation } from '../conversations/auto-assign.service';
 import { stopFlowExecutionsOnReply, triggerFlows } from '../automations/flow-executor';
+import { automationOnInbound } from '../integrations/automations/hooks';
 import { compileRenderable } from '../messaging/compile-renderable';
 import { getCapabilities } from '../messaging/capabilities';
 import { persistNormalizedMessage } from '../messaging/persist';
@@ -328,6 +329,13 @@ export async function processIncomingMessage(
       logger.warn('inbound.automation_failed', { error: String(err) }),
     );
     void stopFlowExecutionsOnReply(normalized.phone).catch(() => {});
+    automationOnInbound({
+      contactId: contact.id,
+      conversationId: conversation.id,
+      messageId: persistedId,
+      text,
+      isFirstMessage: Boolean(isNew),
+    });
     void triggerFlows(normalized.phone, text, 'ANY_MESSAGE', teamId ?? undefined).catch(() => {});
     if (normalized.content) {
       void triggerFlows(normalized.phone, normalized.content, 'KEYWORD', teamId ?? undefined).catch(() => {});

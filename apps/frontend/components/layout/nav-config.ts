@@ -1,7 +1,7 @@
 import {
   Home, MessageSquare, Users, Send, Settings, Tags, MessageSquareReply,
   BriefcaseBusiness, CheckSquare, UserCog, UsersRound, FileText, Bot,
-  Target, Sparkles, Building2, type LucideIcon,
+  Target, Sparkles, Building2, Cable, type LucideIcon,
 } from 'lucide-react';
 
 /**
@@ -51,6 +51,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { key: 'templates',    href: '/templates',     icon: FileText, symbol: 'article' },
       { key: 'savedReplies', href: '/saved-replies', icon: MessageSquareReply, symbol: 'quickreply' },
       { key: 'tags',         href: '/tags',          icon: Tags, symbol: 'sell' },
+      { key: 'integrations', href: '/integrations',  icon: Cable, symbol: 'hub' },
     ],
   },
   {

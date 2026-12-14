@@ -5,6 +5,7 @@ import { emitRealtime } from '../realtime/socket';
 import { chatbotSettingsService } from '../services/chatbot-settings.service';
 import { notificationsService } from '../notifications/notifications.service';
 import { analyzeConversation } from './qualification.provider';
+import { automationOnLeadAnalyzed } from '../integrations/automations/hooks';
 import type { QualificationContext, QualificationResult } from './types';
 
 /** Bilingual labels for each status — used in notification text. */
@@ -131,8 +132,9 @@ export async function qualifyContact(contactId: string): Promise<{ qualification
 
   // ── Append status-history event on change ───────────────────────────────────
   const statusChanged = previous?.status !== result.status;
+  let statusEventId: string | null = null;
   if (statusChanged) {
-    await prisma.leadStatusEvent.create({
+    const statusEvent = await prisma.leadStatusEvent.create({
       data: {
         qualificationId: qualification.id,
         contactId,
@@ -143,7 +145,19 @@ export async function qualifyContact(contactId: string): Promise<{ qualification
         reason: result.summaryEn.slice(0, 280),
       },
     });
+    statusEventId = statusEvent.id;
   }
+
+  automationOnLeadAnalyzed({
+    contactId,
+    conversationId: conversation.id,
+    statusEventId,
+    status: result.status,
+    fromStatus: previous?.status ?? null,
+    score: result.score,
+    previousScore: previous?.score ?? 0,
+    analyzedAt: qualification.lastAnalyzedAt ?? new Date(),
+  });
 
   // ── Notifications (opportunity-focused triggers) ────────────────────────────
   // New customer messages since the last analysis? If so, a still-active

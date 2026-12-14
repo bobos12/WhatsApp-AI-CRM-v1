@@ -46,7 +46,7 @@ export default function NeonShell({ children }: { children: ReactNode }) {
 /** Pages that sit straight on the sky (no workspace panel). */
 export const BARE_ROUTES = ['/dashboard'];
 /** List pages built on the same sky; only the list itself, not its sub-pages. */
-export const BARE_PAGES = ['/contacts', '/leads', '/broadcasts', '/templates'];
+export const BARE_PAGES = ['/contacts', '/leads', '/broadcasts', '/templates', '/integrations'];
 export const isBare = (pathname: string | null | undefined) =>
   BARE_ROUTES.some((p) => pathname === p || pathname?.startsWith(`${p}/`)) || BARE_PAGES.includes(pathname ?? '');
 

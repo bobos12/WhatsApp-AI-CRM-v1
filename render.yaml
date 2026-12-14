@@ -58,6 +58,15 @@ services:
         sync: false
       - key: GROQ_API_KEY
         sync: false
+      # Integrations: Google Sheets / Forms (OAuth client + Picker).
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_PICKER_API_KEY
+        sync: false
+      - key: GOOGLE_PROJECT_NUMBER
+        sync: false
 
   - type: keyvalue
     name: crm-redis

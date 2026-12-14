@@ -355,6 +355,9 @@ model Conversation {
   botOverride    Boolean?
   /// When set, the bot is paused until this timestamp (human agent took over).
   botPausedUntil DateTime?
+  /// Goal an automation gave the AI agent for this chat ("book a call").
+  /// Added under the bot's rules, never in place of them.
+  botGoal        String?
 
   @@index([tenantId])
   @@index([teamId, status, lastMessageAt(sort: Desc)])
@@ -1171,4 +1174,290 @@ model Setting {
 
   @@unique([tenantId, key])
   @@index([tenantId])
+}
+
+// ── Integrations: lead sources ────────────────────────────────────────────────
+//
+// Every lead from every channel enters through one door: an IngestEvent row is
+// written first (durable, and unique per source + external id, so a retry or a
+// duplicate webhook is a no-op), then a queue job turns it into a contact.
+// Redis on the free tier is not persisted, so Postgres is the source of truth
+// and a sweeper re-queues anything a restart dropped.
+
+enum IntegrationProvider {
+  GOOGLE
+  META
+}
+
+enum IntegrationStatus {
+  CONNECTED
+  NEEDS_ATTENTION
+  DISCONNECTED
+}
+
+enum LeadSourceType {
+  GOOGLE_SHEETS
+  GOOGLE_FORMS
+  META_LEAD_ADS
+  GOOGLE_ADS
+  WEBSITE_FORM
+  ZAPIER
+  MAKE
+  TIKTOK
+  WEBHOOK
+  CRM_API
+}
+
+enum IngestStatus {
+  PENDING
+  PROCESSING
+  PROCESSED
+  SKIPPED
+  FAILED
+}
+
+/// A signed-in third-party account (one Google login, one Meta login) that one
+/// or more sources read through. Tokens are AES-GCM encrypted (lib/crypto.ts).
+model IntegrationAccount {
+  id              String              @id @default(cuid())
+  tenantId        String?
+  provider        IntegrationProvider
+  /// Provider's stable user id (Google `sub`, Meta user id).
+  externalId      String
+  /// What the screen shows: the Google email or the Meta user's name.
+  label           String
+  accessTokenEnc  String?
+  refreshTokenEnc String?
+  tokenExpiresAt  DateTime?
+  scopes          String[]            @default([])
+  status          IntegrationStatus   @default(CONNECTED)
+  /// Stable code from integrations/errors.ts; the UI translates it.
+  lastErrorCode   String?
+  lastErrorAt     DateTime?
+  connectedById   String?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @default(now()) @updatedAt
+  sources         IntegrationSource[]
+
+  @@unique([tenantId, provider, externalId])
+  @@index([tenantId])
+}
+
+/// One place leads come from: a sheet, a form, a Facebook Page, a webhook URL.
+model IntegrationSource {
+  id              String              @id @default(cuid())
+  tenantId        String?
+  teamId          String?
+  type            LeadSourceType
+  /// Shown everywhere and used as the contact tag (e.g. the sheet's file name).
+  name            String
+  accountId       String?
+  account         IntegrationAccount? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  /// Per-type settings: spreadsheetId/sheetName, pageId/formIds, customerId…
+  config          Json?
+  /// Incoming field → contact target, e.g. { "الجوال": "phone", "City": "city" }.
+  mapping         Json?
+  /// Import rows that existed before connecting (Sheets), or only new ones.
+  importExisting  Boolean             @default(false)
+  /// Skip leads whose mapped consent value is not a clear yes.
+  consentRequired Boolean             @default(false)
+  pollIntervalSec Int                 @default(300)
+  /// Where reading resumes: last processed sheet row, last leadgen time…
+  cursor          String?
+  /// Unguessable id used in public URLs (/api/hooks/:publicKey).
+  publicKey       String              @unique
+  /// Webhook secret, encrypted. Checked in constant time on every request.
+  secretEnc       String?
+  status          IntegrationStatus   @default(CONNECTED)
+  isActive        Boolean             @default(true)
+  lastSyncAt      DateTime?
+  lastLeadAt      DateTime?
+  lastErrorCode   String?
+  lastErrorAt     DateTime?
+  leadCount       Int                 @default(0)
+  createdById     String?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @default(now()) @updatedAt
+  events          IngestEvent[]
+  logs            IntegrationLog[]
+
+  @@index([tenantId])
+  @@index([type, status])
+}
+
+/// One incoming lead, exactly as received. The unique (sourceId, externalId)
+/// pair is what makes ingestion idempotent.
+model IngestEvent {
+  id           String            @id @default(cuid())
+  tenantId     String?
+  sourceId     String
+  source       IntegrationSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  /// Sheet row number, Meta leadgen id, or a hash of the payload.
+  externalId   String
+  /// Raw payload. Trimmed to null after 30 days to keep the database small.
+  payload      Json?
+  status       IngestStatus      @default(PENDING)
+  /// Stable code from integrations/errors.ts, set when SKIPPED or FAILED.
+  reasonCode   String?
+  reasonDetail String?
+  contactId    String?
+  isNewContact Boolean           @default(false)
+  /// Imported from rows that existed before the source was connected. These
+  /// become contacts but never fire "new lead" automations (no welcome blast).
+  isBackfill   Boolean           @default(false)
+  attempts     Int               @default(0)
+  lockedAt     DateTime?
+  receivedAt   DateTime          @default(now())
+  processedAt  DateTime?
+
+  @@unique([sourceId, externalId])
+  @@index([tenantId])
+  @@index([sourceId, receivedAt(sort: Desc)])
+  @@index([status, receivedAt])
+}
+
+/// Source-level happenings for the activity log: connected, sync failed,
+/// token expired, file unshared. Lead-level history lives in IngestEvent.
+model IntegrationLog {
+  id        String             @id @default(cuid())
+  tenantId  String?
+  sourceId  String?
+  source    IntegrationSource? @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  accountId String?
+  /// INFO | WARN | ERROR
+  level     String             @default("INFO")
+  code      String
+  details   Json?
+  createdAt DateTime           @default(now())
+
+  @@index([tenantId])
+  @@index([sourceId, createdAt(sort: Desc)])
+}
+
+// ── Lead automations (Trigger → Conditions → Actions) ─────────────────────────
+//
+// Separate from the older keyword AutomationRule / AutomationFlow, which keep
+// running unchanged. Trigger, conditions and actions are JSON validated by zod
+// in automations-v2/schema.ts, so adding an action type needs no migration.
+
+enum AutomationRunStatus {
+  PENDING
+  RUNNING
+  WAITING
+  COMPLETED
+  FAILED
+  SKIPPED
+  CANCELLED
+}
+
+model Automation {
+  id          String          @id @default(cuid())
+  tenantId    String?
+  teamId      String?
+  name        String
+  isActive    Boolean         @default(true)
+  /// Cancel a run that is waiting when the customer replies.
+  stopOnReply Boolean         @default(true)
+  /// Set when created from a ready-made recipe.
+  recipeKey   String?
+  trigger     Json
+  conditions  Json?
+  actions     Json
+  runCount    Int             @default(0)
+  lastRunAt   DateTime?
+  createdById String?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @default(now()) @updatedAt
+  runs        AutomationRun[]
+
+  @@index([tenantId])
+  @@index([tenantId, isActive])
+}
+
+/// One execution. Unique per (automation, triggering event) so the same event
+/// never runs an automation twice. Waits are stored as nextRunAt, not only as
+/// a delayed Redis job, so a restart loses nothing.
+model AutomationRun {
+  id           String              @id @default(cuid())
+  tenantId     String?
+  automationId String
+  automation   Automation          @relation(fields: [automationId], references: [id], onDelete: Cascade)
+  contactId    String?
+  eventKey     String
+  status       AutomationRunStatus @default(PENDING)
+  stepIndex    Int                 @default(0)
+  nextRunAt    DateTime?
+  attempts     Int                 @default(0)
+  /// Trigger data the actions read (lead fields, source id, old/new status…).
+  context      Json?
+  /// Per-step outcome list, shown as the run history.
+  log          Json?
+  errorCode    String?
+  startedAt    DateTime            @default(now())
+  finishedAt   DateTime?
+
+  @@unique([automationId, eventKey])
+  @@index([tenantId])
+  @@index([status, nextRunAt])
+  @@index([automationId, startedAt(sort: Desc)])
+}
+
+// ── CRM API & outgoing webhooks ───────────────────────────────────────────────
+
+model ApiKey {
+  id          String    @id @default(cuid())
+  tenantId    String?
+  name        String
+  /// First characters, shown so a key can be recognised ("neon_live_ab12…").
+  prefix      String
+  /// SHA-256 of the full key. The key itself is shown once and never stored.
+  keyHash     String    @unique
+  scopes      String[]  @default([])
+  lastUsedAt  DateTime?
+  revokedAt   DateTime?
+  createdById String?
+  createdAt   DateTime  @default(now())
+
+  @@index([tenantId])
+}
+
+model OutgoingWebhook {
+  id             String            @id @default(cuid())
+  tenantId       String?
+  name           String
+  url            String
+  /// lead.created | lead.status_changed | note.created …
+  events         String[]          @default([])
+  secretEnc      String
+  isActive       Boolean           @default(true)
+  failureCount   Int               @default(0)
+  lastStatus     Int?
+  lastDeliveryAt DateTime?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @default(now()) @updatedAt
+  deliveries     WebhookDelivery[]
+
+  @@index([tenantId])
+}
+
+model WebhookDelivery {
+  id             String          @id @default(cuid())
+  tenantId       String?
+  webhookId      String
+  webhook        OutgoingWebhook @relation(fields: [webhookId], references: [id], onDelete: Cascade)
+  event          String
+  eventId        String
+  payload        Json
+  /// PENDING | DELIVERED | FAILED
+  status         String          @default("PENDING")
+  attempts       Int             @default(0)
+  responseStatus Int?
+  errorCode      String?
+  nextAttemptAt  DateTime?
+  createdAt      DateTime        @default(now())
+  deliveredAt    DateTime?
+
+  @@unique([webhookId, eventId])
+  @@index([tenantId])
+  @@index([status, nextAttemptAt])
 }
