@@ -1565,6 +1565,11 @@ input, textarea, select {
   .btn-secondary:where(:not(.wa *, .ui-legacy *)) { box-shadow: var(--elev-1); }
   html.dark .btn-secondary:where(:not(.wa *, .ui-legacy *)) { background-color: rgb(var(--raised)); border-color: rgb(var(--line-strong) / 0.7); }
   html.dark .btn-secondary:where(:not(.wa *, .ui-legacy *)):hover { background-color: rgb(var(--overlay)); }
+  /* Secondary tint: readable on liquid glass in both themes */
+  .btn-secondary:where(:not(.wa *, .ui-legacy *)), .btn-ghost:where(:not(.wa *, .ui-legacy *)) { background-color: #DDF6E9; border: 1px solid rgba(11,138,85,.28); color: #0B6B43; }
+  .btn-secondary:where(:not(.wa *, .ui-legacy *)):hover, .btn-ghost:where(:not(.wa *, .ui-legacy *)):hover { background-color: #C8F0DB; color: #075533; }
+  html.dark .btn-secondary:where(:not(.wa *, .ui-legacy *)), html.dark .btn-ghost:where(:not(.wa *, .ui-legacy *)) { background-color: rgba(61,245,166,.14); border-color: rgba(61,245,166,.35); color: #9FF7D0; }
+  html.dark .btn-secondary:where(:not(.wa *, .ui-legacy *)):hover, html.dark .btn-ghost:where(:not(.wa *, .ui-legacy *)):hover { background-color: rgba(61,245,166,.22); color: #C9FBE4; }
 
   /* Busy: the label stays (width doesn't jump), a spinner takes the icon slot. */
   .btn[data-loading='true'] { pointer-events: none; }
