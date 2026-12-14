@@ -129,7 +129,7 @@ export function AccountCard({ accountId, holderName, sendingActive, width = 340 
       aria-label="بطاقة حساب واتساب للأعمال"
       style={{
         position: 'relative', flex: 'none', width, maxWidth: '100%', aspectRatio: '85.6 / 53.98', height: 'auto', alignSelf: 'flex-start',
-        boxSizing: 'border-box', padding: '5.5% 6%', borderRadius: 13, overflow: 'hidden', color: '#F2F5F4',
+        boxSizing: 'border-box', padding: '18px 20px', borderRadius: 13, overflow: 'hidden', color: '#F2F5F4',
         background: 'linear-gradient(135deg, #0F4430 0%, #0A1C15 48%, #050908 100%)',
         border: '1px solid rgba(61,245,166,.28)',
         boxShadow: '0 24px 48px -20px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.12)',
@@ -205,7 +205,7 @@ export function WhatsAppFees({
   const copy = () => navigator.clipboard?.writeText(accountId);
 
   return (
-    <Glass as="section" glass="fees" className="nw-panel" style={{ flex: '3 1 640px', padding: '22px 24px', display: 'flex', flexDirection: 'column', gap: 20, ...style }}>
+    <Glass as="section" glass="fees" className="nw-panel" style={{ flex: '1 1 680px', maxWidth: 860, padding: '22px 24px', display: 'flex', flexDirection: 'column', gap: 20, ...style }}>
       <NeonWidgetStyles />
       {/* header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
@@ -227,7 +227,7 @@ export function WhatsAppFees({
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'stretch', gap: 22 }}>
         <AccountCard accountId={accountId} holderName={holderName} sendingActive={sendingActive} />
 
-        <div style={{ flex: '1 1 300px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div style={{ flex: '1 1 260px', maxWidth: 440, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
             <span style={{ fontSize: 12, color: 'var(--muted)' }}>إجمالي الرسوم التقريبي</span>
             <span style={{ height: 24, padding: '0 10px', borderRadius: 999, background: 'var(--card2)', border: '1px solid var(--line)', fontSize: 11, color: 'var(--muted)', display: 'inline-flex', alignItems: 'center' }}>{periodLabel}</span>
@@ -329,7 +329,7 @@ export function NumberHealth({ phone, verifiedName, quality, dailyLimit, checks:
   const ringOffset = (RING * (1 - Math.min(elapsed, intervalSec) / intervalSec)).toFixed(1);
 
   return (
-    <Glass as="section" glass="health" className="nw-panel" style={{ flex: '1 1 260px', alignSelf: 'flex-start', padding: 18, display: 'flex', flexDirection: 'column', gap: 12, ...style }}>
+    <Glass as="section" glass="health" className="nw-panel" style={{ flex: '1 1 240px', alignSelf: 'stretch', padding: 18, display: 'flex', flexDirection: 'column', gap: 12, ...style }}>
       <NeonWidgetStyles />
       {/* title + state */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
