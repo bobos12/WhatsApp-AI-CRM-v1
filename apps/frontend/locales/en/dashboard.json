@@ -292,6 +292,8 @@
       "sent": "{{n}} sent",
       "recv": "{{n}} received",
       "bar": "{{day}}: {{n}} messages",
+      "legendSent": "Sent",
+      "legendRecv": "Received",
       "range": "{{from}} – {{to}}"
     },
     "leads": {

@@ -303,6 +303,8 @@
       "sent": "{{n}} مرسلة",
       "recv": "{{n}} مستلمة",
       "bar": "{{day}}: {{n}} رسالة",
+      "legendSent": "مرسلة",
+      "legendRecv": "مستلمة",
       "range": "{{from}} – {{to}}"
     },
     "leads": {
