@@ -246,22 +246,6 @@ export function WhatsAppFees({
             ))}
           </div>
 
-          {/* tiles */}
-          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${lines.length}, minmax(0, 1fr))`, gap: 10 }}>
-            {lines.map((l) => (
-              <div key={l.label} style={{ padding: '12px 14px', borderRadius: 16, background: 'var(--card2)', border: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--muted)' }}>
-                  <span style={{ width: 8, height: 8, borderRadius: 3, background: l.color }} />{l.label}
-                </span>
-                <span className="nw-num" style={{ fontSize: 20, fontWeight: 600, letterSpacing: 0 }}>{currency}{fmt(l.amount)}</span>
-                <span style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--dim)' }}>
-                  <span><span className="nw-num" style={{ letterSpacing: 0 }}>{l.messages.toLocaleString('en-US')}</span> رسالة</span>
-                  <span className="nw-num" style={{ letterSpacing: 0 }}>{share(l)}% من الإنفاق</span>
-                </span>
-              </div>
-            ))}
-          </div>
-
           <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--dim)' }}>
             <Icon name="info" size={14} />أرقام تقريبية من Meta لواتساب فقط. فاتورة Meta هي المبلغ النهائي.
           </span>

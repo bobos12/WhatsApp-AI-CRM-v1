@@ -89,10 +89,76 @@ function Delivery({ b }: { b: Broadcast }) {
 
 interface DailyUsage { limit: number | null; used: number; remaining: number | null; scheduledSoon: number }
 
+const GA = 150, GS = 240; // speedometer arc: starts bottom-left, sweeps 240° clockwise
+const gp = (deg: number, r: number) => {
+  const a = (deg * Math.PI) / 180;
+  return `${(60 + r * Math.cos(a)).toFixed(2)} ${(60 + r * Math.sin(a)).toFixed(2)}`;
+};
+const ARC = `M ${gp(GA, 46)} A 46 46 0 1 1 ${gp(GA + GS, 46)}`;
+
+/** Phone: the daily limit as a small speedometer whose needle sweeps to today's usage. */
+function LimitGauge({ limit, used, remaining, scheduledSoon, excess }: { limit: number; used: number; remaining: number; scheduledSoon: number; excess: number }) {
+  const { t } = useTranslation('broadcasts');
+  const target = limit > 0 ? Math.min(100, (used / limit) * 100) : 0;
+  const soon = limit > 0 ? Math.min(100 - target, (Math.min(scheduledSoon, remaining) / limit) * 100) : 0;
+  // Mount at zero, then sweep: the needle settles like a car's at ignition.
+  const [pct, setPct] = useState(0);
+  useEffect(() => { const id = requestAnimationFrame(() => setPct(target)); return () => cancelAnimationFrame(id); }, [target]);
+  const tone = target >= 90 ? '#FF7A66' : target >= 70 ? '#FFB547' : '#3DF5A6';
+  const ease = 'cubic-bezier(.34,1.45,.64,1)';
+  return (
+    <Glass
+      as="section"
+      glass="limit"
+      className="neo-card neo-rise"
+      style={{ position: 'relative', background: 'var(--card)', border: '1px solid var(--line)', animationDelay: '.2s', borderRadius: 22, padding: '14px 16px', display: 'flex', alignItems: 'center', gap: 14 }}
+    >
+      <svg role="meter" aria-label={t('dailyLimit.title')} aria-valuemin={0} aria-valuemax={limit} aria-valuenow={used} viewBox="0 0 120 104" width={124} height={108} style={{ flex: 'none', overflow: 'visible' }}>
+        <path d={ARC} fill="none" stroke="var(--card3)" strokeWidth={8} strokeLinecap="round" />
+        {soon > 0 && (
+          <path d={ARC} pathLength={100} fill="none" stroke="rgba(255,181,71,.75)" strokeWidth={8} strokeLinecap="round"
+            strokeDasharray={`0 ${pct} ${soon} 200`} style={{ transition: `stroke-dasharray 1.2s ${ease}` }} />
+        )}
+        <path d={ARC} pathLength={100} fill="none" stroke={tone} strokeWidth={8} strokeLinecap="round"
+          strokeDasharray={`${pct} 200`} style={{ transition: `stroke-dasharray 1.2s ${ease}, stroke .4s`, filter: `drop-shadow(0 0 6px ${tone}66)` }} />
+        {Array.from({ length: 11 }, (_, i) => {
+          const d = GA + (GS * i) / 10;
+          const [x1, y1] = gp(d, 34).split(' '), [x2, y2] = gp(d, i % 5 === 0 ? 28 : 31).split(' ');
+          return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke="var(--dim)" strokeWidth={i % 5 === 0 ? 1.6 : 1} strokeLinecap="round" opacity={0.7} />;
+        })}
+        <g style={{ transformOrigin: '60px 60px', transformBox: 'view-box', transform: `rotate(${GA + (GS * pct) / 100}deg)`, transition: `transform 1.2s ${ease}` }}>
+          <path d="M 60 57.6 L 96 60 L 60 62.4 Z" fill="var(--text)" opacity={0.9} />
+        </g>
+        <circle cx={60} cy={60} r={5} fill="var(--card2)" stroke={tone} strokeWidth={2} />
+        <text x={60} y={88} textAnchor="middle" className="neo-num" style={{ fill: 'var(--text)', fontSize: 16, fontWeight: 600, letterSpacing: 0 }}>{fmt(used)}</text>
+        <text x={60} y={101} textAnchor="middle" style={{ fill: 'var(--muted)', fontSize: 9 }}>{t('dailyLimit.of')} {fmt(limit)}</text>
+      </svg>
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 14, fontWeight: 500 }}>
+          <Icon name="speed" size={18} fv="'FILL' 0, 'wght' 400" />{t('dailyLimit.title')}
+        </span>
+        {[
+          { c: tone, label: t('dailyLimit.used'), v: used },
+          ...(scheduledSoon > 0 ? [{ c: '#FFB547', label: t('dailyLimit.scheduled'), v: scheduledSoon }] : []),
+          { c: 'var(--card3)', label: t('dailyLimit.remaining'), v: remaining },
+        ].map((r) => (
+          <span key={r.label} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--muted)' }}>
+            <span style={{ width: 8, height: 8, borderRadius: '50%', background: r.c, flex: 'none' }} />
+            <span style={{ flex: 1, minWidth: 0 }}>{r.label}</span>
+            <span className="neo-num" style={{ color: 'var(--text)', letterSpacing: 0 }}>{fmt(r.v)}</span>
+          </span>
+        ))}
+        {excess > 0 && <span style={{ fontSize: 11, color: 'var(--ambT)' }}>{t('dailyLimit.over', { excess: fmt(excess) })}</span>}
+      </div>
+    </Glass>
+  );
+}
+
 /** Meta's rolling-24h limit on new conversations, as a glass card. */
 function DailyLimitCard({ refreshKey }: { refreshKey: unknown }) {
   const { t } = useTranslation('broadcasts');
   const [daily, setDaily] = useState<DailyUsage | null>(null);
+  const phone = usePhone();
   useEffect(() => {
     api.get<{ daily?: DailyUsage }>('/api/broadcasts/health').then((h) => setDaily(h?.daily ?? null)).catch(() => {});
   }, [refreshKey]);
@@ -100,6 +166,7 @@ function DailyLimitCard({ refreshKey }: { refreshKey: unknown }) {
   const { limit, used, scheduledSoon } = daily;
   const remaining = daily.remaining ?? 0;
   const excess = limit === null ? 0 : scheduledSoon - remaining;
+  if (phone && limit !== null) return <LimitGauge limit={limit} used={used} remaining={remaining} scheduledSoon={scheduledSoon} excess={excess} />;
   return (
     <Glass
       as="section"
@@ -349,7 +416,7 @@ export default function BroadcastsPage() {
   const stats = [
     { label: t('stats.totalBroadcasts'), value: broadcasts.length, sub: t('stats.allCampaigns'), icon: 'campaign', color: 'var(--text)', ibg: 'var(--card2)' },
     { label: t('stats.messagesSent'), value: totals.sent, sub: t('stats.cumulativeDeliveries'), icon: 'done_all', color: 'var(--accT)', ibg: 'rgba(61,245,166,.12)' },
-    { label: t('stats.inFlight'), value: totals.inFlight, sub: t('stats.inFlightSub'), icon: 'schedule_send', color: 'var(--text)', ibg: 'var(--card2)' },
+    ...(totals.inFlight > 0 ? [{ label: t('stats.inFlight'), value: totals.inFlight, sub: t('stats.inFlightSub'), icon: 'schedule_send', color: 'var(--text)', ibg: 'var(--card2)' }] : []),
   ];
 
   return (
