@@ -16,10 +16,11 @@ import LiveStrip from '@/components/dashboard/LiveStrip';
 import MessagesChart, { MobileChart } from '@/components/dashboard/MessagesChart';
 import HotLeads, { HotCard } from '@/components/dashboard/HotLeads';
 import WaitingTable, { WaitingList } from '@/components/dashboard/Waiting';
+import RecentTable from '@/components/dashboard/Recent';
 import { QuickLinks, BroadcastCard, TemplatesCard } from '@/components/dashboard/MobileCards';
 import { CHIP } from '@/components/dashboard/shared';
 import {
-  useOpenConversations, waitingRows, useHotLeads, useLiveTicker,
+  useOpenConversations, useRecentConversations, waitingRows, useHotLeads, useLiveTicker,
   useTemplates, useAudience, useCountUp,
 } from '@/components/dashboard/data';
 
@@ -77,6 +78,7 @@ export default function DashboardPage() {
 
   const open = useOpenConversations();
   const waiting = useMemo(() => waitingRows(open), [open]);
+  const recent = useRecentConversations();
   const leads = useHotLeads(3);
   const ticker = useLiveTicker(open, (type) => t(`neon.media.${type}`, { defaultValue: t('neon.media.media') }));
   const templates = useTemplates(phone === true);
@@ -197,6 +199,7 @@ export default function DashboardPage() {
         <HotLeads count={k.hot.value} leads={leads?.top ?? null} avg={avgScore} />
       </section>
       <WaitingTable rows={open === null ? null : waiting} now={now} />
+      <RecentTable rows={recent} now={now} />
     </div>
   );
 }

@@ -20,22 +20,33 @@ export interface QueueRow {
   lastMessageAt: string | null;
   unreadCount?: number;
   assignedUser?: { name: string | null; email: string } | null;
+  status?: string;
+  messages?: { fromMe?: boolean; direction?: string }[];
 }
 
 export const contactName = (c: QueueRow['contact']) => c?.name || formatPhone(c?.phone || '');
 
 /** Open conversations, refreshed (debounced) on any message or chat change. */
 export function useOpenConversations() {
+  return useConversations('status=OPEN&limit=100');
+}
+
+/** The most recent chats of any status, pinned ones first as in the inbox. */
+export function useRecentConversations() {
+  return useConversations('limit=40');
+}
+
+function useConversations(query: string) {
   const [rows, setRows] = useState<QueueRow[] | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const load = useCallback(async () => {
     try {
-      const data = await api.get('/api/conversations?status=OPEN&limit=100');
+      const data = await api.get(`/api/conversations?${query}`);
       setRows(Array.isArray(data) ? data : []);
     } catch {
       setRows((prev) => prev ?? []);
     }
-  }, []);
+  }, [query]);
   useEffect(() => { void load(); }, [load]);
   const soon = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);

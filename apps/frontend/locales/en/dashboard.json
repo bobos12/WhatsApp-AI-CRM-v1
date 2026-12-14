@@ -297,10 +297,32 @@
       "title": "Hot leads",
       "all": "All leads",
       "score": "Avg. score {{score}}",
+      "unit": "hot leads",
       "empty": "No hot leads right now",
       "mobileTitle": "Hot leads",
       "mobileSub": "Avg. score {{score}} — ready to buy now",
       "viewList": "View list →"
+    },
+    "recent": {
+      "title": "Recent conversations",
+      "all": "All conversations →",
+      "when": "Last activity",
+      "you": "You:",
+      "nobody": "Unassigned",
+      "empty": "No conversations here",
+      "tabs": {
+        "all": "All",
+        "unread": "Unread",
+        "unassigned": "Unassigned"
+      },
+      "status": {
+        "OPEN": "Open",
+        "PENDING": "Pending",
+        "ON_HOLD": "On hold",
+        "RESOLVED": "Resolved",
+        "ARCHIVED": "Archived",
+        "SPAM": "Spam"
+      }
     },
     "waiting": {
       "title": "Waiting on you",

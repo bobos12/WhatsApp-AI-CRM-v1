@@ -49,7 +49,8 @@ export default function HotLeads({ count, leads, avg }: { count: string; leads: 
         <Ring size={150} score={top} />
         <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
           <span className="neo-num" style={{ fontSize: 30, fontWeight: 500 }}>{count}</span>
-          {top > 0 && <span style={{ fontSize: 11, color: 'var(--muted)' }}>{t('neon.leads.score', { score: top })}</span>}
+          <span style={{ fontSize: 11, color: 'var(--text)', lineHeight: 1.2 }}>{t('neon.leads.unit')}</span>
+          {top > 0 && <span style={{ fontSize: 10, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{t('neon.leads.score', { score: top })}</span>}
         </div>
       </div>
       {leads && leads.length === 0 && (
