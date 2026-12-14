@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { RefreshCw } from 'lucide-react';
 import { hardRefresh } from '@/lib/hard-refresh';
 import { cn } from '@/lib/utils';
+import { useAppVersion } from '@/hooks/useAppVersion';
 
 declare global {
   interface Window {
@@ -25,6 +26,8 @@ export default function AppUpdateBanner() {
   const { t } = useTranslation('common');
   const [available, setAvailable] = useState(false);
   const [updating, setUpdating] = useState(false);
+  // Polls /api/version and raises `sw-update-available` when a newer deploy is live.
+  useAppVersion();
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
