@@ -6,6 +6,7 @@
  * and dir="rtl" on the page.
  */
 import React, { CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
+import { Glass } from '@/components/neon/glass';
 
 // ---------- shared ----------
 // Neon logo mark (24×24 viewBox), traced from the brand icon.
@@ -204,7 +205,7 @@ export function WhatsAppFees({
   const copy = () => navigator.clipboard?.writeText(accountId);
 
   return (
-    <section className="nw-panel" style={{ flex: '3 1 640px', padding: '22px 24px', display: 'flex', flexDirection: 'column', gap: 20, ...style }}>
+    <Glass as="section" glass="fees" className="nw-panel" style={{ flex: '3 1 640px', padding: '22px 24px', display: 'flex', flexDirection: 'column', gap: 20, ...style }}>
       <NeonWidgetStyles />
       {/* header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
@@ -274,7 +275,7 @@ export function WhatsAppFees({
         <Button label="تحقق الآن" icon="sync" onClick={onCheck} />
         <Button label="نسخ رقم الحساب" icon="content_copy" onClick={copy} />
       </div>
-    </section>
+    </Glass>
   );
 }
 
@@ -344,7 +345,7 @@ export function NumberHealth({ phone, verifiedName, quality, dailyLimit, checks:
   const ringOffset = (RING * (1 - Math.min(elapsed, intervalSec) / intervalSec)).toFixed(1);
 
   return (
-    <section className="nw-panel" style={{ flex: '1 1 260px', alignSelf: 'flex-start', padding: 18, display: 'flex', flexDirection: 'column', gap: 12, ...style }}>
+    <Glass as="section" glass="health" className="nw-panel" style={{ flex: '1 1 260px', alignSelf: 'flex-start', padding: 18, display: 'flex', flexDirection: 'column', gap: 12, ...style }}>
       <NeonWidgetStyles />
       {/* title + state */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
@@ -420,6 +421,6 @@ export function NumberHealth({ phone, verifiedName, quality, dailyLimit, checks:
         </svg>
         <span style={{ fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} aria-live="polite">{status}</span>
       </div>
-    </section>
+    </Glass>
   );
 }

@@ -43,7 +43,7 @@ function paintSpecular(w: number, h: number, radius: number, res: number): Image
         Nz = 1 / Math.hypot(Nx, Ny, 1);
       }
       const dl = nx * lc + ny * ls, x2 = clamp(depth / bezel, 0, 1), rim = Math.exp(-(depth * depth) / 9), lit = Math.max(dl, 0), back = Math.max(-dl, 0);
-      const sv = clamp(rim * (0.08 + 0.5 * Math.pow(lit, 1.6) + 0.22 * back * back) + Math.pow(1 - x2, 3) * (0.22 * lit * lit + 0.07 * back * back) + (1 - Nz) * 0.1, 0, 1);
+      const sv = clamp(0.5 * (rim * (0.08 + 0.5 * Math.pow(lit, 1.6) + 0.22 * back * back) + Math.pow(1 - x2, 3) * (0.22 * lit * lit + 0.07 * back * back) + (1 - Nz) * 0.1), 0, 1);
       px4[k * 4] = px4[k * 4 + 1] = px4[k * 4 + 2] = 255;
       px4[k * 4 + 3] = Math.round(sv * 255);
     }

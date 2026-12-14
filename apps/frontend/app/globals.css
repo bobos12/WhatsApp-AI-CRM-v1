@@ -175,8 +175,8 @@ html.dark {
   --glass-alpha: 0.56;
   --glass-alpha-strong: 0.8;
   --glass-alpha-menu: 0.9;
-  --glass-rim-hi: 255 255 255 / 0.26;
-  --glass-rim-lo: 255 255 255 / 0.05;
+  --glass-rim-hi: 255 255 255 / 0.16;
+  --glass-rim-lo: 255 255 255 / 0.03;
   --glass-edge: 0 0 0 / 0.55;
   --glass-shade: 0 0 0 / 0.3;
   --glass-sheen: 0.14;
