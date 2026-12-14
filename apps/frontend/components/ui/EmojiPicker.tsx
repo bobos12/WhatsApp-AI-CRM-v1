@@ -59,7 +59,10 @@ export default function EmojiPicker({ onSelect, onClose, anchorRef }: EmojiPicke
     } else {
       left = Math.min(rect.left, window.innerWidth - pickerWidth - margin);
     }
-    setFixedStyle({ bottom: window.innerHeight - rect.top + margin, left });
+    // Open below the button when there is no room above it.
+    setFixedStyle(rect.top < 360
+      ? { top: rect.bottom + margin, left }
+      : { bottom: window.innerHeight - rect.top + margin, left });
   }, [anchorRef]);
 
   useEffect(() => {

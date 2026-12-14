@@ -1668,14 +1668,6 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
                   <Trash2 className="h-[20px] w-[20px]" />
                 </button>
 
-                {msgReactOpen && singleMsg && (
-                  <div className="pop-enter absolute end-2 top-full mt-2 flex gap-0.5 rounded-full bg-surface px-1.5 py-1 shadow-pop">
-                    {['👍', '❤️', '😂', '😮', '😢', '🙏'].map((e) => (
-                      <button key={e} type="button" onClick={() => reactToMessage(singleMsg.id, e)}
-                        className="press flex h-10 w-10 items-center justify-center rounded-full text-[22px] leading-none hover:bg-raised" aria-label={e}>{e}</button>
-                    ))}
-                  </div>
-                )}
               </motion.div>
             )}
           </AnimatePresence>
@@ -1772,7 +1764,14 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
                           }}
                           onDelete={handleDeleteMessage}
                           onForward={(m: any) => setForwardMessage(m)}
-                          onLongPress={() => { try { navigator.vibrate?.(12); } catch { /* unsupported */ } startMsgSelection(msg.id); }}
+                          onLongPress={(opts) => {
+                            try { navigator.vibrate?.(12); } catch { /* unsupported */ }
+                            startMsgSelection(msg.id);
+                            // A press-and-hold also offers the emoji row, as in WhatsApp.
+                            if (opts?.react && conversationId && !String(msg.id).startsWith('optimistic-')) setMsgReactOpen(true);
+                          }}
+                          reactBar={msgReactOpen && singleMsg?.id === msg.id}
+                          onReact={(e) => reactToMessage(msg.id, e)}
                           selecting={selectingMsgs}
                           selected={selectedMsgIds.has(msg.id)}
                           onToggleSelect={() => toggleMsgSelected(msg.id)}

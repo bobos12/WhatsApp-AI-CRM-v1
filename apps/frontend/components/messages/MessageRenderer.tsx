@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { Check, CheckCircle2, ChevronDown, Copy, Forward, Reply, Smile, Trash2 } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { Check, CheckCircle2, ChevronDown, Copy, Forward, Plus, Reply, Smile, Trash2 } from 'lucide-react';
+import EmojiPicker from '../ui/EmojiPicker';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -906,14 +907,17 @@ export interface MessageRendererProps {
   /** Last bubble of a run — carries the tail, as on WhatsApp for iOS. */
   last?: boolean;
   /** Press-and-hold (or "Select" in the menu) starts selecting messages. */
-  onLongPress?: () => void;
+  onLongPress?: (opts?: { react?: boolean }) => void;
+  /** Show the emoji row on this bubble (it was long-pressed). */
+  reactBar?: boolean;
+  onReact?: (emoji: string) => void;
   /** The chat is selecting messages: a tap toggles this one. */
   selecting?: boolean;
   selected?: boolean;
   onToggleSelect?: () => void;
 }
 
-export function MessageRenderer({ message, reactions: reactionsProp = [], conversationId, onReactionUpdate, onReply, onDelete, onForward, variant = 'chat', first = true, last = true, onLongPress, selecting = false, selected = false, onToggleSelect }: MessageRendererProps) {
+export function MessageRenderer({ message, reactions: reactionsProp = [], conversationId, onReactionUpdate, onReply, onDelete, onForward, variant = 'chat', first = true, last = true, onLongPress, selecting = false, selected = false, onToggleSelect, reactBar = false, onReact }: MessageRendererProps) {
   const { t } = useTranslation('chat');
   const isFromMe = message.direction === 'outbound';
   const { renderable, status, timestamp } = message;
@@ -945,6 +949,9 @@ export function MessageRenderer({ message, reactions: reactionsProp = [], conver
   // that moves (scrolling the chat) cancels it, so it never fires by accident.
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const holdStart = useRef<{ x: number; y: number } | null>(null);
+  // The finger that held a bubble lifts onto the selection overlay; that lift
+  // is not a tap, or it would undo the selection it just made.
+  const liftFromHold = useRef(false);
   const cancelHold = () => {
     if (holdTimer.current) clearTimeout(holdTimer.current);
     holdTimer.current = null;
@@ -958,7 +965,7 @@ export function MessageRenderer({ message, reactions: reactionsProp = [], conver
         holdTimer.current = null;
         try { navigator.vibrate?.(12); } catch { /* not supported */ }
         setPickerOpen(false);
-        if (onLongPress) { onLongPress(); return; }
+        if (onLongPress) { liftFromHold.current = true; onLongPress({ react: true }); return; }
         sheetOpenedAt.current = Date.now();
         setShowMenu(true);
       }, 450);
@@ -1048,6 +1055,18 @@ export function MessageRenderer({ message, reactions: reactionsProp = [], conver
     onPointerUp: () => { touchHold.onPointerUp?.(); swipeHandlers.onPointerUp?.(); },
     onPointerCancel: () => { touchHold.onPointerCancel?.(); swipeHandlers.onPointerCancel?.(); },
   };
+
+  // The long-press emoji row sits above the bubble, or below it when the
+  // bubble is too close to the top of the chat to fit it.
+  const [barBelow, setBarBelow] = useState(false);
+  const [moreEmoji, setMoreEmoji] = useState(false);
+  const plusRef = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (!reactBar) { setMoreEmoji(false); return; }
+    const el = containerRef.current;
+    const scroller = el?.closest('.overflow-y-auto');
+    if (el && scroller) setBarBelow(el.getBoundingClientRect().top - scroller.getBoundingClientRect().top < 64);
+  }, [reactBar]);
 
   const reactionsSig = reactionsProp.map(r => `${r.id}${r.emoji}`).join('|');
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1164,7 +1183,8 @@ export function MessageRenderer({ message, reactions: reactionsProp = [], conver
       {selecting && (
         <button
           type="button"
-          onClick={onToggleSelect}
+          onPointerDown={() => { liftFromHold.current = false; }}
+          onClick={() => { if (liftFromHold.current) { liftFromHold.current = false; return; } onToggleSelect?.(); }}
           aria-pressed={selected}
           aria-label={t('message.selectMessage')}
           className="absolute inset-0 z-40 flex items-center ps-2 select-none [-webkit-touch-callout:none] [-webkit-tap-highlight-color:transparent]"
@@ -1199,6 +1219,27 @@ export function MessageRenderer({ message, reactions: reactionsProp = [], conver
         )}
         <div className="relative min-w-0">
           {/* Quick reaction picker — floats above bubble, within bounds */}
+          {reactBar && onReact && (
+            <div
+              role="toolbar"
+              aria-label={t('message.reactMessage')}
+              className={`pop-enter absolute z-50 flex items-center gap-0.5 rounded-full bg-surface p-1 shadow-pop ${barBelow ? 'top-full mt-2' : 'bottom-full mb-2'} ${isFromMe ? 'end-0 origin-bottom-right rtl:origin-bottom-left' : 'start-0 origin-bottom-left rtl:origin-bottom-right'}`}
+            >
+              {QUICK_REACTIONS.map((e, i) => (
+                <button key={e} type="button" onClick={() => onReact(e)} aria-label={e}
+                  style={{ animationDelay: `${i * 22}ms` }}
+                  className="pop-enter press flex h-10 w-10 items-center justify-center rounded-full text-[24px] leading-none active:bg-raised">{e}</button>
+              ))}
+              <button ref={plusRef} type="button" onClick={() => setMoreEmoji((v) => !v)} aria-label={t('message.moreReactions')} aria-expanded={moreEmoji}
+                className="press ms-0.5 flex h-9 w-9 items-center justify-center rounded-full bg-raised text-ink-3">
+                <Plus className="h-5 w-5" />
+              </button>
+              {moreEmoji && (
+                <EmojiPicker anchorRef={plusRef} onSelect={(e) => { setMoreEmoji(false); onReact(e); }} onClose={() => setMoreEmoji(false)} />
+              )}
+            </div>
+          )}
+
           {pickerOpen && (
             <div className={`pop-enter absolute bottom-full z-30 mb-1.5 flex gap-0.5 rounded-full bg-surface px-1.5 py-1 shadow-pop ${isFromMe ? 'end-0' : 'start-0'}`}>
               {QUICK_REACTIONS.map((e) => (
@@ -1401,13 +1442,16 @@ interface LegacyMessageBubbleProps {
   onForward?: (message: any) => void;
   first?: boolean;
   last?: boolean;
-  onLongPress?: () => void;
+  onLongPress?: (opts?: { react?: boolean }) => void;
+  /** Show the emoji row on this bubble (it was long-pressed). */
+  reactBar?: boolean;
+  onReact?: (emoji: string) => void;
   selecting?: boolean;
   selected?: boolean;
   onToggleSelect?: () => void;
 }
 
-export function LegacyMessageBubble({ message, conversationId, onReactionUpdate, onReply, onDelete, onForward, first, last, onLongPress, selecting, selected, onToggleSelect }: LegacyMessageBubbleProps) {
+export function LegacyMessageBubble({ message, conversationId, onReactionUpdate, onReply, onDelete, onForward, first, last, onLongPress, selecting, selected, onToggleSelect, reactBar, onReact }: LegacyMessageBubbleProps) {
   const dto = legacyToDto(message);
   return (
     <MessageRenderer
@@ -1424,6 +1468,8 @@ export function LegacyMessageBubble({ message, conversationId, onReactionUpdate,
       selecting={selecting}
       selected={selected}
       onToggleSelect={onToggleSelect}
+      reactBar={reactBar}
+      onReact={onReact}
     />
   );
 }

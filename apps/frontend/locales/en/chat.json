@@ -84,6 +84,7 @@
     "replyMessage": "Reply",
     "forwardMessage": "Forward",
     "reactMessage": "React",
+    "moreReactions": "More emoji",
     "copyMessage": "Copy text",
     "deletedMessage": "This message was deleted",
     "editedMessage": "Edited",
