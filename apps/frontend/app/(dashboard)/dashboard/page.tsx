@@ -17,6 +17,7 @@ import MessagesChart, { MobileChart } from '@/components/dashboard/MessagesChart
 import HotLeads, { HotCard } from '@/components/dashboard/HotLeads';
 import WaitingTable, { WaitingList } from '@/components/dashboard/Waiting';
 import RecentTable from '@/components/dashboard/Recent';
+import WhatsAppBilling from '@/components/dashboard/WhatsAppBilling';
 import { TeamTable, PipelineCard } from '@/components/dashboard/Team';
 import { isManager } from '@/lib/roles';
 import { QuickLinks, BroadcastCard, TemplatesCard } from '@/components/dashboard/MobileCards';
@@ -153,6 +154,7 @@ export default function DashboardPage() {
         <TemplatesCard templates={templates} />
         <HotCard count={k.hot.value} top={avgScore} />
         <WaitingList rows={open === null ? null : waiting} now={now} count={overview ? unanswered : waiting.length} />
+        {manager && <WhatsAppBilling phone />}
         <PipelineCard stats={pipeline} phone />
         <TeamTable agents={agents} manager={manager} phone />
       </div>
@@ -206,6 +208,7 @@ export default function DashboardPage() {
         <HotLeads count={k.hot.value} leads={leads?.top ?? null} avg={avgScore} />
       </section>
       <WaitingTable rows={open === null ? null : waiting} now={now} />
+      {manager && <WhatsAppBilling />}
       <RecentTable rows={recent} now={now} />
       <section style={{ display: 'flex', flexWrap: 'wrap', gap: 14 }}>
         <TeamTable agents={agents} manager={manager} />

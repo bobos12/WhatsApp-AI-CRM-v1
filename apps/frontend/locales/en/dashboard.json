@@ -303,6 +303,14 @@
       "mobileSub": "Avg. score {{score}} — ready to buy now",
       "viewList": "View list →"
     },
+    "fees": {
+      "title": "WhatsApp fees & payment",
+      "period": "{{n}} messages in {{days}} days",
+      "share": "{{n}} messages · {{pct}}%",
+      "copyId": "Copy account ID",
+      "health": "Number health",
+      "ok": "Working"
+    },
     "recent": {
       "title": "Recent conversations",
       "all": "All conversations →",

@@ -24,6 +24,8 @@ export default function WaitingTable({ rows, now }: { rows: QueueRow[] | null; n
     .filter((r) => !needle || contactName(r.contact).toLowerCase().includes(needle) || previewOf(r).toLowerCase().includes(needle))
     .slice(0, ROWS);
   const th = { fontSize: 12, fontWeight: 400, color: 'var(--dim)' } as const;
+  // Only shown while someone is actually waiting.
+  if (!rows?.length) return null;
 
   return (
     <Glass
@@ -107,6 +109,7 @@ export default function WaitingTable({ rows, now }: { rows: QueueRow[] | null; n
 export function WaitingList({ rows, now, count }: { rows: QueueRow[] | null; now: number; count: number }) {
   const { t } = useTranslation('dashboard');
   const list = (rows ?? []).slice(0, ROWS);
+  if (!list.length) return null;
   return (
     <Glass
       as="article"
