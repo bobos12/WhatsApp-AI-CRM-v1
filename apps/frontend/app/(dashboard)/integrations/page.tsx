@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { useTranslation } from 'react-i18next';
-import { motion, useReducedMotion } from 'motion/react';
 import { api, errorMessage } from '@/lib/api';
 import { peek, remember } from '@/lib/api-cache';
 import { isManager } from '@/lib/roles';
@@ -17,7 +16,6 @@ import { PageFrame, PageHeader, relativeTime } from '@/components/pages';
 import { CATALOG, LogoTile, SOON, integrationError, markFor, speedLabel, type Source, type SourceType } from '@/components/integrations/catalog';
 import { SheetsConnect, type GoogleStatus } from '@/components/integrations/SheetsConnect';
 import { SourceDetails } from '@/components/integrations/SourceDetails';
-import { AutomationsTab } from '@/components/integrations/automations/AutomationsTab';
 
 const SECTION_LABEL: CSSProperties = { fontSize: 11, fontWeight: 600, letterSpacing: '.08em', color: 'var(--dim)', marginTop: 6 };
 const CARD: CSSProperties = { position: 'relative', background: 'var(--card)', border: '1px solid var(--line)' };
@@ -46,11 +44,11 @@ export default function IntegrationsPage() {
   const [detailsId, setDetailsId] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [confirmGoogleOff, setConfirmGoogleOff] = useState(false);
-  const [tab, setTab] = useState<'integrations' | 'automations'>(() => (params.get('tab') === 'automations' ? 'automations' : 'integrations'));
-  const pickTab = (next: 'integrations' | 'automations') => {
-    setTab(next);
-    router.replace(next === 'automations' ? '/integrations?tab=automations' : '/integrations', { scroll: false });
-  };
+  // Automations moved to their own page; keep old links working.
+  useEffect(() => {
+    if (params.get('tab') === 'automations') router.replace('/automations');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -140,12 +138,7 @@ export default function IntegrationsPage() {
   return (
     <PageFrame>
       <PageHeader title={t('title')} subtitle={t('subtitle')} />
-      <Tabs value={tab} onChange={pickTab} items={[
-        { key: 'integrations', label: t('tabs.integrations'), icon: 'hub' },
-        { key: 'automations', label: t('tabs.automations'), icon: 'smart_toy' },
-      ]} />
 
-      {tab === 'automations' ? <AutomationsTab manager={manager} /> : (<>
       {/* ── Connected sources ── */}
       <span className="neo-rise" style={SECTION_LABEL}>{t('sections.connected')}</span>
       <Glass as="section" glass="src" className="neo-card neo-rise" style={{ ...CARD, animationDelay: '.1s', borderRadius: 22, overflow: 'hidden' }}>
@@ -320,7 +313,6 @@ export default function IntegrationsPage() {
           </div>
         ))}
       </section>
-      </>)}
 
       <SheetsConnect
         open={connectKind !== null}
@@ -338,38 +330,6 @@ export default function IntegrationsPage() {
         onReconnectGoogle={() => startGoogle()}
       />
     </PageFrame>
-  );
-}
-
-function Tabs<K extends string>({ value, onChange, items }: { value: K; onChange: (k: K) => void; items: Array<{ key: K; label: string; icon: string }> }) {
-  const reduce = useReducedMotion();
-  return (
-    <div role="tablist" className="neo-rise" style={{ animationDelay: '.05s', display: 'flex', gap: 2, padding: 4, borderRadius: 999, background: 'var(--card2)', border: '1px solid var(--line)', width: 'fit-content', maxWidth: '100%', boxSizing: 'border-box' }}>
-      {items.map((it) => {
-        const on = it.key === value;
-        return (
-          <button
-            key={it.key}
-            type="button"
-            role="tab"
-            aria-selected={on}
-            onClick={() => onChange(it.key)}
-            className="neo-pill"
-            style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 8, height: 38, padding: '0 16px', borderRadius: 999, border: 0, font: 'inherit', fontSize: 13, cursor: 'pointer', background: 'transparent', color: on ? 'var(--text)' : 'var(--muted)', fontWeight: on ? 600 : 400, transition: 'color .2s' }}
-          >
-            {on && (
-              <motion.span
-                layoutId="integrations-tab"
-                transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 40 }}
-                style={{ position: 'absolute', inset: 0, borderRadius: 999, background: 'var(--card)', boxShadow: '0 1px 2px rgba(0,0,0,.12)', border: '1px solid var(--line)' }}
-              />
-            )}
-            <Icon name={it.icon} size={18} fv={`'FILL' ${on ? 1 : 0}, 'wght' 500`} style={{ position: 'relative' }} />
-            <span style={{ position: 'relative' }}>{it.label}</span>
-          </button>
-        );
-      })}
-    </div>
   );
 }
 

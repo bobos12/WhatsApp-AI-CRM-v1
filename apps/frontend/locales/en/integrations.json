@@ -1,10 +1,6 @@
 {
   "title": "Integrations",
   "subtitle": "Every lead from every channel lands in Neon, and automations act on it instantly.",
-  "tabs": {
-    "integrations": "Integrations",
-    "automations": "Automations"
-  },
   "sections": {
     "connected": "Your lead sources",
     "google": "Google account",
@@ -556,6 +552,12 @@
         "chip": "Tag added → assign to a team",
         "name": "Assign by tag"
       }
+    },
+    "page": {
+      "title": "Automations",
+      "subtitle": "When something happens to a lead, Neon acts on it instantly.",
+      "tabLeads": "Lead automations",
+      "tabReplies": "Auto-replies"
     }
   }
 }
