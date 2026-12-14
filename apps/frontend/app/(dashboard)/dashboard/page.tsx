@@ -24,7 +24,7 @@ import { QuickLinks, BroadcastCard, TemplatesCard } from '@/components/dashboard
 import { CHIP } from '@/components/dashboard/shared';
 import {
   useOpenConversations, useRecentConversations, waitingRows, useHotLeads, useLiveTicker,
-  useTemplates, useAudience, useCountUp,
+  useTemplates, useAudience, useCountUp, refreshDashboard,
 } from '@/components/dashboard/data';
 
 const SECTIONS: StatsSection[] = ['overview', 'series', 'agents', 'pipeline'];
@@ -135,6 +135,7 @@ export default function DashboardPage() {
               <span><Updated /></span>
             </span>
           </div>
+          <RefreshButton size={44} />
           <ThemeButton label={ts('neon.toggleTheme')} />
           <Link
             href="/broadcasts/new"
@@ -177,6 +178,7 @@ export default function DashboardPage() {
           </span>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+          <RefreshButton size={42} />
           <Link href="/contacts?import=1" className="neo-pill" style={{ ...PILL, padding: '0 16px', border: '1px solid var(--line2)', background: 'transparent', color: 'var(--text)' }}>
             {t('neon.importContacts')}
           </Link>
@@ -208,8 +210,8 @@ export default function DashboardPage() {
         <HotLeads count={k.hot.value} leads={leads?.top ?? null} avg={avgScore} />
       </section>
       <WaitingTable rows={open === null ? null : waiting} now={now} />
-      {manager && <WhatsAppBilling />}
       <RecentTable rows={recent} now={now} />
+      {manager && <WhatsAppBilling />}
       <section style={{ display: 'flex', flexWrap: 'wrap', gap: 14 }}>
         <TeamTable agents={agents} manager={manager} />
         <PipelineCard stats={pipeline} />
@@ -235,6 +237,33 @@ function ThemeButton({ label }: { label: string }) {
       style={{ flex: 'none', width: 44, height: 44, borderRadius: '50%', border: '1px solid var(--line2)', background: 'var(--card)', color: 'var(--text)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
     >
       <Icon name={theme === 'light' ? 'dark_mode' : 'light_mode'} size={22} fv="'FILL' 1" />
+    </button>
+  );
+}
+
+/** Reloads every number and list on the page. */
+function RefreshButton({ size }: { size: number }) {
+  const { t } = useTranslation('dashboard');
+  const refresh = useStatsStore((s) => s.refresh);
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    if (busy) return;
+    setBusy(true);
+    refreshDashboard();
+    await Promise.all([refresh(SECTIONS, { force: true }), new Promise((r) => setTimeout(r, 700))]);
+    setBusy(false);
+  };
+  return (
+    <button
+      type="button"
+      onClick={() => void run()}
+      aria-label={t('neon.refresh')}
+      title={t('neon.refresh')}
+      aria-busy={busy}
+      className="neo-thm"
+      style={{ flex: 'none', width: size, height: size, borderRadius: '50%', border: '1px solid var(--line2)', background: 'var(--card)', color: 'var(--text)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+    >
+      <Icon name="refresh" size={21} fv="'wght' 500" style={busy ? { animation: 'neo-spin .8s linear infinite' } : undefined} />
     </button>
   );
 }

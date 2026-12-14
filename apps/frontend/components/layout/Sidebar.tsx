@@ -1,5 +1,6 @@
 'use client';
 
+import { useLanguage } from '@/components/providers/I18nProvider';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -217,6 +218,8 @@ export default function Sidebar() {
         </div>
         )}
 
+        <LanguageButton expanded={expanded} />
+
         <WhatsAppBox expanded={expanded} />
       </div>
     </Glass>
@@ -274,5 +277,34 @@ function WhatsAppBox({ expanded }: { expanded: boolean }) {
       {box}
       {broken && <ConnectWhatsAppModal open={connectOpen} onClose={() => setConnectOpen(false)} />}
     </>
+  );
+}
+
+/** Switches between Arabic and English; shows the language it switches to. */
+function LanguageButton({ expanded }: { expanded: boolean }) {
+  const { t } = useTranslation('sidebar');
+  const { language, setLanguage } = useLanguage();
+  const next = language === 'ar' ? 'en' : 'ar';
+  const label = next === 'ar' ? 'العربية' : 'English';
+  return (
+    <button
+      type="button"
+      onClick={() => setLanguage(next)}
+      className="neo-thm"
+      aria-label={t('neon.language', { lang: label })}
+      title={t('neon.language', { lang: label })}
+      lang={next}
+      style={{
+        marginTop: -12, alignSelf: expanded ? 'stretch' : 'center', flex: 'none', height: expanded ? 46 : 44, width: expanded ? 'auto' : 44,
+        borderRadius: 999, border: '1px solid var(--line)', background: 'var(--card2)', color: 'var(--text)',
+        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, font: 'inherit', fontSize: 13, cursor: 'pointer',
+      }}
+    >
+      {expanded ? (
+        <><Icon name="translate" size={18} fv="'wght' 400" />{label}</>
+      ) : (
+        <span className="neo-num" style={{ fontSize: 13, fontWeight: 600, letterSpacing: 0 }}>{next === 'ar' ? 'ع' : 'EN'}</span>
+      )}
+    </button>
   );
 }

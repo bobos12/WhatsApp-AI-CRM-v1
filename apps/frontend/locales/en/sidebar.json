@@ -66,6 +66,7 @@
     "dark": "Dark",
     "lightMode": "Light mode",
     "darkMode": "Dark mode",
+    "language": "Switch to {{lang}}",
     "toggleTheme": "Toggle light and dark mode",
     "waConnected": "WhatsApp connected",
     "waConnecting": "Connecting WhatsApp…",

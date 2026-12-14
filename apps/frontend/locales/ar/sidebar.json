@@ -66,6 +66,7 @@
     "dark": "داكن",
     "lightMode": "الوضع الفاتح",
     "darkMode": "الوضع الداكن",
+    "language": "التبديل إلى {{lang}}",
     "toggleTheme": "تبديل الوضع الفاتح والداكن",
     "waConnected": "واتساب متصل",
     "waConnecting": "جارٍ ربط واتساب…",

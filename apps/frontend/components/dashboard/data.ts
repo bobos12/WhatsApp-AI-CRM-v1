@@ -24,6 +24,24 @@ export interface QueueRow {
   messages?: { fromMe?: boolean; direction?: string }[];
 }
 
+const REFRESH = 'neon:dashboard-refresh';
+
+/** Ask every dashboard section to load its data again. */
+export function refreshDashboard() {
+  window.dispatchEvent(new Event(REFRESH));
+}
+
+/** Bumps each time the dashboard's refresh button is pressed. */
+export function useRefreshNonce() {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    const bump = () => setN((x) => x + 1);
+    window.addEventListener(REFRESH, bump);
+    return () => window.removeEventListener(REFRESH, bump);
+  }, []);
+  return n;
+}
+
 export const contactName = (c: QueueRow['contact']) => c?.name || formatPhone(c?.phone || '');
 
 /** Open conversations, refreshed (debounced) on any message or chat change. */
@@ -47,7 +65,8 @@ function useConversations(query: string) {
       setRows((prev) => prev ?? []);
     }
   }, [query]);
-  useEffect(() => { void load(); }, [load]);
+  const nonce = useRefreshNonce();
+  useEffect(() => { void load(); }, [load, nonce]);
   const soon = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => { void load(); }, 700);
@@ -92,7 +111,8 @@ export function useHotLeads(limit = 3) {
       setLeads((prev) => prev ?? { top: [], avg: 0 });
     }
   }, [limit]);
-  useEffect(() => { void load(); }, [load]);
+  const nonce = useRefreshNonce();
+  useEffect(() => { void load(); }, [load, nonce]);
   useSocket('lead:updated', load);
   return leads;
 }
@@ -153,6 +173,7 @@ export interface TemplateRow { id: string; name: string; category?: string | nul
 /** WhatsApp templates, newest first. */
 export function useTemplates(enabled: boolean) {
   const [list, setList] = useState<TemplateRow[] | null>(null);
+  const nonce = useRefreshNonce();
   useEffect(() => {
     if (!enabled) return;
     let alive = true;
@@ -164,13 +185,14 @@ export function useTemplates(enabled: boolean) {
       })
       .catch(() => { if (alive) setList([]); });
     return () => { alive = false; };
-  }, [enabled]);
+  }, [enabled, nonce]);
   return list;
 }
 
 /** How many contacts a campaign can reach: everyone who hasn't opted out. */
 export function useAudience(enabled: boolean) {
   const [count, setCount] = useState<number | null>(null);
+  const nonce = useRefreshNonce();
   useEffect(() => {
     if (!enabled) return;
     let alive = true;
@@ -182,7 +204,7 @@ export function useAudience(enabled: boolean) {
       })
       .catch(() => { if (alive) setCount(null); });
     return () => { alive = false; };
-  }, [enabled]);
+  }, [enabled, nonce]);
   return count;
 }
 

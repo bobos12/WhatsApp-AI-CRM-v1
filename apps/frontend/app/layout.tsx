@@ -83,7 +83,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {/* eslint-disable-next-line @next/next/no-page-custom-font */}
         <link
           rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300..600,0..1,0&icon_names=add,apartment,apps,article,auto_awesome,campaign,check,chevron_left,chevron_right,close,content_copy,credit_card,dark_mode,forum,group,groups,handshake,home,left_panel_close,left_panel_open,light_mode,notifications,person_add,person_search,quickreply,refresh,right_panel_close,right_panel_open,search,sell,settings,smart_toy,task_alt,wallet&display=block"
+          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300..600,0..1,0&icon_names=add,apartment,apps,article,auto_awesome,call,campaign,check,check_circle,chevron_left,chevron_right,close,contactless,content_copy,credit_card,dark_mode,error,forum,group,groups,handshake,home,info,left_panel_close,left_panel_open,light_mode,notifications,person_add,person_search,progress_activity,quickreply,receipt_long,refresh,right_panel_close,right_panel_open,search,sell,settings,smart_toy,sync,task_alt,translate,verified,wallet&display=block"
         />
       </head>
       <body className="antialiased" suppressHydrationWarning>
