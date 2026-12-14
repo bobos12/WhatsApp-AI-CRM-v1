@@ -17,6 +17,8 @@ import MessagesChart, { MobileChart } from '@/components/dashboard/MessagesChart
 import HotLeads, { HotCard } from '@/components/dashboard/HotLeads';
 import WaitingTable, { WaitingList } from '@/components/dashboard/Waiting';
 import RecentTable from '@/components/dashboard/Recent';
+import { TeamTable, PipelineCard } from '@/components/dashboard/Team';
+import { isManager } from '@/lib/roles';
 import { QuickLinks, BroadcastCard, TemplatesCard } from '@/components/dashboard/MobileCards';
 import { CHIP } from '@/components/dashboard/shared';
 import {
@@ -24,7 +26,7 @@ import {
   useTemplates, useAudience, useCountUp,
 } from '@/components/dashboard/data';
 
-const SECTIONS: StatsSection[] = ['overview', 'series'];
+const SECTIONS: StatsSection[] = ['overview', 'series', 'agents', 'pipeline'];
 
 // The charts only change with the series, not with the count-up or the clock.
 const Chart = memo(MessagesChart);
@@ -73,6 +75,8 @@ export default function DashboardPage() {
   useLiveStats(SECTIONS);
   const overview = useStatsStore((s) => s.overview);
   const series = useStatsStore((s) => s.series);
+  const agents = useStatsStore((s) => s.agents);
+  const pipeline = useStatsStore((s) => s.pipeline);
   const error = useStatsStore((s) => s.error);
   const refresh = useStatsStore((s) => s.refresh);
 
@@ -92,7 +96,8 @@ export default function DashboardPage() {
 
   if (phone === null) return null;
 
-  const user = session?.user as { name?: string | null; email?: string | null } | undefined;
+  const user = session?.user as { name?: string | null; email?: string | null; role?: string } | undefined;
+  const manager = isManager(user?.role);
   const fullName = user?.name || user?.email || '';
   const firstName = (user?.name || '').split(/\s+/)[0];
   const unanswered = overview?.unansweredConversations ?? 0;
@@ -148,6 +153,8 @@ export default function DashboardPage() {
         <TemplatesCard templates={templates} />
         <HotCard count={k.hot.value} top={avgScore} />
         <WaitingList rows={open === null ? null : waiting} now={now} count={overview ? unanswered : waiting.length} />
+        <PipelineCard stats={pipeline} phone />
+        <TeamTable agents={agents} manager={manager} phone />
       </div>
     );
   }
@@ -200,6 +207,10 @@ export default function DashboardPage() {
       </section>
       <WaitingTable rows={open === null ? null : waiting} now={now} />
       <RecentTable rows={recent} now={now} />
+      <section style={{ display: 'flex', flexWrap: 'wrap', gap: 14 }}>
+        <TeamTable agents={agents} manager={manager} />
+        <PipelineCard stats={pipeline} />
+      </section>
     </div>
   );
 }
