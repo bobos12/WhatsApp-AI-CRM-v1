@@ -48,21 +48,21 @@ export function KpiCards({ kpis }: { kpis: Kpi[] }) {
   );
 }
 
-/** Phone: a sideways strip of fixed-width cards. */
+/** Phone: a two-by-two grid, all four visible at once. */
 export function KpiStrip({ kpis }: { kpis: Kpi[] }) {
   return (
-    <section className="neo-noscroll" style={{ display: 'flex', gap: 10, overflowX: 'auto', margin: '0 -16px', padding: '0 16px' }}>
+    <section style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
       {kpis.map((k, n) => (
         <Glass
           key={k.key}
           as="article"
           glass={`kpi${n}`}
           className="neo-rise neo-sweep"
-          style={{ position: 'relative', animationDelay: DELAYS[n], flex: 'none', width: 150, padding: 14, borderRadius: 18, background: 'var(--card)', border: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 6 }}
+          style={{ position: 'relative', animationDelay: DELAYS[n], minWidth: 0, padding: 14, borderRadius: 18, background: 'var(--card)', border: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 6 }}
         >
           <span style={{ fontSize: 11, color: 'var(--muted)' }}>{k.label}</span>
-          <span className="neo-num" style={{ fontSize: 26, fontWeight: 500 }}>{k.value}</span>
-          <span style={{ alignSelf: 'flex-start', fontSize: 10, padding: '2px 8px', borderRadius: 999, background: k.c[0], color: k.c[1] }}>{k.chip}</span>
+          <span className="neo-num" style={{ fontSize: 26, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis' }}>{k.value}</span>
+          <span style={{ alignSelf: 'flex-start', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 10, padding: '2px 8px', borderRadius: 999, background: k.c[0], color: k.c[1] }}>{k.chip}</span>
         </Glass>
       ))}
     </section>

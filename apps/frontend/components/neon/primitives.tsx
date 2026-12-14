@@ -25,7 +25,7 @@ export function LogoTile({ tile, glyph, radius, label }: { tile: number; glyph: 
       aria-label={label}
       style={{ flex: 'none', width: tile, height: tile, borderRadius: radius, background: 'var(--logoBg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
     >
-      <svg width={glyph} height={glyph} viewBox="0 0 24 24" aria-hidden="true">
+      <svg className="neo-logoglyph" width={glyph} height={glyph} viewBox="0 0 24 24" aria-hidden="true">
         <path d={LOGO_PATH} style={{ fill: 'var(--logoFill)' }} />
       </svg>
     </span>

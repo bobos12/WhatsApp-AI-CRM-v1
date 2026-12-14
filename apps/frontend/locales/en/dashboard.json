@@ -296,10 +296,10 @@
     "leads": {
       "title": "Hot leads",
       "all": "All leads",
-      "score": "Score {{score}}",
+      "score": "Avg. score {{score}}",
       "empty": "No hot leads right now",
       "mobileTitle": "Hot leads",
-      "mobileSub": "Score {{score}} — ready to buy now",
+      "mobileSub": "Avg. score {{score}} — ready to buy now",
       "viewList": "View list →"
     },
     "waiting": {

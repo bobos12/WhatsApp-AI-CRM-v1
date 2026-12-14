@@ -87,6 +87,7 @@ function specularUrl(w: number, h: number, radius: number): Promise<string> {
 /** Measures an element and returns its specular rim as an image URL. */
 export function useGlassSpecular<T extends HTMLElement>() {
   const [url, setUrl] = useState<string | null>(null);
+  const [stale, setStale] = useState(false);
   const [node, setNode] = useState<T | null>(null);
   const ref = useCallback((n: T | null) => setNode(n), []);
 
@@ -94,13 +95,20 @@ export function useGlassSpecular<T extends HTMLElement>() {
     if (!node || typeof ResizeObserver === 'undefined') return;
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let size = '';
     const measure = () => {
       const w = Math.round(node.offsetWidth), h = Math.round(node.offsetHeight);
       if (!w || !h) return;
+      size = `${w}x${h}`;
       const r = parseFloat(getComputedStyle(node).borderTopLeftRadius) || 20;
-      void specularUrl(w, h, r).then((u) => { if (alive) setUrl(u); });
+      void specularUrl(w, h, r).then((u) => { if (alive) { setUrl(u); setStale(false); } });
     };
-    const ro = new ResizeObserver(() => { clearTimeout(timer); timer = setTimeout(measure, 160); });
+    // A rim drawn for another size looks warped when stretched: hide it while
+    // the panel is resizing and fade the new one in once it settles.
+    const ro = new ResizeObserver(() => {
+      if (size && `${Math.round(node.offsetWidth)}x${Math.round(node.offsetHeight)}` !== size) setStale(true);
+      clearTimeout(timer); timer = setTimeout(measure, 160);
+    });
     // First paint first: the rims arrive once the entrance has settled.
     const start = setTimeout(() => { ro.observe(node); measure(); }, 700);
     let mq: MediaQueryList | null = null;
@@ -119,7 +127,7 @@ export function useGlassSpecular<T extends HTMLElement>() {
     };
   }, [node]);
 
-  return [ref, url] as const;
+  return [ref, stale ? null : url] as const;
 }
 
 /** The rim layer, painted under the panel's content. */
@@ -128,6 +136,7 @@ export function Specular({ url }: { url: string | null }) {
   return (
     <span
       aria-hidden="true"
+      className="neo-fade"
       style={{
         position: 'absolute', inset: 0, borderRadius: 'inherit', pointerEvents: 'none',
         backgroundImage: `url(${url})`, backgroundSize: '100% 100%', imageRendering: 'auto', zIndex: -1,

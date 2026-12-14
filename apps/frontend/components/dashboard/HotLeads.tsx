@@ -21,13 +21,17 @@ function Ring({ size, score }: { size: number; score: number }) {
   );
 }
 
-const nameOf = (l: HotLead) => l.contact?.name || formatPhone(l.contact?.phone || '');
+/** The saved name, unless it has no letters or digits (".", emoji only). */
+const nameOf = (l: HotLead) => {
+  const n = (l.contact?.name || '').trim();
+  return /[\p{L}\p{N}]/u.test(n) ? n : formatPhone(l.contact?.phone || '');
+};
 
 /** Desktop: the hot-lead count in a score ring, then the top three. */
-export default function HotLeads({ count, leads }: { count: string; leads: HotLead[] | null }) {
+export default function HotLeads({ count, leads, avg }: { count: string; leads: HotLead[] | null; avg: number }) {
   const { t, i18n } = useTranslation('dashboard');
   const isAr = i18n.language.startsWith('ar');
-  const top = leads?.[0]?.score ?? 0;
+  const top = avg;
   return (
     <Glass
       as="article"

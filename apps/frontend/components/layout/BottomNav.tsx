@@ -7,6 +7,7 @@ import { useSession } from 'next-auth/react';
 import { useTranslation } from 'react-i18next';
 import { haptic } from '@/lib/haptics';
 import { isManager } from '@/lib/roles';
+import { visibleGroups, SETTINGS_ITEM } from './nav-config';
 import { useOverlay } from '@/lib/overlay';
 import { useLiveCounts } from '@/hooks/useLiveCounts';
 import { useOperatorAccess } from '@/hooks/useOperatorAccess';
@@ -111,6 +112,12 @@ export default function BottomNav() {
 
 type SheetItem = { key: string; label: string; href: string; d: string; c: Tint };
 
+const TINTS: Record<string, Tint> = {
+  dashboard: 'g', conversations: 'g', contacts: 'b', leads: 'y', deals: 't', tasks: 'y',
+  broadcasts: 'g', templates: 'p', savedReplies: 'b', tags: 'y',
+  customerAi: 'g', chatbot: 'p', users: 'b', teams: 't', clients: 'r', settings: 'b',
+};
+
 function MoreSheet({ onClose }: { onClose: () => void }) {
   const pathname = usePathname();
   const { t } = useTranslation('sidebar');
@@ -125,32 +132,17 @@ function MoreSheet({ onClose }: { onClose: () => void }) {
     if (first.current !== pathname) onClose();
   }, [pathname, onClose]);
 
-  const groups: { title: string; items: SheetItem[] }[] = [
-    {
-      title: t('neon.mobile.groups.outreach'),
-      items: [
-        { key: 'savedReplies', label: t('nav.savedReplies'), href: '/saved-replies', d: 'quickreply', c: 'b' },
-        { key: 'tags', label: t('nav.tags'), href: '/tags', d: 'sell', c: 'y' },
-      ],
-    },
-    ...(manager ? [{
-      title: t('neon.mobile.groups.ai'),
-      items: [
-        { key: 'customerAi', label: t('nav.customerAi'), href: '/admin/customer-ai', d: 'smart_toy', c: 'g' as Tint },
-        { key: 'chatbot', label: t('neon.mobile.aiSettings'), href: '/admin/chatbot', d: 'auto_awesome', c: 'p' as Tint },
-      ],
-    }] : []),
-    ...((manager || isOperator) ? [{
-      title: t('neon.mobile.groups.admin'),
-      items: [
-        ...(manager ? [
-          { key: 'users', label: t('nav.users'), href: '/admin/users', d: 'person_add', c: 'b' as Tint },
-          { key: 'teams', label: t('nav.teams'), href: '/admin/teams', d: 'groups', c: 't' as Tint },
-        ] : []),
-        ...(isOperator ? [{ key: 'clients', label: t('nav.clients'), href: '/platform', d: 'apartment', c: 'r' as Tint }] : []),
-      ],
-    }] : []),
-  ];
+  // Every page the person can open, grouped as in the sidebar.
+  const groups: { title: string; items: SheetItem[] }[] = visibleGroups({ manager, operator: isOperator }).map((g, gi, all) => ({
+    title: t(`groups.${g.key}`),
+    items: [...g.items, ...(gi === all.length - 1 ? [SETTINGS_ITEM] : [])].map((it) => ({
+      key: it.key,
+      label: it.key === 'chatbot' ? t('neon.mobile.aiSettings') : t(`nav.${it.key}`),
+      href: it.href,
+      d: it.symbol,
+      c: TINTS[it.key] ?? 'b',
+    })),
+  }));
 
   return (
     <div role="dialog" aria-modal="true" aria-label={t('neon.mobile.allPages')} className="sm:hidden" style={{ position: 'fixed', inset: 0, zIndex: 50 }}>
@@ -158,7 +150,7 @@ function MoreSheet({ onClose }: { onClose: () => void }) {
       <div
         className="neo-sheetup"
         style={{
-          position: 'absolute', left: 0, right: 0, bottom: 0, lineHeight: 'normal', padding: '12px 16px max(34px, calc(env(safe-area-inset-bottom) + 12px))', borderRadius: '30px 30px 0 0',
+          position: 'absolute', left: 0, right: 0, bottom: 0, lineHeight: 'normal', overscrollBehavior: 'contain', padding: '12px 16px max(34px, calc(env(safe-area-inset-bottom) + 12px))', borderRadius: '30px 30px 0 0',
           background: 'var(--card)', backdropFilter: 'blur(30px) saturate(1.6)', WebkitBackdropFilter: 'blur(30px) saturate(1.6)', borderTop: '1px solid var(--line)',
           display: 'flex', flexDirection: 'column', gap: 14, maxHeight: 'calc(100dvh - env(safe-area-inset-top) - 24px)', overflowY: 'auto', color: 'var(--text)',
         }}

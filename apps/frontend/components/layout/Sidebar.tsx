@@ -179,7 +179,19 @@ export default function Sidebar() {
           })}
         </div>
 
-        <div style={{ marginTop: 'auto', display: 'flex', flexDirection: collapsed ? 'column' : 'row', gap: 4, padding: 4, borderRadius: 999, background: 'var(--card2)', border: '1px solid var(--line)' }}>
+        {collapsed ? (
+          <button
+            type="button"
+            onClick={() => setTheme(light ? 'dark' : 'light')}
+            className="neo-thm"
+            aria-label={t('neon.toggleTheme')}
+            title={t('neon.toggleTheme')}
+            style={{ marginTop: 'auto', alignSelf: 'center', flex: 'none', width: 44, height: 44, borderRadius: '50%', border: '1px solid var(--line)', background: 'var(--card2)', color: 'var(--text)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+          >
+            <Icon name={light ? 'dark_mode' : 'light_mode'} size={20} fv="'FILL' 1" />
+          </button>
+        ) : (
+        <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'row', gap: 4, padding: 4, borderRadius: 999, background: 'var(--card2)', border: '1px solid var(--line)' }}>
           <button
             type="button"
             onClick={() => setTheme('light')}
@@ -203,6 +215,7 @@ export default function Sidebar() {
             {expanded && <span>{t('neon.dark')}</span>}
           </button>
         </div>
+        )}
 
         <WhatsAppBox expanded={expanded} />
       </div>

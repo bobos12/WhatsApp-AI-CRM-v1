@@ -94,7 +94,7 @@ export default function DashboardPage() {
   const fullName = user?.name || user?.email || '';
   const firstName = (user?.name || '').split(/\s+/)[0];
   const unanswered = overview?.unansweredConversations ?? 0;
-  const topScore = leads?.[0]?.score ?? 0;
+  const avgScore = leads?.avg ?? 0;
 
   const errorPill = error && !overview && (
     <div role="alert" style={{ alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: 12, height: 40, paddingInlineStart: 16, paddingInlineEnd: 4, borderRadius: 999, background: CHIP.R[0], color: CHIP.R[1], fontSize: 13 }}>
@@ -144,7 +144,7 @@ export default function DashboardPage() {
         <PhoneChart week={series} />
         <BroadcastCard audience={audience} />
         <TemplatesCard templates={templates} />
-        <HotCard count={k.hot.value} top={topScore} />
+        <HotCard count={k.hot.value} top={avgScore} />
         <WaitingList rows={open === null ? null : waiting} now={now} count={overview ? unanswered : waiting.length} />
       </div>
     );
@@ -194,7 +194,7 @@ export default function DashboardPage() {
       <KpiCards kpis={[k.open, k.today, k.hot, k.contacts]} />
       <section style={{ display: 'flex', flexWrap: 'wrap', gap: 14 }}>
         <Chart week={series} />
-        <HotLeads count={k.hot.value} leads={leads} />
+        <HotLeads count={k.hot.value} leads={leads?.top ?? null} avg={avgScore} />
       </section>
       <WaitingTable rows={open === null ? null : waiting} now={now} />
     </div>

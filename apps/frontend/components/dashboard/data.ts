@@ -64,16 +64,21 @@ export interface HotLead {
   contact: { id: string; name: string | null; phone: string } | null;
 }
 
-/** Top leads by score (hot and qualified). */
+/**
+ * HOT leads only, so the list matches the hot-lead count: the first `limit`
+ * in the leads page's own order (priority, score, latest), plus the average
+ * score of all of them.
+ */
 export function useHotLeads(limit = 3) {
-  const [leads, setLeads] = useState<HotLead[] | null>(null);
+  const [leads, setLeads] = useState<{ top: HotLead[]; avg: number } | null>(null);
   const load = useCallback(async () => {
     try {
-      const data = await api.get('/api/leads?status=HOT,QUALIFIED&limit=10');
-      const list: HotLead[] = Array.isArray(data) ? data : [];
-      setLeads(list.sort((a, b) => b.score - a.score).slice(0, limit));
+      const data = await api.get('/api/leads?status=HOT');
+      const list: HotLead[] = (Array.isArray(data) ? data : []).filter((l: HotLead) => l.contact);
+      const avg = list.length ? Math.round(list.reduce((n, l) => n + (l.score || 0), 0) / list.length) : 0;
+      setLeads({ top: list.slice(0, limit), avg });
     } catch {
-      setLeads((prev) => prev ?? []);
+      setLeads((prev) => prev ?? { top: [], avg: 0 });
     }
   }, [limit]);
   useEffect(() => { void load(); }, [load]);
