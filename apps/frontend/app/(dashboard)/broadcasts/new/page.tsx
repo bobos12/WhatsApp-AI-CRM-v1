@@ -8,6 +8,7 @@ import Link from 'next/link';
 import BroadcastForm, { type BroadcastPayload } from '../../../../components/broadcasts/BroadcastForm';
 import { api } from '../../../../lib/api';
 import { useDirection } from '../../../../hooks/useDirection';
+import { CAMPAIGN_RECIPIENTS_KEY } from '../../../../components/pages/campaign-handoff';
 
 interface Contact {
   id: string;
@@ -21,6 +22,16 @@ export default function NewBroadcastPage() {
   const { t } = useTranslation('broadcasts');
   const { isRTL: isRtl } = useDirection();
   const [contacts, setContacts] = useState<Contact[]>([]);
+  // Numbers picked on the contacts page ("send campaign" on a selection).
+  const [preset] = useState<string[] | null>(() => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const raw = sessionStorage.getItem(CAMPAIGN_RECIPIENTS_KEY);
+      sessionStorage.removeItem(CAMPAIGN_RECIPIENTS_KEY);
+      const list = raw ? JSON.parse(raw) : null;
+      return Array.isArray(list) && list.length ? list.map(String) : null;
+    } catch { return null; }
+  });
 
   const fetchContacts = useCallback(async () => {
     try {
@@ -81,6 +92,7 @@ export default function NewBroadcastPage() {
 
       <BroadcastForm
         contacts={contacts}
+        initialValues={preset ? { name: '', message: '', recipients: preset } : undefined}
         onBack={() => router.push('/broadcasts')}
         onSave={handleSave}
         confirmBeforeSave

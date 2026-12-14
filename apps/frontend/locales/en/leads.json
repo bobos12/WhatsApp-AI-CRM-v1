@@ -104,5 +104,31 @@
     "minutesAgo": "{{count}}m ago",
     "hoursAgo": "{{count}}h ago",
     "daysAgo": "{{count}}d ago"
+  },
+  "neon": {
+    "title": "Lead management",
+    "subtitle": "Leads qualified by AI and ranked by priority, so you start with the best opportunities.",
+    "sub": {
+      "total": "All leads",
+      "needsAttention": "Waiting on your reply",
+      "buyingIntent": "Ready to close",
+      "hot": "High score",
+      "noHandoff": "Needs assigning"
+    },
+    "export": "Export",
+    "rescorePage": "Re-score this page",
+    "rescoring": "Scoring {{done}}/{{total}}",
+    "rescored": "Re-scored {{count}} leads",
+    "noun": "leads",
+    "score": "AI score",
+    "details": "Details",
+    "cols": {
+      "name": "Name",
+      "phone": "Phone",
+      "status": "Status",
+      "score": "Score",
+      "priority": "Priority",
+      "summary": "Summary"
+    }
   }
 }

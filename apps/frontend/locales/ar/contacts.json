@@ -264,5 +264,38 @@
     }
   },
   "call": "اتصال",
-  "edit": "تعديل"
+  "edit": "تعديل",
+  "neon": {
+    "stats": {
+      "total": "إجمالي جهات الاتصال",
+      "totalSub": "كل الجهات",
+      "saved": "المحفوظة",
+      "savedSub": "أرقام محفوظة",
+      "unsaved": "أرقام غير محفوظة",
+      "unsavedSub": "تحتاج حفظ",
+      "today": "مضافة اليوم",
+      "todaySub": "آخر 24 ساعة"
+    },
+    "fields": "الحقول",
+    "export": "تصدير ({{count}})",
+    "importCsv": "استيراد CSV",
+    "tags": "الوسوم",
+    "addTag": "إضافة وسم",
+    "selected": "جهة محددة",
+    "sendCampaign": "إرسال حملة",
+    "exportSel": "تصدير",
+    "delete": "حذف",
+    "noun": "جهة اتصال",
+    "deleteQ": "حذف {{count}} جهة؟",
+    "openChat": "فتح المحادثة",
+    "details": "التفاصيل",
+    "pickTag": "اختر وسماً",
+    "pickTagSub": "يُضاف إلى {{count}} جهة",
+    "tagApplied": "أُضيف الوسم إلى {{count}} جهة",
+    "noTags": "لا توجد وسوم بعد. أنشئها من صفحة الوسوم.",
+    "manageTags": "إدارة الوسوم",
+    "deleted": "تم الحذف",
+    "dateRange": "تاريخ الإضافة",
+    "openProfile": "فتح الملف"
+  }
 }

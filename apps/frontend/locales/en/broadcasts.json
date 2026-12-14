@@ -541,6 +541,13 @@
     "QUOTA": "Beyond today's safe sending volume"
   },
   "errorCode": {
+    "130472": "Held back by a Meta experiment — nothing wrong on your side",
+    "131021": "This is your own business number",
+    "131026": "This number isn’t on WhatsApp",
+    "131042": "Meta could not charge your payment method",
+    "131047": "Needed a template (outside the 24-hour window)",
+    "131049": "WhatsApp held it back (too many marketing messages to this person recently)",
+    "131050": "This person turned off marketing messages",
     "COLD_REACHOUT_463": "WhatsApp blocked this as cold outreach (463)",
     "BLOCKED_403": "This person has blocked your number",
     "NOT_ON_WHATSAPP": "This number is not on WhatsApp",
@@ -550,13 +557,6 @@
     "TIMEOUT": "WhatsApp did not respond in time",
     "INVALID_PHONE": "Not a valid phone number",
     "UNKNOWN": "Delivery failed",
-    "131026": "This number isn’t on WhatsApp",
-    "131049": "WhatsApp held it back (too many marketing messages to this person recently)",
-    "131050": "This person turned off marketing messages",
-    "130472": "Held back by a Meta experiment — nothing wrong on your side",
-    "131047": "Needed a template (outside the 24-hour window)",
-    "131021": "This is your own business number",
-    "131042": "Meta could not charge your payment method",
     "-1": "WhatsApp didn’t answer in time — it may still have arrived"
   },
   "template": {
@@ -629,14 +629,44 @@
     "unknown": "Your sending limit isn't known yet. Check WhatsApp is connected in Settings."
   },
   "errorAdvice": {
-    "131049": "Not your fault: WhatsApp caps how many marketing messages one person receives. Try them again in a few days.",
     "130472": "A Meta experiment on some numbers — nothing to do.",
-    "131026": "The number isn't on WhatsApp or can't receive messages. Fix it or remove it from contacts.",
-    "131050": "This person turned off marketing messages from businesses. Don’t send them campaigns.",
-    "131047": "More than 24 hours since they last wrote, so an approved template is required.",
-    "131042": "A payment problem at Meta. Open Settings → WhatsApp → Billing & payments.",
     "131021": "This is your own number — remove it from the audience.",
+    "131026": "The number isn't on WhatsApp or can't receive messages. Fix it or remove it from contacts.",
+    "131042": "A payment problem at Meta. Open Settings → WhatsApp → Billing & payments.",
+    "131047": "More than 24 hours since they last wrote, so an approved template is required.",
+    "131049": "Not your fault: WhatsApp caps how many marketing messages one person receives. Try them again in a few days.",
+    "131050": "This person turned off marketing messages from businesses. Don’t send them campaigns.",
     "RATE_LIMITED": "WhatsApp slowed sending for a while. Resend to the failed numbers later.",
     "QUOTA": "You went over WhatsApp's daily limit. Send the rest tomorrow."
+  },
+  "neon": {
+    "segs": {
+      "all": "All",
+      "sent": "Sent",
+      "scheduled": "Scheduled",
+      "drafts": "Drafts"
+    },
+    "selected": "selected",
+    "duplicate": "Duplicate",
+    "exportReports": "Export reports",
+    "delete": "Delete",
+    "viewReport": "View report",
+    "duplicateOne": "Duplicate campaign",
+    "edit": "Edit",
+    "noun": "campaigns",
+    "deleteQ": "Delete {{count}} campaigns?",
+    "ofAudience": "{{sent}} of {{total}}",
+    "deleted": "Deleted",
+    "duplicatedMany": "Duplicated {{count}} campaigns as drafts",
+    "date": "Date",
+    "cols": {
+      "name": "Campaign",
+      "status": "Status",
+      "audience": "Audience",
+      "sent": "Sent",
+      "date": "Date"
+    },
+    "allStatuses": "All statuses",
+    "statusLabel": "Status"
   }
 }

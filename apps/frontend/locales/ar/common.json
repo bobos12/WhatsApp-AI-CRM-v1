@@ -302,5 +302,24 @@
     "noOptions": "لا توجد خيارات.",
     "arabicRtl": "العربية — من اليمين إلى اليسار",
     "englishLtr": "الإنجليزية — من اليسار إلى اليمين"
+  },
+  "pages": {
+    "density": "كثافة الجدول",
+    "comfortable": "عرض مريح",
+    "compact": "عرض مضغوط",
+    "filter": "تصفية",
+    "selectAll": "تحديد الكل",
+    "select": "تحديد {{name}}",
+    "clearSelection": "إلغاء التحديد",
+    "bulk": "إجراءات جماعية",
+    "more": "المزيد",
+    "actions": "إجراءات",
+    "copyPhone": "نسخ الرقم",
+    "showing": "عرض {{from}}–{{to}} من {{total}} {{noun}}",
+    "rowsPerPage": "عدد الصفوف",
+    "pagination": "الصفحات",
+    "prev": "الصفحة السابقة",
+    "next": "الصفحة التالية",
+    "all": "الكل"
   }
 }

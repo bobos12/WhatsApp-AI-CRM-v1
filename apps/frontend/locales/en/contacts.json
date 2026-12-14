@@ -264,5 +264,38 @@
     }
   },
   "call": "Call",
-  "edit": "Edit"
+  "edit": "Edit",
+  "neon": {
+    "stats": {
+      "total": "Total contacts",
+      "totalSub": "All contacts",
+      "saved": "Saved",
+      "savedSub": "Saved numbers",
+      "unsaved": "Unsaved numbers",
+      "unsavedSub": "Need saving",
+      "today": "Added today",
+      "todaySub": "Last 24 hours"
+    },
+    "fields": "Fields",
+    "export": "Export ({{count}})",
+    "importCsv": "Import CSV",
+    "tags": "Tags",
+    "addTag": "Add tag",
+    "selected": "selected",
+    "sendCampaign": "Send campaign",
+    "exportSel": "Export",
+    "delete": "Delete",
+    "noun": "contacts",
+    "deleteQ": "Delete {{count}} contacts?",
+    "openChat": "Open conversation",
+    "details": "Details",
+    "pickTag": "Choose a tag",
+    "pickTagSub": "Added to {{count}} contacts",
+    "tagApplied": "Tag added to {{count}} contacts",
+    "noTags": "No tags yet. Create them on the Tags page.",
+    "manageTags": "Manage tags",
+    "deleted": "Deleted",
+    "dateRange": "Date added",
+    "openProfile": "Open profile"
+  }
 }

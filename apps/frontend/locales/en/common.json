@@ -302,5 +302,24 @@
     "noOptions": "No options defined.",
     "arabicRtl": "Arabic — right to left",
     "englishLtr": "English — left to right"
+  },
+  "pages": {
+    "density": "Table density",
+    "comfortable": "Comfortable",
+    "compact": "Compact",
+    "filter": "Filter",
+    "selectAll": "Select all",
+    "select": "Select {{name}}",
+    "clearSelection": "Clear selection",
+    "bulk": "Bulk actions",
+    "more": "More",
+    "actions": "Actions",
+    "copyPhone": "Copy number",
+    "showing": "Showing {{from}}–{{to}} of {{total}} {{noun}}",
+    "rowsPerPage": "Rows per page",
+    "pagination": "Pages",
+    "prev": "Previous page",
+    "next": "Next page",
+    "all": "All"
   }
 }

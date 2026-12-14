@@ -2,165 +2,168 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Plus, Megaphone, Trash2, Clock, AlertCircle,
-  SlidersHorizontal, ArrowUpDown, ArrowUp, ArrowDown, X, Info,
-  Search, Users, Loader2,
-} from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { AnimatePresence, motion } from 'motion/react';
 import { api } from '../../../lib/api';
 import { useSocket } from '../../../hooks/useSocket';
 import { useToast } from '../../../hooks/useToast';
-import { useSessionStatus } from '../../../hooks/useSessionStatus';
-import { TablePagination } from '../../../components/ui/TablePagination';
-import FriendlyError from '../../../components/ui/FriendlyError';
+import { useLiveData } from '../../../hooks/useLiveData';
+import { useRemembered } from '@/hooks/useRemembered';
 import { classifyError } from '../../../lib/friendly-error';
 import { formatSchedule } from '../../../lib/schedule';
-import { cn } from '../../../lib/utils';
-import { PageHeader, MetricStrip } from '../../../components/ui/page';
+import { downloadCsv } from '../../../lib/exportCsv';
 import {
-  ALL_STATUSES, BroadcastActions, MEDIA_ICONS, STATUS_DOTS, STATUS_STYLES,
-  RiskBadge, deliveryStats, useCountdownLabel, type BroadcastSummary as Broadcast,
+  ALL_STATUSES, EDITABLE_STATUSES, useCountdownLabel, type BroadcastSummary as Broadcast,
 } from '../../../components/broadcasts/shared';
 import ConfirmRiskDialog from '../../../components/broadcasts/ConfirmRiskDialog';
-import DailyLimit from '../../../components/broadcasts/DailyLimit';
-import FailureInsight from '../../../components/broadcasts/FailureInsight';
-import { useRemembered } from '@/hooks/useRemembered';
-import { useLiveData } from '../../../hooks/useLiveData';
-import { BulkBar } from '../../../components/ui/bulk-bar';
+import { Modal, ModalHeader, ModalFooter } from '../../../components/ui/modal';
+import { Glass } from '../../../components/neon/glass';
+import { Icon, fmt } from '../../../components/neon/primitives';
+import { usePhone } from '../../../components/neon/NeonShell';
+import {
+  PageFrame, PageHeader, PillButton, RoundButton, StatCards, Panel, SegmentedTabs, SearchField, FilterButton,
+  DensityToggle, useDensity, SortHeader, DateCell, BulkBar, BulkConfirm, Pager, Empty, RowMenu, useSelection, SelectAll,
+  StatusChip, type SortDir, type MenuItem,
+} from '../../../components/pages';
 
-type BroadcastSortKey = 'name' | 'status' | 'recipientCount' | 'totalSent' | 'progress' | 'createdAt';
+type SortKey = 'name' | 'recipientCount' | 'progress' | 'createdAt';
+type Seg = 'all' | 'sent' | 'scheduled' | 'drafts';
 
-/**
- * A scheduled broadcast shows when it will fire, plus how long until then; anything
- * else shows when it was created. The absolute time is printed straight from the
- * stored wall clock and its zone, so the list shows exactly what the user typed and
- * exactly what the scheduler will act on.
- */
-function WhenCell({ broadcast, now }: { broadcast: Broadcast; now: number }) {
-  const scheduled = broadcast.status === 'SCHEDULED' && broadcast.scheduledAtLocal;
-  const countdown = useCountdownLabel(scheduled ? broadcast.scheduledAt : null, now);
+const SEG_STATUSES: Record<Seg, string[] | null> = {
+  all: null,
+  sent: ['SENT', 'SENDING', 'PAUSED', 'COMPLETED', 'RUNNING'],
+  scheduled: ['SCHEDULED'],
+  drafts: ['DRAFT'],
+};
 
-  if (!scheduled) {
-    return (
-      <span>{new Date(broadcast.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</span>
-    );
-  }
+// Status chips: green for done or going, amber for waiting, neutral otherwise.
+// Never red: the client can't act on delivery failures, so they aren't shown.
+const STATUS_TONE: Record<string, { bg: string; fg: string; icon: string }> = {
+  SENT:      { bg: 'rgba(61,245,166,.12)', fg: 'var(--accT)', icon: 'check_circle' },
+  COMPLETED: { bg: 'rgba(61,245,166,.12)', fg: 'var(--accT)', icon: 'check_circle' },
+  SENDING:   { bg: 'rgba(61,245,166,.12)', fg: 'var(--accT)', icon: 'send' },
+  RUNNING:   { bg: 'rgba(61,245,166,.12)', fg: 'var(--accT)', icon: 'send' },
+  SCHEDULED: { bg: 'rgba(255,181,71,.12)', fg: 'var(--ambT)', icon: 'schedule' },
+  PAUSED:    { bg: 'rgba(255,181,71,.12)', fg: 'var(--ambT)', icon: 'pause' },
+  DRAFT:     { bg: 'var(--card2)', fg: 'var(--muted)', icon: 'edit' },
+};
+const NEUTRAL = { bg: 'var(--card2)', fg: 'var(--muted)', icon: 'block' };
 
+const progressOf = (b: Broadcast) => (b.recipientCount ? b.totalSent / b.recipientCount : 0);
+
+function WhenCell({ b, now }: { b: Broadcast; now: number }) {
+  const scheduled = b.status === 'SCHEDULED' && b.scheduledAtLocal;
+  const countdown = useCountdownLabel(scheduled ? b.scheduledAt : null, now);
+  if (!scheduled) return <DateCell iso={b.createdAt} />;
   return (
-    <div className="min-w-0">
-      <span
-        className="inline-flex items-center gap-1 text-blue-500 dark:text-blue-300"
-        title={`${broadcast.scheduledAtLocal} · ${broadcast.timezone}`}
-      >
-        <Clock className="h-3 w-3 shrink-0" />
-        <span className="truncate">{formatSchedule(broadcast.scheduledAtLocal, broadcast.timezone)}</span>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }} title={`${b.scheduledAtLocal} · ${b.timezone}`}>
+      <span style={{ fontSize: 13, color: 'var(--ambT)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+        <Icon name="schedule" size={14} fv="'FILL' 0, 'wght' 400" />{formatSchedule(b.scheduledAtLocal, b.timezone)}
       </span>
-      {countdown && (
-        <p className={cn('mt-0.5 text-[11px]', countdown.overdue ? 'text-amber-500' : 'text-ink-4/70')}>
-          {countdown.label}
-        </p>
-      )}
+      {countdown && <span style={{ fontSize: 11, color: 'var(--dim)' }}>{countdown.label}</span>}
     </div>
   );
 }
 
-function DeliveryCell({ broadcast }: { broadcast: Broadcast }) {
+function Delivery({ b }: { b: Broadcast }) {
   const { t } = useTranslation('broadcasts');
-  const { total, attempted, sentPct, failedPct, successRate } = deliveryStats(broadcast);
-
-  if (!total) return <span className="text-sm text-ink-4/60">—</span>;
-
-  // Nothing has been attempted yet: show the size of the audience, not a 0% bar
-  // that reads like a failure.
-  if (broadcast.status === 'DRAFT' || broadcast.status === 'SCHEDULED') {
-    return (
-      <span className="text-sm text-ink-3">
-        {t('delivery.queued', { count: total, defaultValue: '{{count}} queued' })}
-      </span>
-    );
+  const total = b.recipientCount || 0;
+  if (!total) return <span style={{ color: 'var(--dim)' }}>—</span>;
+  if (b.status === 'DRAFT' || b.status === 'SCHEDULED') {
+    return <span style={{ fontSize: 12, color: 'var(--muted)' }}>{t('delivery.queued', { count: total })}</span>;
   }
-
+  const pct = Math.min(100, Math.round((b.totalSent / total) * 100));
   return (
-    <div className="min-w-[9rem]">
-      <div
-        className="flex h-1.5 w-full overflow-hidden rounded-full bg-overlay"
-        role="progressbar"
-        aria-valuemin={0}
-        aria-valuemax={total}
-        aria-valuenow={attempted}
-      >
-        <div className="h-full bg-brand transition-all" style={{ width: `${sentPct}%` }} />
-        <div className="h-full bg-red-400 transition-all" style={{ width: `${failedPct}%` }} />
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 190 }}>
+      <div role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={b.totalSent} style={{ flex: 1, height: 6, borderRadius: 6, background: 'var(--card3)', overflow: 'hidden' }}>
+        <div style={{ height: '100%', width: `${pct}%`, borderRadius: 6, background: '#3DF5A6', transition: 'width .6s cubic-bezier(.16,1,.3,1)' }} />
       </div>
-      <p className="mt-1 text-[11px] tabular-nums text-ink-3">
-        <span className="font-medium text-ink">{broadcast.totalSent.toLocaleString()}</span>
-        {' / '}{total.toLocaleString()}
-        {broadcast.totalFailed > 0 && (
-          <span className="text-red-400">
-            {' · '}{t('delivery.failedCount', { count: broadcast.totalFailed, defaultValue: '{{count}} failed' })}
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', minWidth: 64 }}>
+        <span className="neo-num" style={{ fontSize: 13, fontWeight: 600, letterSpacing: 0 }}>{pct}%</span>
+        <span className="neo-num" style={{ fontSize: 11, color: 'var(--dim)', letterSpacing: 0 }}>{t('neon.ofAudience', { sent: fmt(b.totalSent), total: fmt(total) })}</span>
+      </div>
+    </div>
+  );
+}
+
+interface DailyUsage { limit: number | null; used: number; remaining: number | null; scheduledSoon: number }
+
+/** Meta's rolling-24h limit on new conversations, as a glass card. */
+function DailyLimitCard({ refreshKey }: { refreshKey: unknown }) {
+  const { t } = useTranslation('broadcasts');
+  const [daily, setDaily] = useState<DailyUsage | null>(null);
+  useEffect(() => {
+    api.get<{ daily?: DailyUsage }>('/api/broadcasts/health').then((h) => setDaily(h?.daily ?? null)).catch(() => {});
+  }, [refreshKey]);
+  if (!daily) return null;
+  const { limit, used, scheduledSoon } = daily;
+  const remaining = daily.remaining ?? 0;
+  const excess = limit === null ? 0 : scheduledSoon - remaining;
+  return (
+    <Glass
+      as="section"
+      glass="limit"
+      className="neo-card neo-rise"
+      style={{ position: 'relative', background: 'var(--card)', border: '1px solid var(--line)', animationDelay: '.2s', borderRadius: 22, padding: '18px 22px', display: 'flex', flexDirection: 'column', gap: 12 }}
+    >
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 15, fontWeight: 500 }}>
+          <Icon name="speed" size={20} fv="'FILL' 0, 'wght' 400" />
+          {t('dailyLimit.title')}
+          {limit !== null && <span className="neo-num" style={{ fontSize: 13, color: 'var(--muted)', fontWeight: 400, letterSpacing: 0 }}>{fmt(used)} {t('dailyLimit.of')} {fmt(limit)}</span>}
+        </span>
+        {limit !== null && (
+          <span style={{ display: 'flex', flexWrap: 'wrap', gap: 16, fontSize: 12, color: 'var(--muted)' }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ width: 8, height: 8, borderRadius: '50%', background: '#3DF5A6' }} />{t('dailyLimit.used')} <span className="neo-num" style={{ letterSpacing: 0 }}>{fmt(used)}</span></span>
+            {scheduledSoon > 0 && <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ width: 8, height: 8, borderRadius: '50%', background: '#FFB547' }} />{t('dailyLimit.scheduled')} <span className="neo-num" style={{ letterSpacing: 0 }}>{fmt(scheduledSoon)}</span></span>}
+            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--card3)' }} />{t('dailyLimit.remaining')} <span className="neo-num" style={{ letterSpacing: 0 }}>{fmt(remaining)}</span></span>
           </span>
         )}
-        {successRate !== null && attempted === total && (
-          <span className="text-ink-4/70"> · {successRate}%</span>
-        )}
-      </p>
-    </div>
+      </div>
+      {limit !== null && (
+        <div role="meter" aria-valuemin={0} aria-valuemax={limit} aria-valuenow={used} style={{ height: 8, borderRadius: 8, background: 'var(--card3)', overflow: 'hidden', display: 'flex' }}>
+          <div style={{ height: '100%', width: `${Math.min(100, (used / limit) * 100)}%`, background: '#3DF5A6', transition: 'width .6s' }} />
+          {scheduledSoon > 0 && <div style={{ height: '100%', width: `${Math.min(100, (Math.min(scheduledSoon, remaining) / limit) * 100)}%`, background: 'rgba(255,181,71,.8)' }} />}
+        </div>
+      )}
+      <span style={{ fontSize: 12, color: excess > 0 ? 'var(--ambT)' : 'var(--dim)' }}>
+        {limit === null ? t('dailyLimit.unknown') : excess > 0 ? t('dailyLimit.over', { excess: fmt(excess) }) : t('dailyLimit.hint', { limit: fmt(limit) })}
+      </span>
+    </Glass>
   );
-}
-
-function SortIcon({ active, dir }: { active: boolean; dir: 'asc' | 'desc' }) {
-  if (!active) return <ArrowUpDown className="h-3 w-3 opacity-40" />;
-  return dir === 'asc'
-    ? <ArrowUp className="h-3 w-3 text-brand" />
-    : <ArrowDown className="h-3 w-3 text-brand" />;
 }
 
 export default function BroadcastsPage() {
   const router = useRouter();
   const { t } = useTranslation('broadcasts');
+  const { t: tc } = useTranslation('common');
   const { t: tErr } = useTranslation('errors');
   const { success, error: toastError } = useToast();
-  const { status: waStatus } = useSessionStatus() as { status?: string };
+  const phone = usePhone();
+  const explain = (err: unknown) => toastError(tErr(`friendly.${classifyError(err).code}.title`));
 
-  // Turn a raw send/pause/delete error into a short, friendly toast headline.
-  const explainToast = (err: unknown) => toastError(tErr(`friendly.${classifyError(err).code}.title`));
+  const [broadcasts, setBroadcasts, first] = useRemembered<Broadcast[]>('broadcasts', []);
+  const [loading, setLoading] = useState(first);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [riskConfirm, setRiskConfirm] = useState<{ id: string; reason: string | null } | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<Broadcast | null>(null);
 
-  // ─── data ─────────────────────────────────────────────────────────────────
-  const [broadcasts, setBroadcasts, firstBroadcasts] = useRemembered<Broadcast[]>('broadcasts', []);
-  const [loading, setLoading]       = useState(firstBroadcasts);
-
-  // ─── row actions ──────────────────────────────────────────────────────────
-  const [sendingId, setSendingId]             = useState<string | null>(null);
-  /** Set when the server answered 428 — the campaign and the reason to show. */
-  const [riskConfirm, setRiskConfirm]         = useState<{ id: string; reason: string | null } | null>(null);
-  const [deletingId, setDeletingId]           = useState<string | null>(null);
-  const [pausingId, setPausingId]             = useState<string | null>(null);
-  const [busyId, setBusyId]                   = useState<string | null>(null);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-
-  // ─── search & advanced filters ────────────────────────────────────────────
-  const [search, setSearch]             = useState('');
-  const [showFilters, setShowFilters]   = useState(false);
+  const [seg, setSeg] = useState<Seg>('all');
+  const [search, setSearch] = useState('');
+  const [showFilters, setShowFilters] = useState(false);
   const [filterStatus, setFilterStatus] = useState('');
-  const [dateFrom, setDateFrom]         = useState('');
-  const [dateTo, setDateTo]             = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
 
-  // ─── sort ─────────────────────────────────────────────────────────────────
-  const [sortKey, setSortKey] = useState<BroadcastSortKey | null>('createdAt');
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
-
-  // ─── pagination ───────────────────────────────────────────────────────────
-  const [page, setPage]         = useState(1);
+  const [sortKey, setSortKey] = useState<SortKey>('createdAt');
+  const [sortDir, setSortDir] = useState<SortDir>('desc');
+  const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
-
-  // ─── selection ────────────────────────────────────────────────────────────
-  const [selectedIds, setSelectedIds]         = useState<Set<string>>(new Set());
-  const [showBulkConfirm, setShowBulkConfirm] = useState(false);
-  const [bulkDeleting, setBulkDeleting]       = useState(false);
-
-  // ─── Load ─────────────────────────────────────────────────────────────────
+  const [dense, setDense] = useDensity('campaigns');
+  const sel = useSelection();
+  const [bulkConfirm, setBulkConfirm] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   const fetchBroadcasts = useCallback(async () => {
     try {
@@ -171,38 +174,20 @@ export default function BroadcastsPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [setBroadcasts]);
   useLiveData('broadcasts', fetchBroadcasts);
-
   useEffect(() => { fetchBroadcasts(); }, [fetchBroadcasts]);
 
-  const onBroadcastProgress = useCallback(
-    ({ broadcastId, sent, failed }: { broadcastId: string; sent: number; failed: number; total: number }) => {
-      setBroadcasts((prev) =>
-        prev.map((b) =>
-          b.id === broadcastId ? { ...b, totalSent: sent, totalFailed: failed, status: 'SENDING' } : b,
-        ),
-      );
-    },
-    [],
-  );
+  const onProgress = useCallback(({ broadcastId, sent, failed }: { broadcastId: string; sent: number; failed: number }) => {
+    setBroadcasts((prev) => prev.map((b) => (b.id === broadcastId ? { ...b, totalSent: sent, totalFailed: failed, status: 'SENDING' } : b)));
+  }, [setBroadcasts]);
+  const onComplete = useCallback(({ broadcastId, sent, failed, status }: { broadcastId: string; sent: number; failed: number; status: string }) => {
+    setBroadcasts((prev) => prev.map((b) => (b.id === broadcastId ? { ...b, totalSent: sent, totalFailed: failed, status } : b)));
+  }, [setBroadcasts]);
+  useSocket('broadcast:progress', onProgress);
+  useSocket('broadcast:complete', onComplete);
 
-  const onBroadcastComplete = useCallback(
-    ({ broadcastId, sent, failed, status }: { broadcastId: string; sent: number; failed: number; total: number; status: string }) => {
-      setBroadcasts((prev) =>
-        prev.map((b) =>
-          b.id === broadcastId ? { ...b, totalSent: sent, totalFailed: failed, status } : b,
-        ),
-      );
-    },
-    [],
-  );
-
-  useSocket('broadcast:progress', onBroadcastProgress);
-  useSocket('broadcast:complete', onBroadcastComplete);
-
-  // A single clock for every countdown on the page. Ticking once a minute keeps
-  // "in 2h 15m" honest without re-rendering the table every second.
+  // One clock for every countdown; a minute is precise enough.
   const [now, setNow] = useState(() => Date.now());
   const hasScheduled = broadcasts.some((b) => b.status === 'SCHEDULED');
   useEffect(() => {
@@ -211,122 +196,72 @@ export default function BroadcastsPage() {
     return () => clearInterval(id);
   }, [hasScheduled]);
 
-  // ─── Derived data ─────────────────────────────────────────────────────────
+  // ─── Derived ──────────────────────────────────────────────────────────────
 
-  const processedBroadcasts = useMemo(() => {
-    let data = [...broadcasts];
+  const inSeg = (b: Broadcast, s: Seg) => !SEG_STATUSES[s] || SEG_STATUSES[s]!.includes(b.status);
+  const segCount = (s: Seg) => broadcasts.filter((b) => inSeg(b, s)).length;
 
-    const query = search.trim().toLowerCase();
-    if (query) data = data.filter((b) => b.name.toLowerCase().includes(query));
-
-    if (filterStatus) data = data.filter((b) => b.status === filterStatus);
-    if (dateFrom) data = data.filter((b) => new Date(b.createdAt) >= new Date(dateFrom));
-    if (dateTo)   data = data.filter((b) => new Date(b.createdAt) <= new Date(dateTo + 'T23:59:59'));
-    if (sortKey) {
-      data.sort((a, b) => {
-        let cmp = 0;
-        if (sortKey === 'totalSent' || sortKey === 'recipientCount') {
-          cmp = a[sortKey] - b[sortKey];
-        } else if (sortKey === 'progress') {
-          cmp = deliveryStats(a).attemptedPct - deliveryStats(b).attemptedPct;
-        } else if (sortKey === 'createdAt') {
-          cmp = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
-        } else {
-          cmp = String(a[sortKey] ?? '').localeCompare(String(b[sortKey] ?? ''));
-        }
-        return sortDir === 'asc' ? cmp : -cmp;
-      });
-    }
+  const processed = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const data = broadcasts.filter((b) =>
+      inSeg(b, seg)
+      && (!q || b.name.toLowerCase().includes(q))
+      && (!filterStatus || b.status === filterStatus)
+      && (!dateFrom || new Date(b.createdAt) >= new Date(dateFrom))
+      && (!dateTo || new Date(b.createdAt) <= new Date(dateTo + 'T23:59:59')));
+    data.sort((a, b) => {
+      const cmp = sortKey === 'name' ? a.name.localeCompare(b.name)
+        : sortKey === 'recipientCount' ? a.recipientCount - b.recipientCount
+        : sortKey === 'progress' ? progressOf(a) - progressOf(b)
+        : new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+      return sortDir === 'asc' ? cmp : -cmp;
+    });
     return data;
-  }, [broadcasts, search, filterStatus, dateFrom, dateTo, sortKey, sortDir]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [broadcasts, seg, search, filterStatus, dateFrom, dateTo, sortKey, sortDir]);
 
-  const totalCount = processedBroadcasts.length;
-
-  const paginatedBroadcasts = useMemo(() => {
-    const start = (page - 1) * pageSize;
-    return processedBroadcasts.slice(start, start + pageSize);
-  }, [processedBroadcasts, page, pageSize]);
-
-  // ─── Stats ────────────────────────────────────────────────────────────────
+  const total = processed.length;
+  const rows = useMemo(() => processed.slice((page - 1) * pageSize, page * pageSize), [processed, page, pageSize]);
+  const rowIds = rows.map((b) => b.id);
 
   const totals = broadcasts.reduce(
     (acc, b) => {
-      acc.total += 1;
-      acc.sent  += b.totalSent;
-      acc.failed += b.totalFailed;
-      if (b.status === 'SCHEDULED') acc.scheduled += 1;
-      if (b.status === 'SENDING')   acc.sending   += 1;
-      if (b.status === 'DRAFT')     acc.drafts    += 1;
+      acc.sent += b.totalSent;
+      if (b.status === 'SCHEDULED' || b.status === 'SENDING' || b.status === 'DRAFT') acc.inFlight += 1;
       return acc;
     },
-    { total: 0, sent: 0, failed: 0, scheduled: 0, sending: 0, drafts: 0 },
+    { sent: 0, inFlight: 0 },
   );
 
-  // ─── Sort ─────────────────────────────────────────────────────────────────
-
-  const handleSort = (key: BroadcastSortKey) => {
-    if (sortKey === key) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
-    else { setSortKey(key); setSortDir('asc'); }
+  const onSort = (k: SortKey) => {
+    if (sortKey === k) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    else { setSortKey(k); setSortDir(k === 'name' ? 'asc' : 'desc'); }
     setPage(1);
   };
 
-  const SortTh = ({ k, label, className }: { k: BroadcastSortKey; label: string; className?: string }) => (
-    <th
-      scope="col"
-      aria-label={label}
-      onClick={() => handleSort(k)}
-      className={cn(
-        'cursor-pointer select-none px-3 py-4 text-start text-xs font-semibold uppercase tracking-wider transition-colors lg:px-5 xl:px-6',
-        sortKey === k ? 'text-brand' : 'text-ink-3 hover:text-ink',
-        className,
-      )}
-    >
-      <span className="flex items-center gap-1.5 whitespace-nowrap">
-        {label}
-        <SortIcon active={sortKey === k} dir={sortDir} />
-      </span>
-    </th>
-  );
+  const filterCount = (filterStatus ? 1 : 0) + (dateFrom ? 1 : 0) + (dateTo ? 1 : 0);
+  const clearFilters = () => { setFilterStatus(''); setDateFrom(''); setDateTo(''); setSearch(''); setSeg('all'); setPage(1); };
 
-  // ─── Selection ────────────────────────────────────────────────────────────
+  // ─── Actions ──────────────────────────────────────────────────────────────
 
-  const toggleSelect = (id: string) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
-      return next;
-    });
-  };
-
-  const toggleAll = () => {
-    const pageIds = paginatedBroadcasts.map((b) => b.id);
-    const allSel = pageIds.every((id) => selectedIds.has(id));
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (allSel) pageIds.forEach((id) => next.delete(id));
-      else pageIds.forEach((id) => next.add(id));
-      return next;
-    });
-  };
-
-  const allPageSelected =
-    paginatedBroadcasts.length > 0 && paginatedBroadcasts.every((b) => selectedIds.has(b.id));
-  const somePageSelected =
-    !allPageSelected && paginatedBroadcasts.some((b) => selectedIds.has(b.id));
-
-  // ─── Row actions ──────────────────────────────────────────────────────────
-
-  /**
-   * 428 means the server rated this campaign critical risk and wants an explicit
-   * acknowledgement. Anything else is a real failure. Sending `acknowledged`
-   * blindly on the first attempt would defeat the check entirely, so the retry
-   * only ever happens after the user has seen the dialog.
-   */
-  const handleSendBroadcast = async (id: string, acknowledged = false) => {
+  const run = async (id: string, fn: () => Promise<unknown>, ok?: string) => {
+    setBusyId(id);
     try {
-      setSendingId(id);
+      await fn();
+      if (ok) success(ok);
+      await fetchBroadcasts();
+    } catch (err) {
+      explain(err);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  /** 428 = critical risk: the server wants an explicit acknowledgement first. */
+  const send = async (id: string, acknowledged = false) => {
+    setBusyId(id);
+    try {
       await api.post(`/api/broadcasts/${id}/send`, acknowledged ? { acknowledged: true } : {});
-      success('Broadcast started sending.');
       setRiskConfirm(null);
       await fetchBroadcasts();
     } catch (err) {
@@ -334,625 +269,256 @@ export default function BroadcastsPage() {
         setRiskConfirm({ id, reason: err instanceof Error ? err.message : null });
         return;
       }
-      explainToast(err);
+      explain(err);
     } finally {
-      setSendingId(null);
+      setBusyId(null);
     }
   };
 
-  const handlePauseBroadcast = async (id: string) => {
+  const duplicate = async (id: string) => {
+    setBusyId(id);
     try {
-      setPausingId(id);
-      await api.post(`/api/broadcasts/${id}/pause`, {});
-      success('Broadcast paused.');
-      await fetchBroadcasts();
-    } catch (err) {
-      explainToast(err);
-    } finally {
-      setPausingId(null);
-    }
-  };
-
-  const handleResumeBroadcast = async (id: string) => {
-    try {
-      setPausingId(id);
-      await api.post(`/api/broadcasts/${id}/resume`, {});
-      success('Broadcast resumed.');
-      await fetchBroadcasts();
-    } catch (err) {
-      explainToast(err);
-    } finally {
-      setPausingId(null);
-    }
-  };
-
-  /** Copy a campaign, audience and attachment included. The copy lands as a draft. */
-  const handleDuplicate = async (id: string) => {
-    try {
-      setBusyId(id);
       const copy = await api.post<Broadcast>(`/api/broadcasts/${id}/duplicate`, {});
       setBroadcasts((prev) => [copy, ...prev]);
-      success(t('toasts.duplicated', { defaultValue: 'Broadcast duplicated as a draft.' }));
+      success(t('toasts.duplicated'));
     } catch (err) {
-      explainToast(err);
+      explain(err);
     } finally {
       setBusyId(null);
     }
   };
 
-  /** Cancel a schedule without sending — the broadcast returns to draft. */
-  const handleUnschedule = async (id: string) => {
-    try {
-      setBusyId(id);
-      await api.post(`/api/broadcasts/${id}/unschedule`, {});
-      success(t('toasts.unscheduled', { defaultValue: 'Schedule cancelled. The broadcast is back in drafts.' }));
-      await fetchBroadcasts();
-    } catch (err) {
-      explainToast(err);
-    } finally {
-      setBusyId(null);
-    }
-  };
-
-  const handleDeleteBroadcast = async (id: string) => {
+  const deleteOne = async (b: Broadcast) => {
+    setConfirmDelete(null);
     const snapshot = broadcasts;
-    // Deleting a campaign that is mid-flight stops the send too — report that,
-    // so the user knows the remaining recipients were spared and isn't left
-    // wondering whether messages are still going out behind a vanished row.
-    const status = broadcasts.find((b) => b.id === id)?.status;
-    const wasLive = status === 'SENDING' || status === 'PAUSED';
-    setBroadcasts((prev) => prev.filter((b) => b.id !== id));
-    setConfirmDeleteId(null);
-    setSelectedIds((prev) => { const n = new Set(prev); n.delete(id); return n; });
-    setDeletingId(id);
+    setBroadcasts((prev) => prev.filter((x) => x.id !== b.id));
+    sel.setIds((p) => { const n = new Set(p); n.delete(b.id); return n; });
     try {
-      await api.delete(`/api/broadcasts/${id}`);
-      success(wasLive ? 'Broadcast stopped and deleted.' : 'Broadcast deleted.');
+      await api.delete(`/api/broadcasts/${b.id}`);
+      success(t('neon.deleted'));
     } catch (err) {
       setBroadcasts(snapshot);
-      explainToast(err);
-    } finally {
-      setDeletingId(null);
+      explain(err);
     }
   };
 
-  const handleBulkDelete = async () => {
-    setBulkDeleting(true);
-    const ids = Array.from(selectedIds);
-    const snapshot = broadcasts;
-    setBroadcasts((prev) => prev.filter((b) => !selectedIds.has(b.id)));
-    try {
-      await Promise.allSettled(ids.map((id) => api.delete(`/api/broadcasts/${id}`)));
-      success(`${ids.length} broadcast${ids.length !== 1 ? 's' : ''} deleted.`);
-    } catch {
-      setBroadcasts(snapshot);
-      toastError('Some broadcasts could not be deleted.');
-    } finally {
-      setSelectedIds(new Set());
-      setShowBulkConfirm(false);
-      setBulkDeleting(false);
-    }
+  const deleteSelected = async () => {
+    setBulkBusy(true);
+    const ids = Array.from(sel.ids);
+    await Promise.allSettled(ids.map((id) => api.delete(`/api/broadcasts/${id}`)));
+    sel.clear();
+    setBulkConfirm(false);
+    setBulkBusy(false);
+    success(t('neon.deleted'));
+    fetchBroadcasts();
   };
 
-  // ─── Derived helpers ──────────────────────────────────────────────────────
-
-  const advancedFilterCount = (filterStatus ? 1 : 0) + (dateFrom ? 1 : 0) + (dateTo ? 1 : 0);
-  const hasAnyFilter = advancedFilterCount > 0 || search.trim().length > 0;
-
-  const clearAdvancedFilters = () => {
-    setFilterStatus('');
-    setDateFrom('');
-    setDateTo('');
-    setSearch('');
-    setPage(1);
+  const duplicateSelected = async () => {
+    setBulkBusy(true);
+    const ids = Array.from(sel.ids);
+    const results = await Promise.allSettled(ids.map((id) => api.post(`/api/broadcasts/${id}/duplicate`, {})));
+    setBulkBusy(false);
+    sel.clear();
+    success(t('neon.duplicatedMany', { count: results.filter((r) => r.status === 'fulfilled').length }));
+    fetchBroadcasts();
   };
 
-  // ─── Render ───────────────────────────────────────────────────────────────
+  const exportReports = () => {
+    const picked = broadcasts.filter((b) => sel.ids.has(b.id));
+    downloadCsv(
+      `campaigns-${new Date().toISOString().slice(0, 10)}.csv`,
+      [t('neon.cols.name'), t('neon.cols.status'), t('neon.cols.audience'), t('neon.cols.sent'), t('neon.cols.date')],
+      picked.map((b) => [b.name, t(`status.${b.status}`, { defaultValue: b.status }), String(b.recipientCount), String(b.totalSent), new Date(b.createdAt).toISOString().slice(0, 10)]),
+    );
+  };
+
+  const menu = (b: Broadcast): MenuItem[] => [
+    { icon: 'send', label: t('actions.sendNow'), onClick: () => send(b.id), hidden: b.status !== 'DRAFT' },
+    { icon: 'pause', label: t('actions.pause'), onClick: () => run(b.id, () => api.post(`/api/broadcasts/${b.id}/pause`, {})), hidden: b.status !== 'SENDING' },
+    { icon: 'play_arrow', label: t('actions.resume'), onClick: () => run(b.id, () => api.post(`/api/broadcasts/${b.id}/resume`, {})), hidden: b.status !== 'PAUSED' },
+    { icon: 'event_busy', label: t('actions.unschedule'), onClick: () => run(b.id, () => api.post(`/api/broadcasts/${b.id}/unschedule`, {}), t('toasts.unscheduled')), hidden: b.status !== 'SCHEDULED' },
+    { icon: 'edit', label: t('neon.edit'), href: `/broadcasts/${b.id}/edit`, hidden: !EDITABLE_STATUSES.includes(b.status) },
+    { icon: 'delete', label: t('neon.delete'), onClick: () => setConfirmDelete(b), danger: true },
+  ];
+
+  const chip = (b: Broadcast) => {
+    const tone = STATUS_TONE[b.status] ?? NEUTRAL;
+    return <StatusChip icon={tone.icon} label={t(`status.${b.status}`, { defaultValue: b.status })} bg={tone.bg} fg={tone.fg} />;
+  };
+
+  const stats = [
+    { label: t('stats.totalBroadcasts'), value: broadcasts.length, sub: t('stats.allCampaigns'), icon: 'campaign', color: 'var(--text)', ibg: 'var(--card2)' },
+    { label: t('stats.messagesSent'), value: totals.sent, sub: t('stats.cumulativeDeliveries'), icon: 'done_all', color: 'var(--accT)', ibg: 'rgba(61,245,166,.12)' },
+    { label: t('stats.inFlight'), value: totals.inFlight, sub: t('stats.inFlightSub'), icon: 'schedule_send', color: 'var(--text)', ibg: 'var(--card2)' },
+  ];
 
   return (
-    <div className="space-y-6">
-
+    <PageFrame>
       <PageHeader
         title={t('title')}
-        description={t('subtitle')}
-        actions={
-          <Link href="/broadcasts/new" className="btn btn-primary">
-            <Plus aria-hidden="true" />
-            {t('newBroadcast')}
-          </Link>
-        }
+        subtitle={phone ? undefined : t('subtitle')}
+        actions={<PillButton icon="add" label={t('newBroadcast')} primary href="/broadcasts/new" />}
       />
 
-      <MetricStrip
-        items={[
-          { label: t('stats.totalBroadcasts'), value: totals.total, sub: t('stats.allCampaigns') },
-          { label: t('stats.messagesSent'), value: totals.sent, sub: t('stats.cumulativeDeliveries'), tone: 'brand' },
-          { label: t('stats.failed'), value: totals.failed, sub: t('stats.sendFailures'), tone: totals.failed > 0 ? 'danger' : undefined },
-          { label: t('stats.inFlight'), value: totals.scheduled + totals.sending + totals.drafts, sub: t('stats.inFlightSub'), live: totals.sending > 0 },
-        ]}
-      />
+      <StatCards items={stats} ready={!loading} />
 
-      <DailyLimit refreshKey={broadcasts} />
+      <DailyLimitCard refreshKey={broadcasts} />
 
-      {/* ── Why did messages fail? — friendly, actionable explanation ── */}
-      {totals.failed > 0 && (
-        waStatus === 'disconnected' ? (
-          <FriendlyError classified={{ code: 'whatsappDisconnected', severity: 'error', values: {}, raw: '' }} />
-        ) : (
-          <FailureInsight failed={totals.failed} />
-        )
-      )}
+      <Panel delay={0.3}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, padding: phone ? 14 : '18px 20px' }}>
+          <SegmentedTabs<Seg>
+            value={seg}
+            onChange={(v) => { setSeg(v); setPage(1); }}
+            items={(['all', 'sent', 'scheduled', 'drafts'] as Seg[]).map((k) => ({ key: k, label: t(`neon.segs.${k}`), count: segCount(k) }))}
+          />
+          <SearchField value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder={t('searchPlaceholder')} />
+          <FilterButton onClick={() => setShowFilters((f) => !f)} open={showFilters} active={showFilters || filterCount > 0} count={filterCount} />
+          {!phone && <DensityToggle dense={dense} onChange={setDense} />}
+        </div>
 
-      {/* ── Table ── */}
-      <div className="rounded-xl border border-line bg-surface overflow-hidden">
-
-        {/* Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3 sm:py-4 border-b border-line">
-          <div className="flex items-center gap-3">
-            {/* Select-all for the card list, which has no header row of its own */}
-            <label className="flex cursor-pointer items-center gap-2 md:hidden">
-              <input
-                type="checkbox"
-                checked={allPageSelected}
-                ref={(el) => { if (el) el.indeterminate = somePageSelected; }}
-                onChange={toggleAll}
-                className="h-4 w-4 cursor-pointer rounded border-line-strong accent-brand"
-              />
-            </label>
-            <p className="text-xs text-ink-3">
-              {totalCount} {totalCount === 1 ? t('table.name').toLowerCase() : t('title').toLowerCase()}
-              {selectedIds.size > 0 && (
-                <span className="ms-2 font-medium text-brand">· {selectedIds.size}</span>
-              )}
-            </p>
-            {selectedIds.size > 0 && (
-              <button
-                type="button"
-                onClick={() => setSelectedIds(new Set())}
-                className="text-xs text-ink-3 hover:text-ink transition-colors"
-              >
-                {t('common:actions.deselectAll')}
-              </button>
-            )}
-          </div>
-
-          <div className="flex flex-1 items-center justify-end gap-2 sm:flex-none">
-            <div className="relative flex-1 sm:w-56 sm:flex-none">
-              <Search className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-4" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-                placeholder={t('searchPlaceholder')}
-                className="field h-9 w-full ps-9 pe-8 transition-colors"
-              />
-              {search && (
-                <button
-                  type="button"
-                  onClick={() => { setSearch(''); setPage(1); }}
-                  aria-label={t('clearFilters')}
-                  className="absolute end-2 top-1/2 -translate-y-1/2 text-ink-3 hover:text-ink"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setShowFilters((f) => !f)}
-              className={cn(
-                'inline-flex h-9 shrink-0 items-center gap-2 rounded-xl border px-3 text-sm transition-colors',
-                showFilters || advancedFilterCount > 0
-                  ? 'border-brand/40 bg-brand/10 text-brand'
-                  : 'border-line bg-raised text-ink-3 hover:bg-raised',
-              )}
+        <AnimatePresence initial={false}>
+          {showFilters && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+              style={{ overflow: 'hidden', borderTop: '1px solid var(--line)' }}
             >
-              <SlidersHorizontal className="h-4 w-4" />
-              <span className="hidden sm:inline">{t('common:actions.filter')}</span>
-              {advancedFilterCount > 0 && (
-                <span className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold text-brand-fg">
-                  {advancedFilterCount}
-                </span>
-              )}
-            </button>
-          </div>
-        </div>
-
-        {/* Advanced filter panel */}
-        {showFilters && (
-          <div className="border-b border-line bg-raised px-4 sm:px-6 py-4">
-            <div className="flex flex-wrap items-end gap-3 sm:gap-4">
-              <div className="w-full sm:w-auto">
-                <p className="mb-1.5 text-xs font-medium text-ink-3">{t('common:labels.status')}</p>
-                <select
-                  value={filterStatus}
-                  onChange={(e) => { setFilterStatus(e.target.value); setPage(1); }}
-                  className="field h-9 w-full sm:w-auto"
-                >
-                  <option value="">{t('allStatuses')}</option>
-                  {ALL_STATUSES.map((s) => <option key={s} value={s}>{t(`status.${s}`)}</option>)}
-                </select>
+              <div style={{ padding: phone ? 14 : '16px 20px', display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: 12 }}>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, color: 'var(--muted)' }}>
+                  {t('neon.statusLabel')}
+                  <select value={filterStatus} onChange={(e) => { setFilterStatus(e.target.value); setPage(1); }} className="field w-auto">
+                    <option value="">{t('neon.allStatuses')}</option>
+                    {ALL_STATUSES.map((s) => <option key={s} value={s}>{t(`status.${s}`)}</option>)}
+                  </select>
+                </label>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, color: 'var(--muted)' }}>
+                  {t('createdFrom')}
+                  <input type="date" value={dateFrom} onChange={(e) => { setDateFrom(e.target.value); setPage(1); }} className="field w-auto" />
+                </label>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, color: 'var(--muted)' }}>
+                  {t('createdTo')}
+                  <input type="date" value={dateTo} onChange={(e) => { setDateTo(e.target.value); setPage(1); }} className="field w-auto" />
+                </label>
+                {filterCount > 0 && <PillButton icon="close" label={t('clearFilters')} height={38} onClick={clearFilters} />}
               </div>
-              <div className="w-full sm:w-auto">
-                <p className="mb-1.5 text-xs font-medium text-ink-3">{t('createdFrom')}</p>
-                <input
-                  type="date"
-                  value={dateFrom}
-                  onChange={(e) => { setDateFrom(e.target.value); setPage(1); }}
-                  className="field h-9 w-full sm:w-auto"
-                />
-              </div>
-              <div className="w-full sm:w-auto">
-                <p className="mb-1.5 text-xs font-medium text-ink-3">{t('createdTo')}</p>
-                <input
-                  type="date"
-                  value={dateTo}
-                  onChange={(e) => { setDateTo(e.target.value); setPage(1); }}
-                  className="field h-9 w-full sm:w-auto"
-                />
-              </div>
-              {advancedFilterCount > 0 && (
-                <button
-                  type="button"
-                  onClick={clearAdvancedFilters}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-line px-3 text-sm text-ink-3 hover:bg-raised transition-colors"
-                >
-                  <X className="h-3.5 w-3.5" /> {t('clearFilters')}
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* ── Card list — phones and small tablets, where a 7-column table can't fit ── */}
-        <div className="divide-y divide-line md:hidden">
-          {loading ? (
-            [...Array(3)].map((_, i) => (
-              <div key={i} className="animate-pulse px-4 py-4 space-y-2">
-                <div className="h-4 w-2/3 rounded bg-raised" />
-                <div className="h-5 w-20 rounded-full bg-raised" />
-                <div className="flex gap-4">
-                  <div className="h-3 w-14 rounded bg-raised" />
-                  <div className="h-3 w-14 rounded bg-raised" />
-                </div>
-              </div>
-            ))
-          ) : paginatedBroadcasts.length === 0 ? (
-            <div className="px-4 py-16 text-center">
-              <Megaphone className="mx-auto mb-3 h-8 w-8 text-ink-4/30" />
-              <p className="text-sm text-ink-3">
-                {hasAnyFilter ? t('noResults') : t('noBroadcasts')}
-              </p>
-              {hasAnyFilter ? (
-                <button type="button" onClick={clearAdvancedFilters} className="mt-2 text-xs text-brand hover:underline">{t('clearFilters')}</button>
-              ) : (
-                <Link href="/broadcasts/new" className="mt-2 inline-flex items-center gap-1 text-xs text-brand hover:underline">
-                  <Plus className="h-3 w-3" /> {t('noBroadcastsSubtitle')}
-                </Link>
-              )}
-            </div>
-          ) : (
-            paginatedBroadcasts.map((broadcast) => (
-              <div
-                key={broadcast.id}
-                className={cn(
-                  'px-4 py-3 transition-colors',
-                  selectedIds.has(broadcast.id) && 'bg-brand/8',
-                )}
-              >
-                {/* top row: checkbox + name + status */}
-                <div className="flex items-start gap-3">
-                  <input
-                    type="checkbox"
-                    checked={selectedIds.has(broadcast.id)}
-                    onChange={() => toggleSelect(broadcast.id)}
-                    className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-line-strong accent-brand"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <Link
-                        href={`/broadcasts/${broadcast.id}`}
-                        className="truncate text-sm font-semibold text-ink hover:text-brand dark:hover:text-brand"
-                      >
-                        {broadcast.name}
-                      </Link>
-                      {broadcast.mediaType && MEDIA_ICONS[broadcast.mediaType] && (
-                        <span className="inline-flex items-center rounded-full bg-brand/12 p-1 text-brand">
-                          {(() => { const Icon = MEDIA_ICONS[broadcast.mediaType!]; return <Icon className="h-2.5 w-2.5" />; })()}
-                        </span>
-                      )}
-                      <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium', STATUS_STYLES[broadcast.status] ?? STATUS_STYLES.DRAFT)}>
-                        <span className={cn('h-1.5 w-1.5 rounded-full', STATUS_DOTS[broadcast.status] ?? 'bg-ink-4')} />
-                        {t(`status.${broadcast.status}`, { defaultValue: broadcast.status })}
-                      </span>
-                      <RiskBadge canSend={(broadcast as any).preflight?.canSend} />
-                    </div>
-
-                    {/* meta row */}
-                    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-3">
-                      <span className="flex items-center gap-1">
-                        <Users className="h-3 w-3" /> {broadcast.recipientCount.toLocaleString()}
-                      </span>
-                      <WhenCell broadcast={broadcast} now={now} />
-                    </div>
-
-                    <div className="mt-2 max-w-[16rem]">
-                      <DeliveryCell broadcast={broadcast} />
-                    </div>
-
-                    {broadcast.lastError && (
-                      <p className="mt-1.5 flex items-start gap-1.5 text-[11px] text-red-400">
-                        <AlertCircle className="mt-0.5 h-3 w-3 shrink-0" />
-                        {broadcast.lastError}
-                      </p>
-                    )}
-
-                    {/* action row */}
-                    <div className="mt-2.5">
-                      <BroadcastActions
-                        broadcast={broadcast}
-                        align="start"
-                        busy={busyId === broadcast.id || deletingId === broadcast.id}
-                        sending={sendingId === broadcast.id}
-                        pausing={pausingId === broadcast.id}
-                        confirming={confirmDeleteId === broadcast.id}
-                        onView={() => router.push(`/broadcasts/${broadcast.id}`)}
-                        onSend={() => handleSendBroadcast(broadcast.id)}
-                        onPause={() => handlePauseBroadcast(broadcast.id)}
-                        onResume={() => handleResumeBroadcast(broadcast.id)}
-                        onEdit={() => router.push(`/broadcasts/${broadcast.id}/edit`)}
-                        onDuplicate={() => handleDuplicate(broadcast.id)}
-                        onUnschedule={() => handleUnschedule(broadcast.id)}
-                        onAskDelete={() => setConfirmDeleteId(broadcast.id)}
-                        onConfirmDelete={() => handleDeleteBroadcast(broadcast.id)}
-                        onCancelDelete={() => setConfirmDeleteId(null)}
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ))
+            </motion.div>
           )}
-        </div>
+        </AnimatePresence>
 
-        {/*
-          ── Table — tablets and up ──
-          Columns drop out as the viewport narrows, most-dispensable first:
-          "Audience" below xl (its number is already inside the delivery cell) and
-          "When" below lg. `overflow-x-auto` is the last resort, not the plan.
-        */}
-        <div className="hidden overflow-x-auto md:block">
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-line bg-raised">
-                <th scope="col" className="w-10 px-3 py-4 lg:px-5 xl:px-6">
-                  <span className="sr-only">{t('common:a11y.select')}</span>
-                  <input
-                    type="checkbox"
-                    checked={allPageSelected}
-                    ref={(el) => { if (el) el.indeterminate = somePageSelected; }}
-                    onChange={toggleAll}
-                    className="h-4 w-4 cursor-pointer rounded border-line-strong accent-brand"
-                  />
-                </th>
-                <SortTh k="name"           label={t('table.campaign', { defaultValue: 'Campaign' })} />
-                <SortTh k="status"         label={t('table.status')} />
-                <SortTh k="recipientCount" label={t('table.audience', { defaultValue: 'Audience' })} className="hidden xl:table-cell" />
-                <SortTh k="progress"       label={t('table.delivery', { defaultValue: 'Delivery' })} />
-                <SortTh k="createdAt"      label={t('table.when', { defaultValue: 'When' })} className="hidden lg:table-cell" />
-                <th scope="col" className="px-3 py-4 text-end text-xs font-semibold uppercase tracking-wider text-ink-3 lg:px-5 xl:px-6">
-                  {t('table.actions')}
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {loading ? (
-                [...Array(3)].map((_, i) => (
-                  <tr key={i} className="animate-pulse">
-                    <td className="px-3 py-4 lg:px-5 xl:px-6"><div className="h-4 w-4 rounded bg-raised" /></td>
-                    <td className="px-3 py-4 lg:px-5 xl:px-6"><div className="h-4 w-40 rounded bg-raised" /></td>
-                    <td className="px-3 py-4 lg:px-5 xl:px-6"><div className="h-5 w-20 rounded-full bg-raised" /></td>
-                    <td className="hidden px-3 py-4 lg:px-5 xl:table-cell xl:px-6"><div className="h-3 w-8 rounded bg-raised" /></td>
-                    <td className="px-3 py-4 lg:px-5 xl:px-6"><div className="h-3 w-8 rounded bg-raised" /></td>
-                    <td className="hidden px-3 py-4 lg:table-cell lg:px-5 xl:px-6"><div className="h-3 w-20 rounded bg-raised" /></td>
-                    <td className="px-3 py-4 lg:px-5 xl:px-6"><div className="h-7 w-24 rounded bg-raised" /></td>
-                  </tr>
-                ))
-              ) : paginatedBroadcasts.length === 0 ? (
+        {total === 0 ? (
+          !loading && (
+            <Empty
+              icon="campaign"
+              title={broadcasts.length === 0 ? t('noBroadcasts') : t('noResults')}
+              action={broadcasts.length === 0
+                ? <PillButton icon="add" label={t('newBroadcast')} primary height={38} href="/broadcasts/new" />
+                : <PillButton icon="close" label={t('clearFilters')} height={38} onClick={clearFilters} />}
+            />
+          )
+        ) : phone ? (
+          <ul style={{ listStyle: 'none', margin: 0, padding: 0, borderTop: '1px solid var(--line)' }}>
+            {rows.map((b) => (
+              <li key={b.id} className="lrow" style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '12px 14px', borderBottom: '1px solid var(--line)' }}>
+                <input type="checkbox" checked={sel.ids.has(b.id)} onChange={() => sel.toggle(b.id)} aria-label={tc('pages.select', { name: b.name })} style={{ marginTop: 3 }} />
+                <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <Link href={`/broadcasts/${b.id}`} dir="auto" style={{ fontSize: 14, fontWeight: 500, color: 'var(--text)', textDecoration: 'none' }}>{b.name}</Link>
+                    {chip(b)}
+                  </div>
+                  <Delivery b={b} />
+                  <WhenCell b={b} now={now} />
+                </div>
+                <RowMenu items={[{ icon: 'visibility', label: t('neon.viewReport'), href: `/broadcasts/${b.id}` }, { icon: 'content_copy', label: t('neon.duplicateOne'), onClick: () => duplicate(b.id) }, ...menu(b)]} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className={`tw${dense ? ' dense' : ''}`}>
+            <table className="t2">
+              <thead>
                 <tr>
-                  <td colSpan={7} className="px-6 py-16 text-center">
-                    <Megaphone className="mx-auto mb-3 h-8 w-8 text-ink-4/30" />
-                    <p className="text-sm text-ink-3">
-                      {hasAnyFilter ? t('noResults') : t('noBroadcasts')}
-                    </p>
-                    {hasAnyFilter ? (
-                      <button
-                        type="button"
-                        onClick={clearAdvancedFilters}
-                        className="mt-2 text-xs text-brand hover:underline"
-                      >
-                        {t('clearFilters')}
-                      </button>
-                    ) : (
-                      <Link
-                        href="/broadcasts/new"
-                        className="mt-2 inline-flex items-center gap-1 text-xs text-brand hover:underline"
-                      >
-                        <Plus className="h-3 w-3" /> {t('noBroadcastsSubtitle')}
-                      </Link>
-                    )}
-                  </td>
+                  <th scope="col" style={{ width: '5%' }}>
+                    <SelectAll visible={rowIds} selected={sel.ids} onToggle={() => sel.toggleAll(rowIds)} label={tc('pages.selectAll')} />
+                  </th>
+                  <SortHeader k="name" label={t('table.campaign')} sortKey={sortKey} sortDir={sortDir} onSort={onSort} width="30%" />
+                  <th scope="col" style={{ width: '10%' }}>{t('table.status')}</th>
+                  <SortHeader k="recipientCount" label={t('table.audience')} sortKey={sortKey} sortDir={sortDir} onSort={onSort} width="9%" />
+                  <SortHeader k="progress" label={t('table.delivery')} sortKey={sortKey} sortDir={sortDir} onSort={onSort} width="20%" />
+                  <SortHeader k="createdAt" label={t('neon.date')} sortKey={sortKey} sortDir={sortDir} onSort={onSort} width="13%" />
+                  <th scope="col" style={{ width: '13%' }}><span className="sr-only">{tc('pages.actions')}</span></th>
                 </tr>
-              ) : (
-                paginatedBroadcasts.map((broadcast) => {
-                  const MediaIcon = broadcast.mediaType ? MEDIA_ICONS[broadcast.mediaType] : null;
-                  return (
-                  <tr
-                    key={broadcast.id}
-                    className={cn(
-                      'transition-colors hover:bg-raised/60',
-                      selectedIds.has(broadcast.id) && 'bg-brand/8',
-                    )}
-                  >
-                    <td className="px-3 py-3 lg:px-5 xl:px-6">
-                      <input
-                        type="checkbox"
-                        checked={selectedIds.has(broadcast.id)}
-                        onChange={() => toggleSelect(broadcast.id)}
-                        className="h-4 w-4 cursor-pointer rounded border-line-strong accent-brand"
-                      />
-                    </td>
-                    <td className="max-w-[12rem] px-3 py-3 lg:px-5 xl:max-w-none xl:px-6">
-                      <div className="flex items-center gap-2">
-                        <Link
-                          href={`/broadcasts/${broadcast.id}`}
-                          className="truncate text-sm font-medium text-ink hover:text-brand dark:hover:text-brand"
-                        >
-                          {broadcast.name}
-                        </Link>
-                        {MediaIcon && (
-                          <span
-                            title={broadcast.mediaType ?? undefined}
-                            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand/12 px-1.5 py-0.5 text-[10px] font-medium text-brand"
-                          >
-                            <MediaIcon className="h-2.5 w-2.5" />
-                          </span>
-                        )}
-                      </div>
-                      {broadcast.lastError && (
-                        <span className="mt-0.5 flex items-start gap-1 text-[11px] font-normal text-red-400">
-                          <AlertCircle className="mt-0.5 h-3 w-3 shrink-0" />
-                          <span className="line-clamp-2">{broadcast.lastError}</span>
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-3 py-3 lg:px-5 xl:px-6">
-                      <div className="flex flex-col items-start gap-1">
-                        <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium', STATUS_STYLES[broadcast.status] ?? STATUS_STYLES.DRAFT)}>
-                          <span className={cn('h-1.5 w-1.5 rounded-full', STATUS_DOTS[broadcast.status] ?? 'bg-ink-4')} />
-                          {t(`status.${broadcast.status}`, { defaultValue: broadcast.status })}
-                        </span>
-                        <RiskBadge canSend={(broadcast as any).preflight?.canSend} />
-                      </div>
-                    </td>
-                    <td className="hidden px-3 py-3 lg:px-5 xl:table-cell xl:px-6">
-                      <span className="inline-flex items-center gap-1.5 text-sm tabular-nums text-ink-3">
-                        <Users className="h-3.5 w-3.5 shrink-0 opacity-60" />
-                        {broadcast.recipientCount.toLocaleString()}
+              </thead>
+              <tbody>
+                {rows.map((b) => (
+                  <tr key={b.id}>
+                    <td><input type="checkbox" checked={sel.ids.has(b.id)} onChange={() => sel.toggle(b.id)} aria-label={tc('pages.select', { name: b.name })} /></td>
+                    <th scope="row" style={{ fontWeight: 500, fontSize: 14, whiteSpace: 'normal', minWidth: 220 }}>
+                      <Link href={`/broadcasts/${b.id}`} dir="auto" style={{ color: 'inherit', textDecoration: 'none' }}>{b.name}</Link>
+                    </th>
+                    <td>{chip(b)}</td>
+                    <td><span className="neo-num" style={{ fontSize: 13, letterSpacing: 0 }}>{fmt(b.recipientCount)}</span></td>
+                    <td><Delivery b={b} /></td>
+                    <td><WhenCell b={b} now={now} /></td>
+                    <td>
+                      <span className="ra" style={{ display: 'inline-flex', gap: 6 }}>
+                        <RoundButton icon="visibility" label={t('neon.viewReport')} onClick={() => router.push(`/broadcasts/${b.id}`)} />
+                        <RoundButton icon="content_copy" label={t('neon.duplicateOne')} onClick={() => duplicate(b.id)} disabled={busyId === b.id} />
+                        <RowMenu items={menu(b)} />
                       </span>
                     </td>
-                    <td className="px-3 py-3 lg:px-5 xl:px-6">
-                      <DeliveryCell broadcast={broadcast} />
-                    </td>
-                    <td className="hidden px-3 py-3 text-sm text-ink-3 lg:table-cell lg:px-5 xl:px-6">
-                      <WhenCell broadcast={broadcast} now={now} />
-                    </td>
-                    <td className="px-3 py-3 lg:px-5 xl:px-6">
-                      <BroadcastActions
-                        broadcast={broadcast}
-                        align="end"
-                        compact
-                        busy={busyId === broadcast.id || deletingId === broadcast.id}
-                        sending={sendingId === broadcast.id}
-                        pausing={pausingId === broadcast.id}
-                        confirming={confirmDeleteId === broadcast.id}
-                        onView={() => router.push(`/broadcasts/${broadcast.id}`)}
-                        onSend={() => handleSendBroadcast(broadcast.id)}
-                        onPause={() => handlePauseBroadcast(broadcast.id)}
-                        onResume={() => handleResumeBroadcast(broadcast.id)}
-                        onEdit={() => router.push(`/broadcasts/${broadcast.id}/edit`)}
-                        onDuplicate={() => handleDuplicate(broadcast.id)}
-                        onUnschedule={() => handleUnschedule(broadcast.id)}
-                        onAskDelete={() => setConfirmDeleteId(broadcast.id)}
-                        onConfirmDelete={() => handleDeleteBroadcast(broadcast.id)}
-                        onCancelDelete={() => setConfirmDeleteId(null)}
-                      />
-                    </td>
                   </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        <TablePagination
-          page={page}
-          pageSize={pageSize}
-          total={totalCount}
-          onPageChange={setPage}
-          onPageSizeChange={(s) => { setPageSize(s); setPage(1); }}
-        />
-      </div>
-
-      {/* ── Bulk action bar ── */}
-      <BulkBar
-        count={selectedIds.size}
-        label={t('selectedCount', { count: selectedIds.size })}
-        onClear={() => { setSelectedIds(new Set()); setShowBulkConfirm(false); }}
-      >
-        {showBulkConfirm ? (
-          <>
-            <button type="button" onClick={() => setShowBulkConfirm(false)} className="btn btn-ghost btn-sm rounded-full">
-              {t('deleteConfirm.cancel')}
-            </button>
-            <button type="button" onClick={handleBulkDelete} disabled={bulkDeleting} className="btn btn-destructive btn-sm rounded-full">
-              {bulkDeleting ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Trash2 aria-hidden="true" />}
-              {t('deleteConfirm.confirm')}
-            </button>
-          </>
-        ) : (
-          <>
-            <button type="button" onClick={() => setSelectedIds(new Set())} className="btn btn-ghost btn-sm rounded-full" aria-label={t('common:actions.deselectAll')}>
-              <X aria-hidden="true" />
-              <span className="hidden sm:inline">{t('common:actions.deselectAll')}</span>
-            </button>
-            <button type="button" onClick={() => setShowBulkConfirm(true)} className="btn btn-destructive btn-sm rounded-full">
-              <Trash2 aria-hidden="true" />
-              {t('common:actions.bulkDelete')}
-            </button>
-          </>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
-      </BulkBar>
+
+        <BulkBar
+          count={sel.ids.size}
+          label={t('neon.selected')}
+          onClear={() => { sel.clear(); setBulkConfirm(false); }}
+          confirm={bulkConfirm ? (
+            <BulkConfirm question={t('neon.deleteQ', { count: sel.ids.size })} yes={t('neon.delete')} busy={bulkBusy} onYes={deleteSelected} onNo={() => setBulkConfirm(false)} />
+          ) : undefined}
+          actions={[
+            { icon: 'content_copy', label: t('neon.duplicate'), onClick: duplicateSelected, busy: bulkBusy },
+            { icon: 'download', label: t('neon.exportReports'), onClick: exportReports },
+            { icon: 'delete', label: t('neon.delete'), onClick: () => setBulkConfirm(true), danger: true },
+          ]}
+        />
+
+        {total > 0 && (
+          <Pager page={page} pageSize={pageSize} total={total} onPage={setPage} onPageSize={(s) => { setPageSize(s); setPage(1); }} noun={t('neon.noun')} />
+        )}
+      </Panel>
+
+      <Modal open={confirmDelete !== null} onClose={() => setConfirmDelete(null)} size="sm">
+        <ModalHeader
+          title={confirmDelete && ['SENDING', 'PAUSED'].includes(confirmDelete.status) ? t('deleteConfirm.liveTitle') : t('deleteConfirm.title')}
+          description={t('deleteConfirm.message')}
+          tone="danger"
+        />
+        <ModalFooter>
+          <button type="button" className="btn btn-secondary" onClick={() => setConfirmDelete(null)}>{t('deleteConfirm.cancel')}</button>
+          <button type="button" className="btn btn-danger" onClick={() => confirmDelete && deleteOne(confirmDelete)}>
+            {confirmDelete && ['SENDING', 'PAUSED'].includes(confirmDelete.status) ? t('deleteConfirm.liveConfirm') : t('deleteConfirm.confirm')}
+          </button>
+        </ModalFooter>
+      </Modal>
 
       <ConfirmRiskDialog
         open={riskConfirm !== null}
         reason={riskConfirm?.reason ?? null}
-        busy={sendingId === riskConfirm?.id}
-        onConfirm={() => riskConfirm && handleSendBroadcast(riskConfirm.id, true)}
+        busy={busyId === riskConfirm?.id}
+        onConfirm={() => riskConfirm && send(riskConfirm.id, true)}
         onCancel={() => {
           const target = riskConfirm?.id;
           setRiskConfirm(null);
           if (target) router.push(`/broadcasts/${target}`);
         }}
       />
-
-    </div>
-  );
-}
-
-function StatCard({
-  label, value, sub, highlight, error, pulse,
-}: {
-  label: string; value: number; sub: string;
-  highlight?: boolean; error?: boolean; pulse?: boolean;
-}) {
-  return (
-    <div className="rounded-xl border border-line bg-surface p-3 sm:p-5">
-      <p className="text-[10px] sm:text-xs uppercase tracking-[0.18em] sm:tracking-[0.22em] text-ink-3 truncate">{label}</p>
-      <div className="mt-1.5 sm:mt-2 flex items-center gap-2">
-        <p className={cn('text-2xl font-semibold tabular-nums', highlight ? 'text-brand' : error ? 'text-red-400' : 'text-ink')}>
-          {value}
-        </p>
-        {pulse && (
-          <span className="relative flex h-2 w-2">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-amber-400" />
-          </span>
-        )}
-      </div>
-      <p className="mt-1 text-[10px] sm:text-xs text-ink-3 truncate">{sub}</p>
-    </div>
+    </PageFrame>
   );
 }
