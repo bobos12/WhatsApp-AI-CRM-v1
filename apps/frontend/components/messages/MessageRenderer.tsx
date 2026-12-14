@@ -971,6 +971,84 @@ export function MessageRenderer({ message, reactions: reactionsProp = [], conver
     onPointerCancel: cancelHold,
   } : {};
 
+  // Swipe a bubble toward the page's end to reply, as in WhatsApp. The bubble
+  // follows the finger (written straight to the DOM, no re-renders), a reply
+  // icon grows behind it, a tick of haptics marks the point of no return, and
+  // letting go springs it back. A mostly-vertical move is left to the scroll.
+  const swipeIconRef = useRef<HTMLSpanElement>(null);
+  const swipe = useRef<{ x: number; y: number; dir: number; axis: 'x' | 'y' | null; dx: number; armed: boolean } | null>(null);
+  const swipedAt = useRef(0);
+  const SWIPE_AT = 64;
+  const canSwipe = variant === 'chat' && !selecting && !!onReply && !String(message.id).startsWith('optimistic-');
+  const paintSwipe = (dx: number, settle: boolean) => {
+    const el = containerRef.current;
+    const icon = swipeIconRef.current;
+    if (!el) return;
+    const ease = settle ? 'transform 220ms cubic-bezier(0.2, 0.9, 0.3, 1.2)' : 'none';
+    el.style.transition = ease;
+    el.style.transform = dx ? `translate3d(${dx * (swipe.current?.dir ?? 1)}px,0,0)` : '';
+    if (icon) {
+      const p = Math.min(1, dx / SWIPE_AT);
+      icon.style.transition = settle ? 'opacity 160ms ease-out, transform 160ms ease-out' : 'none';
+      icon.style.opacity = String(p);
+      icon.style.transform = `translateY(-50%) scale(${0.5 + p * 0.5})`;
+    }
+  };
+  const swipeHandlers = canSwipe ? {
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.pointerType !== 'touch') return;
+      // Leave the screen edge to the system's back gesture.
+      if (e.clientX < 24 || e.clientX > window.innerWidth - 24) return;
+      swipe.current = { x: e.clientX, y: e.clientY, dir: document.documentElement.dir === 'rtl' ? -1 : 1, axis: null, dx: 0, armed: false };
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      const s0 = swipe.current;
+      if (!s0 || s0.axis === 'y') return;
+      const dx = (e.clientX - s0.x) * s0.dir;
+      const dy = e.clientY - s0.y;
+      if (!s0.axis) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        if (dx > 0 && dx > Math.abs(dy) * 1.3) {
+          s0.axis = 'x';
+          cancelHold();
+          try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* already released */ }
+        } else { s0.axis = 'y'; return; }
+      }
+      // Free up to the threshold, then a rubber band.
+      const raw = Math.max(0, dx);
+      s0.dx = raw <= SWIPE_AT ? raw : SWIPE_AT + (raw - SWIPE_AT) * 0.25;
+      const armed = raw >= SWIPE_AT;
+      if (armed && !s0.armed) { try { navigator.vibrate?.(10); } catch { /* not supported */ } }
+      s0.armed = armed;
+      paintSwipe(s0.dx, false);
+    },
+    onPointerUp: () => {
+      const s0 = swipe.current;
+      if (s0?.axis === 'x') {
+        swipedAt.current = Date.now();
+        paintSwipe(0, true);
+        if (s0.armed) onReply?.(message);
+      }
+      swipe.current = null;
+    },
+    onPointerCancel: () => {
+      if (swipe.current?.axis === 'x') paintSwipe(0, true);
+      swipe.current = null;
+    },
+    // The finger lifting after a swipe must not also "tap" a link or image.
+    onClickCapture: (e: React.MouseEvent) => {
+      if (Date.now() - swipedAt.current < 350) { e.preventDefault(); e.stopPropagation(); }
+    },
+  } : {};
+  const gesture = {
+    ...touchHold,
+    ...swipeHandlers,
+    onPointerDown: (e: React.PointerEvent) => { touchHold.onPointerDown?.(e); swipeHandlers.onPointerDown?.(e); },
+    onPointerMove: (e: React.PointerEvent) => { touchHold.onPointerMove?.(e); swipeHandlers.onPointerMove?.(e); },
+    onPointerUp: () => { touchHold.onPointerUp?.(); swipeHandlers.onPointerUp?.(); },
+    onPointerCancel: () => { touchHold.onPointerCancel?.(); swipeHandlers.onPointerCancel?.(); },
+  };
+
   const reactionsSig = reactionsProp.map(r => `${r.id}${r.emoji}`).join('|');
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { setReactions(reactionsProp); }, [reactionsSig]);
@@ -1106,8 +1184,19 @@ export function MessageRenderer({ message, reactions: reactionsProp = [], conver
           if (selecting || (isTouch && onLongPress)) return;
           setShowMenu(true); setPickerOpen(false);
         } : undefined}
-        {...touchHold}
+        {...gesture}
+        style={canSwipe ? { touchAction: 'pan-y' } : undefined}
       >
+        {canSwipe && (
+          <span
+            ref={swipeIconRef}
+            aria-hidden="true"
+            className="pointer-events-none absolute -start-10 top-1/2 flex h-8 w-8 items-center justify-center rounded-full bg-[rgb(var(--wa-date))] text-ink-3 opacity-0 shadow-[0_1px_2px_rgb(11_20_26/0.18)]"
+            style={{ transform: 'translateY(-50%) scale(0.5)' }}
+          >
+            <Reply className="h-4 w-4 rtl:-scale-x-100" />
+          </span>
+        )}
         <div className="relative min-w-0">
           {/* Quick reaction picker — floats above bubble, within bounds */}
           {pickerOpen && (

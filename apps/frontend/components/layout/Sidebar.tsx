@@ -299,12 +299,64 @@ export default function Sidebar() {
 
   // Content fades in on a switch the person made (not on the first paint).
   const [swapped, setSwapped] = useState(false);
-  const toggleWide = () => {
+  const wideRef = useRef(false);
+  useEffect(() => { wideRef.current = wide; }, [wide]);
+  const setWide = useCallback((next: boolean) => {
+    wideRef.current = next;
     setSwapped(true);
-    setExpanded((e) => {
-      try { localStorage.setItem(WIDE_KEY, e ? '0' : '1'); } catch { /* storage blocked */ }
-      return !e;
-    });
+    setExpanded(next);
+    try { localStorage.setItem(WIDE_KEY, next ? '1' : '0'); } catch { /* storage blocked */ }
+  }, []);
+  const toggleWide = useCallback(() => setWide(!wideRef.current), [setWide]);
+
+  // Ctrl/⌘ + B, as in most desktop apps.
+  useEffect(() => {
+    if (!large) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b') {
+        e.preventDefault();
+        toggleWide();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [large, toggleWide]);
+
+  // The whole edge is a handle: click to toggle, or drag it open or shut. The
+  // width follows the pointer, then settles on whichever size is nearer.
+  const asideRef = useRef<HTMLElement>(null);
+  const drag = useRef<{ x: number; w: number; moved: boolean; dir: number } | null>(null);
+  const RAIL_W = 84;
+  const FULL_W = 240;
+  const onEdgeDown = (e: React.PointerEvent) => {
+    if (e.button !== 0 || !asideRef.current) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { x: e.clientX, w: asideRef.current.offsetWidth, moved: false, dir: document.documentElement.dir === 'rtl' ? -1 : 1 };
+  };
+  const onEdgeMove = (e: React.PointerEvent) => {
+    const d = drag.current;
+    const el = asideRef.current;
+    if (!d || !el) return;
+    const dx = (e.clientX - d.x) * d.dir;
+    if (!d.moved) {
+      if (Math.abs(dx) < 4) return;
+      d.moved = true;
+      el.style.transition = 'none';
+      document.body.style.cursor = 'col-resize';
+    }
+    const w = Math.min(FULL_W, Math.max(RAIL_W, d.w + dx));
+    el.style.width = `${w}px`;
+    const half = (RAIL_W + FULL_W) / 2;
+    if (w > half !== wideRef.current) setWide(w > half);
+  };
+  const onEdgeUp = () => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d) return;
+    if (!d.moved) { toggleWide(); return; }
+    const el = asideRef.current;
+    document.body.style.cursor = '';
+    if (el) { el.style.transition = ''; el.style.width = ''; }
   };
 
   const role = (session?.user as { role?: string } | undefined)?.role;
@@ -466,12 +518,19 @@ export default function Sidebar() {
   );
 
   const toggleLabel = wide ? t('collapse') : t('expand');
+  const toggleTip = (
+    <span className="flex items-center gap-2">
+      {toggleLabel}
+      <kbd dir="ltr" className="rounded border border-canvas/25 px-1 font-mono text-[10px] font-medium opacity-80">⌘B</kbd>
+    </span>
+  );
 
   return (
-    <div className="relative hidden shrink-0 sm:flex">
+    <div className="group/side relative hidden shrink-0 sm:flex">
       {/* A rounded panel floating on the desk. Its width glides between rail
           and full; the content is laid out at its final width and revealed. */}
       <aside
+        ref={asideRef}
         className={cn(
           'relative flex flex-col overflow-hidden rounded-[var(--r-frame)] border border-nav-line bg-nav shadow-[0_1px_2px_rgb(0_0_0/0.08)]',
           'transition-[width] duration-base ease-out motion-reduce:transition-none',
@@ -483,26 +542,42 @@ export default function Sidebar() {
         </div>
       </aside>
 
-      {/* Expand / collapse: one handle on the sidebar's edge, level with the
-          logo, in the same place whichever way the sidebar is. */}
       {large && (
-        <Tip label={toggleLabel}>
-          <button
-            type="button"
-            onClick={toggleWide}
-            aria-label={toggleLabel}
-            aria-expanded={wide}
-            className={cn(
-              'absolute -end-3 top-4 z-30 flex h-6 w-6 items-center justify-center rounded-full border border-nav-line bg-nav text-nav-muted shadow-[0_1px_4px_rgb(0_0_0/0.28)]',
-              'transition-[color,background-color,transform] duration-fast hover:bg-nav-hover hover:text-nav-ink active:scale-90',
-              ring,
-            )}
+        <>
+          {/* The edge: hover lights a line along it; click or drag to resize. */}
+          <div
+            aria-hidden="true"
+            onPointerDown={onEdgeDown}
+            onPointerMove={onEdgeMove}
+            onPointerUp={onEdgeUp}
+            onPointerCancel={onEdgeUp}
+            className="group/edge absolute inset-y-4 -end-2 z-20 w-4 cursor-col-resize touch-none"
           >
-            <span className="flex rtl:-scale-x-100" aria-hidden="true">
-              <ChevronRight className={cn('h-3.5 w-3.5 transition-transform duration-base ease-out', wide && 'rotate-180')} strokeWidth={2.2} />
-            </span>
-          </button>
-        </Tip>
+            <span className="absolute inset-y-6 start-1/2 w-[2px] -translate-x-1/2 rounded-full bg-brand opacity-0 transition-opacity duration-fast group-hover/edge:opacity-60 group-active/edge:opacity-100 rtl:translate-x-1/2" />
+          </div>
+
+          {/* The handle, level with the logo, in the same place either way. */}
+          <Tip label={toggleTip}>
+            <button
+              type="button"
+              onClick={toggleWide}
+              aria-label={toggleLabel}
+              aria-keyshortcuts="Control+B Meta+B"
+              aria-expanded={wide}
+              className={cn(
+                'absolute -end-3 top-4 z-30 flex h-6 w-6 items-center justify-center rounded-full border border-nav-line bg-nav text-nav-muted shadow-[0_1px_4px_rgb(0_0_0/0.28)]',
+                'opacity-0 transition-[opacity,color,background-color,transform] duration-fast group-hover/side:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100',
+                'hover:scale-110 hover:bg-nav-hover hover:text-nav-ink active:scale-90',
+                'after:absolute after:-inset-2 after:content-[""]',
+                ring,
+              )}
+            >
+              <span className="flex rtl:-scale-x-100" aria-hidden="true">
+                <ChevronRight className={cn('h-3.5 w-3.5 transition-transform duration-base ease-out', wide && 'rotate-180')} strokeWidth={2.2} />
+              </span>
+            </button>
+          </Tip>
+        </>
       )}
     </div>
   );
