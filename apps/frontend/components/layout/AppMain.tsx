@@ -2,6 +2,7 @@
 
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
+import { isBare } from '@/components/neon/NeonShell';
 
 // Screens that own the full workspace edge to edge (their own panes, their own
 // scroll). Everything else gets the standard page gutter and reading width.
@@ -15,6 +16,15 @@ const FULL_BLEED = ['/conversations'];
 export default function AppMain({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const bleed = FULL_BLEED.some((p) => pathname?.startsWith(p));
+
+  // The dashboard lays itself out on the sky with the design's own padding.
+  if (isBare(pathname)) {
+    return (
+      <main id="main" className="relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-y-contain">
+        {children}
+      </main>
+    );
+  }
 
   return (
     <main

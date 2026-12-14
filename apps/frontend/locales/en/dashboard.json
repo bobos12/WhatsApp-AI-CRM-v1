@@ -252,5 +252,115 @@
       "caughtUp": "All caught up — nobody is waiting for a reply",
       "replyNow": "Reply now"
     }
+  },
+  "neon": {
+    "title": "Overview",
+    "morning": "Good morning, {{name}}",
+    "evening": "Good evening, {{name}}",
+    "allGood": "All good, nobody is waiting for a reply",
+    "waiting_zero": "All good, nobody is waiting for a reply",
+    "waiting_one": "1 customer is waiting for a reply",
+    "waiting_other": "{{count}} customers are waiting for a reply",
+    "updatedPre": "Updated",
+    "updatedPost": "s ago",
+    "importContacts": "Import contacts",
+    "newCampaign": "New campaign",
+    "account": "Account and settings",
+    "live": "Live",
+    "liveEmpty": "No incoming messages yet",
+    "kpi": {
+      "open": "Open conversations",
+      "replied": "{{pct}}% replied",
+      "today": "Messages today",
+      "week": "{{n}} in 7 days",
+      "hot": "Hot leads",
+      "ready": "Ready to buy",
+      "contacts": "Contacts",
+      "newToday": "{{n}} new today"
+    },
+    "chart": {
+      "title": "Message activity",
+      "total": "{{n}} messages",
+      "periods": {
+        "week": "7 days",
+        "month": "Month",
+        "quarter": "3 months"
+      },
+      "today": "Today",
+      "messages": "messages",
+      "sent": "{{n}} sent",
+      "recv": "{{n}} received",
+      "bar": "{{day}}: {{n}} messages",
+      "range": "{{from}} – {{to}}"
+    },
+    "leads": {
+      "title": "Hot leads",
+      "all": "All leads",
+      "score": "Score {{score}}",
+      "empty": "No hot leads right now",
+      "mobileTitle": "Hot leads",
+      "mobileSub": "Score {{score}} — ready to buy now",
+      "viewList": "View list →"
+    },
+    "waiting": {
+      "title": "Waiting on you",
+      "search": "Search",
+      "searchLabel": "Search conversations",
+      "inbox": "Inbox →",
+      "customer": "Customer",
+      "last": "Last message",
+      "owner": "Owner",
+      "wait": "Waiting",
+      "status": "Status",
+      "late": "Late",
+      "pending": "Awaiting reply",
+      "new": "New",
+      "empty": "Nobody is waiting right now",
+      "noMatch": "No matches"
+    },
+    "dur": {
+      "now": "now",
+      "m_one": "1 min",
+      "m_other": "{{count}} min",
+      "h_one": "1 hour",
+      "h_other": "{{count}} hours",
+      "d_one": "1 day",
+      "d_other": "{{count}} days"
+    },
+    "broadcast": {
+      "title": "Broadcast campaigns",
+      "audience": "Available audience:",
+      "contacts": "contacts",
+      "history": "History →",
+      "template": "Template",
+      "audienceStep": "Audience",
+      "send": "Send",
+      "start": "Start a new campaign"
+    },
+    "templates": {
+      "title": "WhatsApp templates",
+      "all": "All →",
+      "new": "New template",
+      "approved": "Approved",
+      "pending": "In review",
+      "rejected": "Rejected",
+      "paused": "Paused",
+      "draft": "Draft",
+      "empty": "No templates yet"
+    },
+    "media": {
+      "audio": "Voice message",
+      "voice": "Voice message",
+      "ptt": "Voice message",
+      "image": "Photo",
+      "video": "Video",
+      "document": "Document",
+      "sticker": "Sticker",
+      "location": "Location",
+      "contact": "Contact",
+      "media": "Media"
+    },
+    "error": "Couldn't load the numbers",
+    "retry": "Retry"
   }
 }

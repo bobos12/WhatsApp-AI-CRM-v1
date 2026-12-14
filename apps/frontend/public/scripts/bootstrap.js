@@ -1,11 +1,11 @@
 try {
-  var t = localStorage.getItem('crm-theme');
-  var sys = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-  var dark = (t || sys) === 'dark';
+  var t = localStorage.getItem('neon-theme') || localStorage.getItem('crm-theme');
+  // Dark is the default look; a stored choice wins.
+  var dark = t !== 'light';
   if (dark) document.documentElement.classList.add('dark');
   // Status bar matches the header surface (see --surface in globals.css).
   var tc = document.querySelector('meta[name="theme-color"]');
-  if (tc) tc.setAttribute('content', dark ? '#1D1F1F' : '#FFFFFF');
+  if (tc) tc.setAttribute('content', dark ? '#171A1B' : '#FFFFFF');
 } catch (e) {}
 try {
   var lang = localStorage.getItem('crm-lang') || 'en';

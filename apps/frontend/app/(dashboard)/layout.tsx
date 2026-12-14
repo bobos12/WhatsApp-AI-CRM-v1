@@ -21,14 +21,15 @@ import ViewportFit from '../../components/layout/ViewportFit';
 import NavigationProgress from '../../components/layout/NavigationProgress';
 import TopChrome from '../../components/layout/TopChrome';
 import TapGuard from '../../components/providers/TapGuard';
+import NeonShell, { Workspace } from '../../components/neon/NeonShell';
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (
-    // Tablet and up: the sidebar and the workspace are two rounded panels
-    // floating on the desk. A phone stays edge to edge (bottom nav instead).
+    // Tablet and up: the glass sidebar and the workspace float on the storm
+    // sky. A phone stays edge to edge (bottom nav instead).
     // Pinned frame: the document never scrolls, only panes inside it, so the
     // bottom nav can't jump. Height still follows --app-h for the keyboard.
-    <div className="fixed inset-x-0 top-[var(--app-top,0px)] flex h-[var(--app-h,100dvh)] overflow-hidden overscroll-none bg-canvas text-ink sm:bg-desk sm:p-2">
+    <NeonShell>
       <ViewportFit />
       <TapGuard />
       <Suspense fallback={null}>
@@ -46,7 +47,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
           <SetupGate>
             <OnboardingWizard />
             <Sidebar />
-            <div className="relative flex min-w-0 flex-1 flex-col sm:ms-2 sm:overflow-hidden sm:rounded-[var(--r-frame)] sm:border sm:border-line sm:bg-canvas sm:shadow-[0_1px_2px_rgb(0_0_0/0.05)]">
+            <Workspace>
               <TopChrome>
                 <Header />
                 <ImpersonationBanner />
@@ -55,7 +56,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
                 <SendingBlockedBanner />
               </TopChrome>
               <AppMain>{children}</AppMain>
-            </div>
+            </Workspace>
             <BottomNav />
             <CommandPalette />
             <Suspense fallback={null}>
@@ -67,6 +68,6 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
         </WhatsAppConnectProvider>
       </RealtimeProvider>
       <Toaster />
-    </div>
+    </NeonShell>
   );
 }

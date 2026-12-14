@@ -32,9 +32,10 @@ interface HotLead {
 
 /**
  * `rail`: the collapsed sidebar (a pill under search). `nav`: the expanded
- * sidebar, beside its search bar. `bar`: the phone app bar.
+ * sidebar, beside its search bar. `bar`: the phone app bar. `neon`: the Neon
+ * sidebar header (a 38px glass circle with a green dot for unread).
  */
-export default function NotificationBell({ placement = 'bar' }: { placement?: 'rail' | 'nav' | 'bar' }) {
+export default function NotificationBell({ placement = 'bar' }: { placement?: 'rail' | 'nav' | 'bar' | 'neon' }) {
   const router = useRouter();
   const { t, i18n } = useTranslation('leads');
   const { t: tCommon } = useTranslation('common');
@@ -154,6 +155,23 @@ export default function NotificationBell({ placement = 'bar' }: { placement?: 'r
     <div className="relative" ref={ref}>
 
       {/* ── Bell trigger ──────────────────────────────── */}
+      {placement === 'neon' ? (
+        <button
+          type="button"
+          aria-label={tCommon('header.notifications')}
+          title={tCommon('header.notifications')}
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          aria-haspopup="dialog"
+          className="neo-thm"
+          style={{ flex: 'none', position: 'relative', width: 38, height: 38, borderRadius: '50%', border: '1px solid var(--line)', background: 'var(--card2)', color: 'var(--text)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+        >
+          <span className="neo-ms" aria-hidden="true" style={{ fontSize: 20, fontVariationSettings: "'FILL' 0, 'wght' 400" }}>notifications</span>
+          {unread > 0 && (
+            <span style={{ position: 'absolute', top: 8, right: 9, width: 8, height: 8, borderRadius: '50%', background: '#3DF5A6', boxShadow: '0 0 0 2px var(--card2)' }} />
+          )}
+        </button>
+      ) : (
       <button
         type="button"
         aria-label={tCommon('header.notifications')}
@@ -175,6 +193,7 @@ export default function NotificationBell({ placement = 'bar' }: { placement?: 'r
           </span>
         )}
       </button>
+      )}
 
       {/* ── Panel ─────────────────────────────────────── */}
       {open && (!inSidebar || anchor) && typeof document !== 'undefined' && createPortal(

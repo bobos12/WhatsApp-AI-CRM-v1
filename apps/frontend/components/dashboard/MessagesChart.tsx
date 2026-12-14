@@ -1,133 +1,164 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useReducedMotion } from 'motion/react';
-import { BarChart3 } from 'lucide-react';
-import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, type TooltipProps,
-} from 'recharts';
-import { useLanguage } from '../providers/I18nProvider';
-import { localeFor, formatNumber } from '../../lib/format';
-import { Panel, EmptyState } from '../ui/page';
+import type { MessagePoint } from '@/stores/stats-store';
+import { Glass } from '@/components/neon/glass';
+import { fmt } from '@/components/neon/primitives';
+import { useSeries, niceMax } from './data';
+import { dailyBars, weeklyBars, firstBusy, nextBusy, type Bar } from './shared';
 
-interface MessagesChartProps {
-  data: Array<{ date: string; incoming: number; outgoing: number }>;
-}
+const ON_BG = 'linear-gradient(180deg, #B6FFDF 0%, #3DF5A6 60%, rgba(61,245,166,.35) 100%)';
+const OFF_BG = 'linear-gradient(180deg, rgba(61,245,166,.42) 0%, rgba(61,245,166,.06) 100%)';
 
-function useIsDark() {
-  const [isDark, setIsDark] = useState(false);
+/**
+ * Which bar is highlighted: it moves to the next busy day every 3 seconds
+ * until the person picks one.
+ */
+function useActiveBar(bars: Bar[]) {
+  const [active, setActive] = useState(-1);
+  const [user, setUser] = useState(false);
+  const sig = bars.map((b) => b.key).join(',');
+  useEffect(() => { setActive(firstBusy(bars)); }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    const update = () => setIsDark(document.documentElement.classList.contains('dark'));
-    update();
-    const observer = new MutationObserver(update);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-    return () => observer.disconnect();
-  }, []);
-  return isDark;
+    if (user || bars.length < 2) return;
+    const id = setInterval(() => setActive((i) => nextBusy(bars, i)), 3000);
+    return () => clearInterval(id);
+  }, [user, bars]);
+  return [active, (i: number) => { setActive(i); setUser(true); }] as const;
 }
 
-// SVG presentation attributes can't read CSS variables, so the chart takes
-// literal colours — the same values the tokens resolve to in each theme.
-const PALETTE = {
-  light: { sent: '#128245', received: '#C9D1CD', grid: '#E9EDEB', tick: '#8A948F', cursor: 'rgba(17,23,20,0.04)' },
-  dark:  { sent: '#2ECC74', received: '#36423C', grid: '#1E2622', tick: '#6E7873', cursor: 'rgba(255,255,255,0.04)' },
-};
+const PERIOD_DAYS = [null, 28, 84] as const;
 
-function ChartTooltip({ active, payload, label, locale }: TooltipProps<number, string> & { locale: string }) {
-  const { t } = useTranslation('dashboard');
-  if (!active || !payload?.length) return null;
-  const total = payload.reduce((s, p) => s + (Number(p.value) || 0), 0);
+/** Desktop: seven days (or weeks), a tooltip on the selected bar, three ranges. */
+export default function MessagesChart({ week }: { week: MessagePoint[] | null }) {
+  const { t, i18n } = useTranslation('dashboard');
+  const lang = i18n.language.startsWith('ar') ? 'ar' : 'en';
+  const [period, setPeriod] = useState(0);
+  const longer = useSeries(PERIOD_DAYS[period]);
+
+  const bars = useMemo(() => {
+    if (period === 0) return week ? dailyBars(week, lang, t('neon.chart.today')) : [];
+    return longer ? weeklyBars(longer, lang, t) : [];
+  }, [period, week, longer, lang, t]);
+  const [active, pick] = useActiveBar(bars);
+  const top = niceMax(Math.max(0, ...bars.map((b) => b.total)));
+  const ticks = [4, 3, 2, 1, 0].map((k) => fmt((top / 4) * k));
+  const total = bars.reduce((n, b) => n + b.total, 0);
+  const periods = [t('neon.chart.periods.week'), t('neon.chart.periods.month'), t('neon.chart.periods.quarter')];
+
   return (
-    <div className="min-w-[160px] rounded-lg bg-surface px-3 py-2.5 shadow-pop">
-      <p className="mb-2 text-2xs font-medium text-ink-3">
-        {new Date(label).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'short' })}
-      </p>
-      {payload.map((p) => (
-        <div key={p.dataKey as string} className="flex items-center justify-between gap-4 text-xs">
-          <span className="flex items-center gap-1.5 text-ink-2">
-            <span className="h-2 w-2 rounded-sm" style={{ background: p.color }} aria-hidden="true" />
-            {p.name}
-          </span>
-          <span className="font-semibold tabular-nums text-ink">{formatNumber(Number(p.value) || 0, locale)}</span>
+    <Glass
+      as="article"
+      glass="chart"
+      className="neo-card neo-rise neo-glow-b"
+      style={{ position: 'relative', animationDelay: '.25s', flex: '2 1 520px', minWidth: 0, boxSizing: 'border-box', padding: '22px 24px', borderRadius: 22, background: 'var(--card)', border: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 18 }}
+    >
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <h2 style={{ margin: 0, fontSize: 20, fontWeight: 400 }}>{t('neon.chart.title')}</h2>
+          <span className="neo-num" style={{ fontSize: 11, padding: '2px 8px', borderRadius: 999, background: 'rgba(61,245,166,.12)', color: 'var(--accT)', letterSpacing: 0 }}>{t('neon.chart.total', { n: fmt(total) })}</span>
         </div>
-      ))}
-      <div className="mt-2 flex justify-between border-t border-line pt-1.5 text-2xs">
-        <span className="text-ink-3">{t('today.activity.total')}</span>
-        <span className="font-semibold tabular-nums text-ink">{formatNumber(total, locale)}</span>
+        <div role="group" style={{ display: 'flex', gap: 2, padding: 3, borderRadius: 999, border: '1px solid var(--line)' }}>
+          {periods.map((label, i) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() => setPeriod(i)}
+              aria-pressed={period === i}
+              className="neo-pill"
+              style={{ height: 30, padding: '0 12px', borderRadius: 999, border: 0, font: 'inherit', fontSize: 12, cursor: 'pointer', background: period === i ? 'var(--text)' : 'transparent', color: period === i ? 'var(--bg)' : 'var(--muted)' }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
-    </div>
+      <div style={{ display: 'flex', gap: 12 }}>
+        <div className="neo-num" aria-hidden="true" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', height: 220, paddingBottom: 28, fontSize: 11, color: 'var(--dim)', letterSpacing: 0 }}>
+          {ticks.map((v, i) => <span key={i}>{v}</span>)}
+        </div>
+        <div style={{ flex: 1, display: 'flex', gap: 6, height: 248, minWidth: 0 }}>
+          {bars.map((b, i) => {
+            const on = active === i;
+            const pct = Math.max(4, (b.total / top) * 100);
+            return (
+              <button
+                key={`${period}-${b.key}`}
+                type="button"
+                onClick={() => pick(i)}
+                aria-label={t('neon.chart.bar', { day: b.day, n: fmt(b.total) })}
+                aria-pressed={on}
+                style={{ position: 'relative', flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: 10, border: 0, background: 'transparent', padding: 0, cursor: 'pointer', font: 'inherit' }}
+              >
+                {on && (
+                  <span style={{ position: 'absolute', top: `${Math.max(0, 220 - pct * 2.2 - 62).toFixed(0)}px`, zIndex: 2, display: 'flex', flexDirection: 'column', gap: 2, padding: '8px 12px', borderRadius: 12, background: 'var(--card2)', border: '1px solid var(--line2)', boxShadow: '0 12px 30px rgba(0,0,0,.5)', whiteSpace: 'nowrap', color: 'var(--text)', fontSize: 12 }}>
+                    <span><span style={{ color: 'var(--accT)' }}>●</span> <span className="neo-num" style={{ fontSize: 14, letterSpacing: 0 }}>{fmt(b.total)}</span> {t('neon.chart.messages')}</span>
+                    <span style={{ color: 'var(--muted)', fontSize: 11 }}>{t('neon.chart.sent', { n: fmt(b.sent) })} · {t('neon.chart.recv', { n: fmt(b.recv) })}</span>
+                  </span>
+                )}
+                <span
+                  className="neo-grow neo-barx"
+                  style={{ width: 30, maxWidth: '70%', height: `${(pct * 2.2).toFixed(0)}px`, borderRadius: 999, background: on ? ON_BG : OFF_BG, boxShadow: on ? '0 0 28px rgba(61,245,166,.55)' : 'none', animationDelay: `${(0.35 + i * 0.07).toFixed(2)}s` }}
+                />
+                <span style={{ fontSize: 12, color: on ? 'var(--text)' : 'var(--muted)', whiteSpace: 'nowrap' }}>{period === 0 ? b.day : b.short}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </Glass>
   );
 }
 
-export default function MessagesChart({ data }: MessagesChartProps) {
-  const { t } = useTranslation('dashboard');
-  const { language } = useLanguage();
-  const locale = localeFor(language);
-  const isDark = useIsDark();
-  const reduce = useReducedMotion();
-  const c = isDark ? PALETTE.dark : PALETTE.light;
-
-  // The server returns exactly the requested window, zero-filled, so every bar
-  // is a real day. It used to omit days with no traffic and the client took the
-  // last 7 rows — on a quiet account "the last 7 days" silently spanned weeks.
-  const totalOutgoing = data.reduce((s, d) => s + d.outgoing, 0);
-  const totalIncoming = data.reduce((s, d) => s + d.incoming, 0);
-  const hasActivity = totalOutgoing + totalIncoming > 0;
-
-  const legend = (
-    <div className="flex items-center gap-4">
-      {[
-        { label: t('today.activity.sent'), value: totalOutgoing, color: c.sent },
-        { label: t('today.activity.received'), value: totalIncoming, color: c.received },
-      ].map((l) => (
-        <div key={l.label} className="flex items-center gap-1.5 text-xs">
-          <span className="h-2 w-2 rounded-sm" style={{ background: l.color }} aria-hidden="true" />
-          <span className="text-ink-3">{l.label}</span>
-          <span className="font-semibold tabular-nums text-ink">{formatNumber(l.value, locale)}</span>
-        </div>
-      ))}
-    </div>
-  );
+/** Phone: seven slim bars and a summary row for the selected day. */
+export function MobileChart({ week }: { week: MessagePoint[] | null }) {
+  const { t, i18n } = useTranslation('dashboard');
+  const lang = i18n.language.startsWith('ar') ? 'ar' : 'en';
+  const bars = useMemo(() => (week ? dailyBars(week, lang, t('neon.chart.today')) : []), [week, lang, t]);
+  const [active, pick] = useActiveBar(bars);
+  const top = niceMax(Math.max(0, ...bars.map((b) => b.total)));
+  const total = bars.reduce((n, b) => n + b.total, 0);
+  const sel = bars[active];
 
   return (
-    <Panel open title={t('today.activity.title')} description={t('today.activity.sub')} actions={<div className="hidden sm:block">{legend}</div>} className="h-full">
-      {!hasActivity ? (
-        <EmptyState compact icon={BarChart3} title={t('today.activity.empty')} />
-      ) : (
-        <div className="px-2 pb-3 pt-4 sm:px-4">
-          <div className="mb-3 px-2 sm:hidden">{legend}</div>
-          <div className="h-[280px]" dir="ltr">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data} margin={{ top: 4, right: 8, left: -18, bottom: 0 }} barGap={3} barCategoryGap="24%">
-                <CartesianGrid stroke={c.grid} vertical={false} />
-                <XAxis
-                  dataKey="date"
-                  tick={{ fill: c.tick, fontSize: 11 }}
-                  axisLine={false}
-                  tickLine={false}
-                  tickMargin={8}
-                  reversed={language === 'ar'}
-                  tickFormatter={(v) => new Date(v).toLocaleDateString(locale, { weekday: 'short' })}
-                />
-                <YAxis
-                  tick={{ fill: c.tick, fontSize: 11 }}
-                  axisLine={false}
-                  tickLine={false}
-                  allowDecimals={false}
-                  width={44}
-                  orientation={language === 'ar' ? 'right' : 'left'}
-                />
-                <Tooltip content={<ChartTooltip locale={locale} />} cursor={{ fill: c.cursor, radius: 6 }} />
-                <Bar dataKey="outgoing" name={t('today.activity.sent')} fill={c.sent} radius={[3, 3, 0, 0]} maxBarSize={26}
-                  isAnimationActive={!reduce} animationDuration={700} animationEasing="ease-out" />
-                <Bar dataKey="incoming" name={t('today.activity.received')} fill={c.received} radius={[3, 3, 0, 0]} maxBarSize={26}
-                  isAnimationActive={!reduce} animationDuration={700} animationBegin={120} animationEasing="ease-out" />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      )}
-    </Panel>
+    <Glass
+      as="article"
+      glass="chart"
+      className="neo-rise neo-glow-b"
+      style={{ position: 'relative', animationDelay: '.2s', padding: 16, borderRadius: 22, background: 'var(--card)', border: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 12 }}
+    >
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <h2 style={{ margin: 0, fontSize: 16, fontWeight: 400 }}>{t('neon.chart.title')}</h2>
+        <span className="neo-num" style={{ fontSize: 11, padding: '2px 8px', borderRadius: 999, background: 'rgba(61,245,166,.12)', color: 'var(--accT)', letterSpacing: 0 }}>{t('neon.chart.total', { n: fmt(total) })}</span>
+      </div>
+      <div style={{ position: 'relative', display: 'flex', gap: 4, height: 170 }}>
+        {bars.map((b, i) => {
+          const on = active === i;
+          return (
+            <button
+              key={b.key}
+              type="button"
+              onClick={() => pick(i)}
+              aria-label={t('neon.chart.bar', { day: b.day, n: fmt(b.total) })}
+              aria-pressed={on}
+              style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: 8, border: 0, background: 'transparent', padding: 0, font: 'inherit', cursor: 'pointer' }}
+            >
+              <span
+                className="neo-growm"
+                style={{ width: 22, height: `${Math.max(6, (b.total / top) * 140).toFixed(0)}px`, borderRadius: 999, background: on ? 'linear-gradient(180deg, #B6FFDF, #3DF5A6 60%, rgba(61,245,166,.35))' : 'linear-gradient(180deg, rgba(61,245,166,.42), rgba(61,245,166,.06))', boxShadow: on ? '0 0 24px rgba(61,245,166,.55)' : 'none', animationDelay: `${(0.3 + i * 0.07).toFixed(2)}s` }}
+              />
+              <span style={{ fontSize: 10, color: on ? 'var(--text)' : 'var(--muted)', whiteSpace: 'nowrap' }}>{b.short}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', borderRadius: 14, background: 'var(--card2)', fontSize: 12 }}>
+        <span>{sel?.day ?? '—'}</span>
+        <span>
+          <span className="neo-num" style={{ color: 'var(--accT)', fontSize: 14, letterSpacing: 0 }}>{fmt(sel?.total ?? 0)}</span> {t('neon.chart.messages')} · <span style={{ color: 'var(--muted)' }}>{t('neon.chart.sent', { n: fmt(sel?.sent ?? 0) })} · {t('neon.chart.recv', { n: fmt(sel?.recv ?? 0) })}</span>
+        </span>
+      </div>
+    </Glass>
   );
 }

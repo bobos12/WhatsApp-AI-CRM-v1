@@ -13,6 +13,7 @@ import NotificationBell from '@/components/notifications/NotificationBell';
 import AccountMenu from './AccountMenu';
 import { NAV_GROUPS, SETTINGS_ITEM, isActive } from './nav-config';
 import { openCommandPalette } from './CommandPalette';
+import { isBare } from '@/components/neon/NeonShell';
 
 /**
  * Phone-only app bar. On tablet and desktop the sidebar carries everything this
@@ -32,7 +33,8 @@ export default function Header() {
   const { connection } = useSyncStatus();
   const [scrolled, setScrolled] = useState(false);
 
-  const hidden = headerHidden || chatWindowOpen || !!pathname?.startsWith('/conversations');
+  // The inbox and the dashboard carry their own headers on a phone.
+  const hidden = headerHidden || chatWindowOpen || !!pathname?.startsWith('/conversations') || isBare(pathname);
 
   useEffect(() => {
     if (hidden) return;

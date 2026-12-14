@@ -58,5 +58,37 @@
     "updated": "✓ Updated to the latest version",
     "stale": "New version ready — refresh"
   },
-  "searchShort": "Search"
+  "searchShort": "Search",
+  "neon": {
+    "section": "Outreach & admin",
+    "logoLabel": "Neon logo",
+    "light": "Light",
+    "dark": "Dark",
+    "lightMode": "Light mode",
+    "darkMode": "Dark mode",
+    "toggleTheme": "Toggle light and dark mode",
+    "waConnected": "WhatsApp connected",
+    "waConnecting": "Connecting WhatsApp…",
+    "waDisconnected": "WhatsApp disconnected",
+    "waChecking": "Checking…",
+    "waReconnect": "Tap to reconnect",
+    "botOn": "The AI agent is replying automatically",
+    "botOff": "The AI agent is paused",
+    "mobile": {
+      "home": "Home",
+      "conversations": "Chats",
+      "broadcasts": "Campaigns",
+      "templates": "Templates",
+      "more": "More",
+      "leads": "Leads",
+      "aiSettings": "AI settings",
+      "allPages": "All pages",
+      "close": "Close",
+      "groups": {
+        "outreach": "Outreach",
+        "ai": "AI",
+        "admin": "Admin"
+      }
+    }
+  }
 }

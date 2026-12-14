@@ -1,212 +1,223 @@
 'use client';
 
+import { memo, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
-import dynamic from 'next/dynamic';
-import { useCallback, useEffect, useState } from 'react';
-import { Plus, Upload, ChevronRight, CheckCircle2, Send, FileText } from 'lucide-react';
-import { Trans, useTranslation } from 'react-i18next';
 import { useSession } from 'next-auth/react';
-import { useLiveStats } from '../../../hooks/useLiveStats';
-import { useStatsStore, type StatsSection } from '../../../stores/stats-store';
-import { useLanguage } from '../../../components/providers/I18nProvider';
-import { localeFor, formatAgo, formatNumber } from '../../../lib/format';
-import { isManager } from '../../../lib/roles';
-import PulseStrip from '../../../components/dashboard/PulseStrip';
-import ConnectionStrip, { SendingFrom } from '../../../components/dashboard/ConnectionStrip';
-import AttentionQueue from '../../../components/dashboard/AttentionQueue';
-import HotLeads from '../../../components/dashboard/HotLeads';
-import PipelineWidget from '../../../components/dashboard/PipelineWidget';
-import TeamTable from '../../../components/dashboard/TeamTable';
-import { Skeleton } from '../../../components/ui/Skeleton';
+import { useTranslation } from 'react-i18next';
+import { useLiveStats } from '@/hooks/useLiveStats';
+import { useLeadAlerts } from '@/hooks/useLeadAlerts';
+import { useStatsStore, type StatsSection } from '@/stores/stats-store';
+import { useTheme } from '@/components/providers/ThemeProvider';
+import { usePhone } from '@/components/neon/NeonShell';
+import { Icon, LogoTile, BRAND, initialsOf } from '@/components/neon/primitives';
+import { navBadge } from '@/components/layout/Sidebar';
+import { useKpis, KpiCards, KpiStrip } from '@/components/dashboard/KpiCards';
+import LiveStrip from '@/components/dashboard/LiveStrip';
+import MessagesChart, { MobileChart } from '@/components/dashboard/MessagesChart';
+import HotLeads, { HotCard } from '@/components/dashboard/HotLeads';
+import WaitingTable, { WaitingList } from '@/components/dashboard/Waiting';
+import { QuickLinks, BroadcastCard, TemplatesCard } from '@/components/dashboard/MobileCards';
+import { CHIP } from '@/components/dashboard/shared';
+import {
+  useOpenConversations, waitingRows, useHotLeads, useLiveTicker,
+  useTemplates, useAudience, useCountUp,
+} from '@/components/dashboard/data';
 
-function ChartSkeleton() {
-  return <Skeleton className="h-[340px] rounded-xl" />;
+const SECTIONS: StatsSection[] = ['overview', 'series'];
+
+// The charts only change with the series, not with the count-up or the clock.
+const Chart = memo(MessagesChart);
+const PhoneChart = memo(MobileChart);
+
+/** Wall clock for wait times and the greeting, every 30s; 0 until mounted. */
+function useNow() {
+  const [now, setNow] = useState(0);
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    tick();
+    const id = setInterval(tick, 30_000);
+    return () => clearInterval(id);
+  }, []);
+  return now;
 }
 
-// recharts is by far the heaviest dependency on this page — load it after the
-// critical content so the shell, the numbers and the queue paint without it.
-const MessagesChart = dynamic(() => import('../../../components/dashboard/MessagesChart'), {
-  ssr: false,
-  loading: () => <ChartSkeleton />,
-});
-
-/** Everything this page renders. `overview` overlaps the shell's own hook — the
- *  store coalesces that into a single request. */
-const PAGE_SECTIONS: StatsSection[] = ['overview', 'series', 'agents', 'pipeline'];
-
-function greetingKey(h: number) {
-  return h < 12 ? 'today.morning' : h < 18 ? 'today.afternoon' : 'today.evening';
-}
-
-/** A quiet label that opens each band of the page. */
-function Band({ label, children, delay = 0 }: { label: string; children: React.ReactNode; delay?: number }) {
+/** "updated N s ago", back to 0 whenever the numbers refresh. */
+function Updated() {
+  const { t } = useTranslation('dashboard');
+  const overview = useStatsStore((s) => s.overview);
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    setN(0);
+    const id = setInterval(() => setN((x) => x + 1), 1000);
+    return () => clearInterval(id);
+  }, [overview]);
   return (
-    <section className="enter" style={{ animationDelay: `${delay}ms` }}>
-      <div className="mb-4 flex items-center gap-3">
-        <p className="eyebrow shrink-0">{label}</p>
-        <span className="h-px flex-1 bg-line" aria-hidden="true" />
-      </div>
-      {children}
-    </section>
+    <>
+      {t('neon.updatedPre')} <span className="neo-num" style={{ letterSpacing: 0 }}>{n}</span> {t('neon.updatedPost')}
+    </>
   );
 }
 
 /**
- * Home. Organised around one question — "what is happening, and what should I
- * do next?" — and written as much as drawn: the top of the page is a sentence
- * that says who is waiting and what changed, because a sentence is read in one
- * pass where four tiles are scanned four times. Below it the page runs from
- * urgent to slow: who to answer, who is about to buy, then the week and the team.
+ * Home. Desktop: the greeting, the live strip, four numbers, the week beside
+ * the hot leads, then who is waiting. Phone: the same story stacked, with the
+ * campaign and template shortcuts in between.
  */
 export default function DashboardPage() {
   const { t } = useTranslation('dashboard');
-  const { t: tCommon } = useTranslation('common');
-  const { t: tSidebar } = useTranslation('sidebar');
+  const { t: ts } = useTranslation('sidebar');
   const { data: session } = useSession();
-  const { language } = useLanguage();
-  const locale = localeFor(language);
+  const phone = usePhone();
 
-  // Every figure here comes from the shared store, kept current by realtime
-  // invalidation rather than client-side arithmetic (see hooks/useLiveStats.ts).
-  useLiveStats(PAGE_SECTIONS);
+  useLiveStats(SECTIONS);
+  const overview = useStatsStore((s) => s.overview);
+  const series = useStatsStore((s) => s.series);
+  const error = useStatsStore((s) => s.error);
+  const refresh = useStatsStore((s) => s.refresh);
 
-  const overview      = useStatsStore((s) => s.overview);
-  const series        = useStatsStore((s) => s.series);
-  const agentStats    = useStatsStore((s) => s.agents);
-  const pipelineStats = useStatsStore((s) => s.pipeline);
-  const loaded        = useStatsStore((s) => s.loaded);
-  const error         = useStatsStore((s) => s.error);
-  const refresh       = useStatsStore((s) => s.refresh);
+  const open = useOpenConversations();
+  const waiting = useMemo(() => waitingRows(open), [open]);
+  const leads = useHotLeads(3);
+  const ticker = useLiveTicker(open, (type) => t(`neon.media.${type}`, { defaultValue: t('neon.media.media') }));
+  const templates = useTemplates(phone === true);
+  const audience = useAudience(phone === true);
+  const { needsAttention } = useLeadAlerts();
 
-  const user = session?.user as { name?: string | null; role?: string } | undefined;
+  const now = useNow();
+  const e = useCountUp(!!overview);
+  const weekTotal = (series ?? []).reduce((n, p) => n + p.incoming + p.outgoing, 0);
+  const k = useKpis(overview, e, weekTotal);
+
+  if (phone === null) return null;
+
+  const user = session?.user as { name?: string | null; email?: string | null } | undefined;
+  const fullName = user?.name || user?.email || '';
   const firstName = (user?.name || '').split(/\s+/)[0];
-  const admin = isManager(user?.role);
+  const unanswered = overview?.unansweredConversations ?? 0;
+  const topScore = leads?.[0]?.score ?? 0;
 
-  // Clock-dependent text renders after mount so server and client agree.
-  const [now, setNow] = useState<Date | null>(null);
-  useEffect(() => setNow(new Date()), []);
+  const errorPill = error && !overview && (
+    <div role="alert" style={{ alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: 12, height: 40, paddingInlineStart: 16, paddingInlineEnd: 4, borderRadius: 999, background: CHIP.R[0], color: CHIP.R[1], fontSize: 13 }}>
+      {t('neon.error')}
+      <button
+        type="button"
+        onClick={() => void refresh(SECTIONS, { force: true })}
+        className="neo-pill"
+        style={{ height: 32, padding: '0 14px', borderRadius: 999, border: '1px solid var(--line2)', background: 'var(--card)', color: 'var(--text)', font: 'inherit', fontSize: 12, cursor: 'pointer' }}
+      >
+        {t('neon.retry')}
+      </button>
+    </div>
+  );
 
-  const [queue, setQueue] = useState<{ waiting: number; oldest: string | null } | null>(null);
-  const onSummary = useCallback((s: { waiting: number; oldest: string | null }) => setQueue(s), []);
+  if (phone) {
+    return (
+      <div
+        style={{
+          position: 'relative', zIndex: 1, lineHeight: 'normal', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 14,
+          padding: 'calc(max(var(--chrome-h, 0px), env(safe-area-inset-top)) + 20px) 16px calc(var(--bottom-nav-space) + 16px)',
+        }}
+      >
+        <header className="neo-rise" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+          <LogoTile tile={42} glyph={32} radius={13} label={ts('neon.logoLabel', { brand: BRAND })} />
+          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <h1 style={{ margin: 0, fontSize: 24, fontWeight: 400 }}>{t('neon.title')}</h1>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--muted)' }}>
+              <span className="neo-live" style={{ width: 6, height: 6, borderRadius: '50%', background: '#3DF5A6', color: 'var(--accT)' }} />
+              <span><Updated /></span>
+            </span>
+          </div>
+          <ThemeButton label={ts('neon.toggleTheme')} />
+          <Link
+            href="/broadcasts/new"
+            aria-label={t('neon.newCampaign')}
+            title={t('neon.newCampaign')}
+            style={{ flex: 'none', width: 44, height: 44, borderRadius: '50%', background: '#3DF5A6', color: '#062417', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 24px rgba(61,245,166,.45)' }}
+          >
+            <Icon name="add" size={22} fv="'wght' 600" />
+          </Link>
+        </header>
 
-  // One line, one job: who needs an answer. Today's volumes and hot leads live
-  // in the numbers band right below, so they aren't repeated here.
-  const strong = <b className="font-semibold text-ink" />;
-  const brief = queue ? (
-    queue.waiting > 0 ? (
-      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
-          <span className="absolute inset-0 animate-ping rounded-full bg-amber-500 opacity-50 [animation-duration:2s]" />
-          <span className="relative h-2 w-2 rounded-full bg-amber-500" />
-        </span>
-        <span>
-          <Trans t={t} i18nKey="today.brief.waiting" count={queue.waiting} values={{ count: queue.waiting }} components={{ b: strong }} />
-          {queue.oldest && <Trans t={t} i18nKey="today.brief.longest" values={{ time: formatAgo(queue.oldest) }} components={{ w: <b className="font-semibold text-amber-700 dark:text-amber-400" /> }} />}
-        </span>
-        <Link href="/conversations" className="inline-flex items-center gap-0.5 font-semibold text-brand hover:underline">
-          {t('today.brief.replyNow')}
-          <ChevronRight className="h-4 w-4 icon-mirror" aria-hidden="true" />
-        </Link>
-      </span>
-    ) : (
-      <span className="flex items-center gap-2">
-        <CheckCircle2 className="h-4 w-4 shrink-0 text-brand" aria-hidden="true" />
-        {t('today.brief.caughtUp')}
-      </span>
-    )
-  ) : null;
+        {errorPill}
+        <KpiStrip kpis={[k.open, k.hot, k.today, k.contacts]} />
+        <QuickLinks leadsBadge={navBadge(needsAttention)} />
+        <PhoneChart week={series} />
+        <BroadcastCard audience={audience} />
+        <TemplatesCard templates={templates} />
+        <HotCard count={k.hot.value} top={topScore} />
+        <WaitingList rows={open === null ? null : waiting} now={now} count={overview ? unanswered : waiting.length} />
+      </div>
+    );
+  }
+
+  const hour = now ? new Date(now).getHours() : null;
+  const greeting = hour === null ? '' : t(hour < 12 ? 'neon.morning' : 'neon.evening', { name: firstName }).replace(/[\s,،]+$/, '');
+  const status = overview ? (unanswered > 0 ? t('neon.waiting', { count: unanswered }) : t('neon.allGood')) : '';
 
   return (
-    <div className="mx-auto max-w-[1280px] space-y-8 pb-4 sm:space-y-12 sm:pt-4">
-      {/* ── Briefing ── */}
-      <header className="enter flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
-        <div className="w-full min-w-0 max-w-2xl sm:w-auto">
-          {/* Phones: greeting and date share one line; larger screens stack the date above. */}
-          <div className="flex items-baseline justify-between gap-3 sm:flex-col-reverse sm:items-start sm:gap-2">
-            <h1 className="min-w-0 truncate text-xl font-semibold leading-tight tracking-[-0.02em] text-ink sm:text-[32px] sm:tracking-[-0.025em]">
-              {now && firstName ? t(greetingKey(now.getHours()), { name: firstName }) : t('title')}
-            </h1>
-            <p className="shrink-0 text-xs font-medium text-ink-3">
-              {now ? now.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' }) : ' '}
-            </p>
-          </div>
-          <div className="mt-2 min-h-6 text-sm leading-6 text-ink-2 sm:mt-3 sm:text-base">
-            {brief ?? <span className="inline-block h-4 w-64 max-w-full animate-pulse rounded bg-raised align-middle" />}
-          </div>
-          {/* The phone app bar already shows the live connection dot. */}
-          <div className="mt-4 hidden min-h-[20px] sm:block"><SendingFrom /></div>
+    <div style={{ position: 'relative', zIndex: 1, lineHeight: 'normal', minWidth: 0, boxSizing: 'border-box', padding: '10px 8px 32px', display: 'flex', flexDirection: 'column', gap: 18 }}>
+      <header className="neo-rise" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <h1 style={{ margin: 0, fontSize: 30, fontWeight: 400, letterSpacing: '-.01em' }}>{t('neon.title')}</h1>
+          <span style={{ fontSize: 13, color: 'var(--muted)' }}>
+            {[greeting, status].filter(Boolean).join(' — ')}
+            {(greeting || status) && ' · '}
+            <Updated />
+          </span>
         </div>
-        <div className="hidden gap-2 sm:flex">
-          <Link href="/contacts?import=1" className="btn btn-secondary btn-lg flex-1 sm:flex-none">
-            <Upload aria-hidden="true" />
-            {t('importContacts')}
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+          <Link href="/contacts?import=1" className="neo-pill" style={{ ...PILL, padding: '0 16px', border: '1px solid var(--line2)', background: 'transparent', color: 'var(--text)' }}>
+            {t('neon.importContacts')}
           </Link>
-          <Link href="/broadcasts/new" className="btn btn-primary btn-lg flex-1 sm:flex-none">
-            <Plus aria-hidden="true" />
-            {t('newBroadcast')}
+          <Link href="/broadcasts/new" className="neo-pill" style={{ ...PILL, padding: '0 18px', background: '#3DF5A6', color: '#062417', fontWeight: 600 }}>
+            <Icon name="add" size={22} fv="'wght' 600" />
+            {t('neon.newCampaign')}
           </Link>
+          {fullName && (
+            <Link
+              href="/settings"
+              title={t('neon.account')}
+              className="neo-pill"
+              style={{ ...PILL, gap: 8, paddingInlineStart: 6, paddingInlineEnd: 14, border: '1px solid var(--line2)', color: 'var(--text)' }}
+            >
+              <span style={{ width: 30, height: 30, borderRadius: '50%', background: 'var(--accBg)', color: 'var(--accT)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--neo-font-num), sans-serif', fontSize: 11, fontWeight: 600 }}>
+                {initialsOf(fullName)}
+              </span>
+              <bdi>{fullName}</bdi>
+            </Link>
+          )}
         </div>
       </header>
 
-      {error && !overview && (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[13px] text-red-700 dark:border-red-500/25 dark:bg-red-500/10 dark:text-red-300">
-          <p className="font-medium">{error}</p>
-          <button type="button" onClick={() => void refresh(PAGE_SECTIONS, { force: true })} className="btn btn-sm btn-secondary">
-            {tCommon('retry')}
-          </button>
-        </div>
-      )}
-
-      {/* Setup takes over the top of the page until a number is linked. */}
-      <ConnectionStrip />
-
-      {/* ── Today's numbers, as an open band ── */}
-      {overview
-        ? (
-          <div className="enter space-y-3" style={{ animationDelay: '60ms' }}>
-            {/* Phones: campaigns and templates, one tap from home. */}
-            <div className="grid grid-cols-2 gap-2 sm:hidden">
-              <Link href="/broadcasts" className="btn btn-secondary h-11 justify-center active:scale-[0.98]">
-                <Send className="h-4 w-4 text-brand icon-mirror" aria-hidden="true" />
-                {tSidebar('nav.broadcasts')}
-              </Link>
-              <Link href="/templates" className="btn btn-secondary h-11 justify-center active:scale-[0.98]">
-                <FileText className="h-4 w-4 text-brand" aria-hidden="true" />
-                {tSidebar('nav.templates')}
-              </Link>
-            </div>
-            <PulseStrip data={overview} series={series} locale={locale} />
-          </div>
-        )
-        : !loaded.overview && <Skeleton className="h-[150px] rounded-xl" />}
-
-      {/* ── Act ── */}
-      <Band label={t('today.brief.sections.act')} delay={120}>
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-          <div className="lg:col-span-7 xl:col-span-8"><AttentionQueue onSummary={onSummary} /></div>
-          <div className="lg:col-span-5 xl:col-span-4"><HotLeads /></div>
-        </div>
-      </Band>
-
-      {/* ── Understand ── */}
-      <Band label={t('today.brief.sections.understand')} delay={180}>
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-          <div className="lg:col-span-7 xl:col-span-8">
-            {series !== null ? <MessagesChart data={series} /> : <ChartSkeleton />}
-          </div>
-          <div className="lg:col-span-5 xl:col-span-4">
-            {loaded.pipeline ? <PipelineWidget stats={pipelineStats} /> : <Skeleton className="h-[340px] rounded-xl" />}
-          </div>
-        </div>
-      </Band>
-
-      {/* ── Team ── */}
-      <Band label={t('today.brief.sections.team')} delay={240}>
-        {agentStats !== null
-          ? <TeamTable agents={agentStats} isAdmin={admin} locale={locale} />
-          : <Skeleton className="h-56 rounded-xl" />}
-      </Band>
-
+      {errorPill}
+      <LiveStrip items={ticker} />
+      <KpiCards kpis={[k.open, k.today, k.hot, k.contacts]} />
+      <section style={{ display: 'flex', flexWrap: 'wrap', gap: 14 }}>
+        <Chart week={series} />
+        <HotLeads count={k.hot.value} leads={leads} />
+      </section>
+      <WaitingTable rows={open === null ? null : waiting} now={now} />
     </div>
+  );
+}
+
+const PILL: CSSProperties = {
+  display: 'inline-flex', alignItems: 'center', gap: 8, height: 42, boxSizing: 'border-box', borderRadius: 999,
+  fontSize: 13, textDecoration: 'none', whiteSpace: 'nowrap',
+};
+
+function ThemeButton({ label }: { label: string }) {
+  const { theme, toggle } = useTheme();
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      aria-label={label}
+      title={label}
+      className="neo-thm"
+      style={{ flex: 'none', width: 44, height: 44, borderRadius: '50%', border: '1px solid var(--line2)', background: 'var(--card)', color: 'var(--text)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+    >
+      <Icon name={theme === 'light' ? 'dark_mode' : 'light_mode'} size={22} fv="'FILL' 1" />
+    </button>
   );
 }

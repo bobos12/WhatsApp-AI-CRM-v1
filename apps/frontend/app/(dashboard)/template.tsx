@@ -23,9 +23,11 @@ export default function DashboardTemplate({ children }: { children: React.ReactN
   const [entered, setEntered] = useState(false);
 
   const fullBleed = !!pathname?.startsWith('/conversations');
+  // The dashboard runs its own staggered entrance.
+  const ownMotion = !!pathname?.startsWith('/dashboard');
   const wrapperClass = fullBleed ? 'flex h-full min-h-0 flex-col' : 'min-h-full';
 
-  if (reduceMotion || fullBleed || entered) return <div className={wrapperClass}>{children}</div>;
+  if (reduceMotion || fullBleed || ownMotion || entered) return <div className={wrapperClass}>{children}</div>;
 
   return (
     <motion.div

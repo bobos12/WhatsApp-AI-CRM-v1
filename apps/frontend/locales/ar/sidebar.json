@@ -58,5 +58,37 @@
     "updated": "✓ تم التحديث إلى أحدث إصدار",
     "stale": "إصدار جديد جاهز — حدّث الصفحة"
   },
-  "searchShort": "بحث"
+  "searchShort": "بحث",
+  "neon": {
+    "section": "التواصل والإدارة",
+    "logoLabel": "شعار Neon",
+    "light": "فاتح",
+    "dark": "داكن",
+    "lightMode": "الوضع الفاتح",
+    "darkMode": "الوضع الداكن",
+    "toggleTheme": "تبديل الوضع الفاتح والداكن",
+    "waConnected": "واتساب متصل",
+    "waConnecting": "جارٍ ربط واتساب…",
+    "waDisconnected": "واتساب غير متصل",
+    "waChecking": "جارٍ التحقق…",
+    "waReconnect": "اضغط لإعادة الربط",
+    "botOn": "الوكيل الذكي يرد تلقائياً الآن",
+    "botOff": "الوكيل الذكي متوقف حالياً",
+    "mobile": {
+      "home": "الرئيسية",
+      "conversations": "المحادثات",
+      "broadcasts": "الحملات",
+      "templates": "القوالب",
+      "more": "المزيد",
+      "leads": "العملاء",
+      "aiSettings": "إعدادات الذكاء",
+      "allPages": "كل الصفحات",
+      "close": "إغلاق",
+      "groups": {
+        "outreach": "التواصل",
+        "ai": "الذكاء الاصطناعي",
+        "admin": "الإدارة"
+      }
+    }
+  }
 }

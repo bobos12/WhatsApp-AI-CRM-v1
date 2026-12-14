@@ -1,18 +1,40 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 
 type Theme = 'light' | 'dark';
 
 interface ThemeContextValue {
   theme: Theme;
   toggle: () => void;
+  setTheme: (theme: Theme) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
   theme: 'dark',
   toggle: () => {},
+  setTheme: () => {},
 });
+
+/** The Neon key; `crm-theme` is still read so nobody's choice is lost. */
+const STORAGE_KEY = 'neon-theme';
+const LEGACY_KEY = 'crm-theme';
+
+function storedTheme(): Theme | null {
+  try {
+    const v = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_KEY);
+    return v === 'light' || v === 'dark' ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+function persist(theme: Theme) {
+  try {
+    localStorage.setItem(STORAGE_KEY, theme);
+    localStorage.setItem(LEGACY_KEY, theme);
+  } catch { /* storage blocked */ }
+}
 
 export function useTheme() {
   return useContext(ThemeContext);
@@ -25,7 +47,7 @@ export function syncThemeColor() {
   const root = document.documentElement;
   const dark = root.classList.contains('dark');
   const canvas = root.dataset.chrome === 'canvas';
-  const color = canvas ? (dark ? '#161717' : '#F4F6F5') : (dark ? '#1D1F1F' : '#FFFFFF');
+  const color = canvas ? (dark ? '#060708' : '#EEF2F0') : (dark ? '#171A1B' : '#FFFFFF');
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
 }
 
@@ -47,26 +69,32 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<Theme>('dark');
 
   useEffect(() => {
-    const stored = localStorage.getItem('crm-theme') as Theme | null;
-    const preferred = window.matchMedia('(prefers-color-scheme: dark)').matches
-      ? 'dark'
-      : 'light';
-    const initial = stored ?? preferred;
+    // Dark is the default look; a stored choice wins.
+    const initial = storedTheme() ?? 'dark';
     setTheme(initial);
     applyTheme(initial);
   }, []);
 
-  const toggle = () => {
+  const choose = useCallback((next: Theme) => {
     setTheme((prev) => {
-      const next: Theme = prev === 'dark' ? 'light' : 'dark';
-      localStorage.setItem('crm-theme', next);
+      if (prev === next) return prev;
+      persist(next);
       applyTheme(next, true);
       return next;
     });
-  };
+  }, []);
+
+  const toggle = useCallback(() => {
+    setTheme((prev) => {
+      const next: Theme = prev === 'dark' ? 'light' : 'dark';
+      persist(next);
+      applyTheme(next, true);
+      return next;
+    });
+  }, []);
 
   return (
-    <ThemeContext.Provider value={{ theme, toggle }}>
+    <ThemeContext.Provider value={{ theme, toggle, setTheme: choose }}>
       {children}
     </ThemeContext.Provider>
   );

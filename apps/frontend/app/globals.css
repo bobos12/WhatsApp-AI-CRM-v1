@@ -16,23 +16,23 @@
    nav      the sidebar, dark in both themes: it is the product's signature
    ══════════════════════════════════════════════════════════════════════════ */
 :root {
-  --canvas: 244 246 245;
+  /* Neon light: the workspace sits on #EEF2F0 (the design's --bg). */
+  --canvas: 247 249 248;
   --surface: 255 255 255;
-  --raised: 243 245 244;
-  --overlay: 233 237 235;
-  --line: 225 230 227;
-  --line-strong: 205 211 208;
-  --ink: 17 23 20;
-  --ink-2: 61 70 65;
-  --ink-3: 105 115 110;
-  --ink-4: 154 163 158;
+  --raised: 241 245 243;     /* #F1F5F3 card2 */
+  --overlay: 226 232 229;    /* #E2E8E5 card3 */
+  --line: 226 231 228;
+  --line-strong: 205 212 208;
+  --ink: 15 20 18;           /* #0F1412 */
+  --ink-2: 52 61 57;
+  --ink-3: 85 96 91;         /* #55605B muted */
+  --ink-4: 128 138 133;
 
-  /* #128245 on white is 4.9:1 — AA for the 13–14px labels buttons carry. The
-     logo's brighter #1DAE60 is used only where it isn't holding text. */
-  --brand: 18 130 69;
-  --brand-strong: 15 106 57;
+  /* Neon accent on light: #0B8A55 (accT), white text on it. */
+  --brand: 11 138 85;
+  --brand-strong: 9 115 71;
   --brand-fg: 255 255 255;
-  --brand-soft: 231 246 237;
+  --brand-soft: 221 246 233; /* #DDF6E9 accBg */
 
   /* Conversation surface. Outgoing bubbles keep a WhatsApp-like green so the
      inbox reads as WhatsApp to anyone who has used it — just a quieter one. */
@@ -46,7 +46,7 @@
   --nav-line: 34 42 38;
   --nav-hover: 28 36 32;
   /* The desk the sidebar and the workspace float on (tablet and up). */
-  --desk: 223 228 225;
+  --desk: 238 242 240;
 
   /* Legacy WhatsApp-palette variables, re-pointed at the tokens above so the
      few places still reading them inherit the new palette. */
@@ -138,22 +138,23 @@ html.dark {
   color-scheme: dark;
   /* WhatsApp's current dark palette: soft neutral greys instead of near-black,
      so long sessions are easy on the eyes and the inbox feels like WhatsApp. */
-  --canvas: 22 23 23;        /* #161717 */
-  --surface: 29 31 31;       /* #1D1F1F */
-  --raised: 46 47 47;        /* #2E2F2F */
-  --overlay: 58 59 59;       /* #3A3B3B */
-  --line: 42 44 44;          /* #2A2C2C */
-  --line-strong: 68 70 70;
-  --ink: 240 241 241;        /* #F0F1F1 */
-  --ink-2: 210 212 212;      /* #D2D4D4 */
-  --ink-3: 168 170 170;      /* #A8AAAA */
-  --ink-4: 130 133 133;      /* #828585 */
+  /* Neon dark: near-black graphite on the #060708 storm sky. */
+  --canvas: 12 14 15;        /* #0C0E0F */
+  --surface: 23 26 27;       /* #171A1B */
+  --raised: 34 38 39;        /* #222627 */
+  --overlay: 46 51 52;       /* #2E3334 */
+  --line: 37 41 42;          /* #25292A */
+  --line-strong: 58 63 64;
+  --ink: 242 245 244;        /* #F2F5F4 text */
+  --ink-2: 207 213 210;
+  --ink-3: 148 158 153;      /* #949E99 muted */
+  --ink-4: 118 128 123;      /* #76807B dim */
 
-  /* Dark mode inverts the button: WhatsApp green carrying near-black text. */
-  --brand: 33 192 99;        /* #21C063 */
-  --brand-strong: 37 211 102; /* #25D366 */
-  --brand-fg: 10 20 14;
-  --brand-soft: 16 53 41;    /* #103529 */
+  /* Neon green carrying deep-green text (#062417), as on every primary. */
+  --brand: 61 245 166;       /* #3DF5A6 */
+  --brand-strong: 125 255 199;
+  --brand-fg: 6 36 23;
+  --brand-soft: 16 38 30;    /* #10261E accBg */
 
   --chat-bg: 22 23 23;
   --bubble-out: 20 77 55;    /* #144D37 */
@@ -164,7 +165,7 @@ html.dark {
   --nav-muted: 168 170 170;
   --nav-line: 42 44 44;
   --nav-hover: 46 47 47;
-  --desk: 14 15 15;
+  --desk: 6 7 8;             /* #060708 */
 
   --wa-bubble-sent: #144D37;
 
@@ -379,13 +380,13 @@ select:focus {
    via `[var(--bottom-nav-space)]` so nothing hides behind it. */
 :root {
   --bottom-nav-space: 0px;
-  /* Island floats ~23pt off the bottom on notched phones, 12px elsewhere. */
-  --island-bottom: max(12px, calc(env(safe-area-inset-bottom) - 11px));
+  /* The Neon tab pill floats 22px off the bottom (clear of the home bar). */
+  --island-bottom: max(22px, calc(env(safe-area-inset-bottom) - 12px));
 }
 @media (max-width: 639.98px) {
   :root {
-    /* 60px island + its bottom offset + 8px breathing room. */
-    --bottom-nav-space: calc(68px + var(--island-bottom));
+    /* 66px pill + its bottom offset + 8px breathing room. */
+    --bottom-nav-space: calc(74px + var(--island-bottom));
   }
 }
 
@@ -1920,3 +1921,56 @@ html.dark .tab-droplet {
 .tooltip[data-state='closed'] { animation: menuOut 90ms ease-in both; }
 @keyframes tipIn { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: none; } }
 @media (hover: none) { .tooltip { display: none; } }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   PROTECTED: the WhatsApp inbox (.wa) and legacy dialogs (.ui-legacy) keep the
+   palette and type they were built with — the Neon remap above stops here.
+   ══════════════════════════════════════════════════════════════════════════ */
+.wa, .ui-legacy {
+  --canvas: 244 246 245;
+  --surface: 255 255 255;
+  --raised: 243 245 244;
+  --overlay: 233 237 235;
+  --line: 225 230 227;
+  --line-strong: 205 211 208;
+  --ink: 17 23 20;
+  --ink-2: 61 70 65;
+  --ink-3: 105 115 110;
+  --ink-4: 154 163 158;
+  --brand: 18 130 69;
+  --brand-strong: 15 106 57;
+  --brand-fg: 255 255 255;
+  --brand-soft: 231 246 237;
+  --desk: 223 228 225;
+  /* Re-derived here: a var() inside a custom property resolves where it is declared. */
+  --wa-accent: rgb(var(--brand));
+  --wa-accent-dark: rgb(var(--brand-strong));
+  --wa-accent-light: rgb(var(--brand-soft));
+  --wa-bg-primary: rgb(var(--canvas));
+  --wa-bg-secondary: rgb(var(--surface));
+  --wa-bg-tertiary: rgb(var(--raised));
+  --wa-bubble-received: rgb(var(--surface));
+  --wa-text-primary: rgb(var(--ink));
+  --wa-text-secondary: rgb(var(--ink-3));
+  --wa-border-subtle: rgb(var(--line));
+  --font-latin: 'Segoe UI', system-ui, -apple-system, 'SF Arabic', 'Geeza Pro', sans-serif;
+  --font-arabic: 'Segoe UI', system-ui, -apple-system, 'SF Arabic', 'Geeza Pro', sans-serif;
+  font-family: var(--font-latin);
+}
+html.dark .wa, html.dark .ui-legacy {
+  --canvas: 22 23 23;
+  --surface: 29 31 31;
+  --raised: 46 47 47;
+  --overlay: 58 59 59;
+  --line: 42 44 44;
+  --line-strong: 68 70 70;
+  --ink: 240 241 241;
+  --ink-2: 210 212 212;
+  --ink-3: 168 170 170;
+  --ink-4: 130 133 133;
+  --brand: 33 192 99;
+  --brand-strong: 37 211 102;
+  --brand-fg: 10 20 14;
+  --brand-soft: 16 53 41;
+  --desk: 14 15 15;
+}

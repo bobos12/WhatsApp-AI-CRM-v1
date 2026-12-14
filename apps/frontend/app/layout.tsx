@@ -75,7 +75,17 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" dir="ltr" data-scroll-behavior="smooth" suppressHydrationWarning>
-      <head />
+      <head>
+        {/* Neon icon set: Material Symbols Rounded, subset to the glyphs the app uses
+            (keep the list sorted; add a name here before using a new icon). */}
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
+        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300..600,0..1,0&icon_names=add,apartment,apps,article,auto_awesome,campaign,chevron_left,chevron_right,close,dark_mode,forum,group,groups,handshake,home,left_panel_close,left_panel_open,light_mode,notifications,person_add,person_search,quickreply,right_panel_close,right_panel_open,search,sell,settings,smart_toy,task_alt&display=block"
+        />
+      </head>
       <body className="antialiased" suppressHydrationWarning>
         {/* Runs before React hydrates — prevents theme/RTL/PWA flash */}
         <Script id="bootstrap" src="/scripts/bootstrap.js" strategy="beforeInteractive" />
