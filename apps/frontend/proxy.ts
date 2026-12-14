@@ -29,5 +29,5 @@ export const config = {
   // (anything containing a "."). Covers all dashboard pages, including ones
   // an explicit allow-list would miss (deals, templates, tasks, tags,
   // saved-replies, admin, ...).
-  matcher: ['/((?!login|api|_next/static|_next/image|favicon.ico|scripts|.*\\..*).*)'],
+  matcher: ['/((?!login|privacy|terms|api|_next/static|_next/image|favicon.ico|scripts|.*\\..*).*)'],
 };
