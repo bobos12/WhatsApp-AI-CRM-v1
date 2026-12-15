@@ -492,6 +492,15 @@ export default function CustomerAiPage() {
                 />
                 <p className="text-2xs text-ink-3">{t('easy.welcome.varsHint')}</p>
               </Field>
+              <Field label={t('easy.welcome.messageEn')} hint={t('easy.welcome.messageEnHint')}>
+                <TextArea
+                  value={c.conversation.welcomeMessageEn ?? ''}
+                  rows={3}
+                  showCount
+                  placeholder={t('easy.welcome.messageEnPlaceholder')}
+                  onChange={(v) => setConversation({ welcomeMessageEn: v })}
+                />
+              </Field>
               <SettingsGroup>
                 <SettingRow label={t('easy.welcome.exact')} description={t('easy.welcome.exactDesc')}>
                   <Toggle checked={c.conversation.welcomeMessageExact ?? false} onChange={() => setConversation({ welcomeMessageExact: !(c.conversation.welcomeMessageExact ?? false) })} />

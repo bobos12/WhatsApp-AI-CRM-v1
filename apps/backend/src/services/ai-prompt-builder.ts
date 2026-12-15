@@ -247,7 +247,10 @@ function salesSection(cfg: AiConfig): string {
 
 function conversationSection(cfg: AiConfig, ctx: PromptContext = {}): string {
   const c = cfg.conversation;
-  const lines: string[] = [LENGTH_PHRASES[cfg.general.responseLength]];
+  const lines: string[] = [
+    LENGTH_PHRASES[cfg.general.responseLength],
+    'If the customer greets you with a salam (السلام عليكم), always return it first (وعليكم السلام) — this overrides any "no greeting line" rule.',
+  ];
   const welcome = c.welcomeMessage?.trim();
   // The welcome only belongs on the customer's FIRST message. When we KNOW this
   // isn't the first message, omit it entirely so the persona/character drives

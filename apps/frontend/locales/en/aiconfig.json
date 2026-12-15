@@ -112,8 +112,11 @@
       "message": "Welcome message",
       "messageHint": "Shown on the assistant's very first reply in a new chat.",
       "messagePlaceholder": "e.g. Hi! 👋 Thanks for messaging {{company_name}}. How can we help you today?",
+      "messageEn": "Welcome in another language (optional)",
+      "messageEnHint": "Sent instead when the customer writes in a different language from the welcome above — e.g. English for English-speaking customers. Leave empty and the bot translates the welcome itself.",
+      "messageEnPlaceholder": "e.g. Hi! 👋 Thanks for messaging {{company_name}}. How can we help you today?",
       "exact": "Send only the welcome on first message",
-      "exactDesc": "On: the first message sends just this welcome. Off: it sends this welcome and then also answers what the customer asked. Either way the welcome is sent exactly as written.",
+      "exactDesc": "On: the first reply is just the welcome. Off: the first reply is the welcome followed by an answer to what the customer wrote. A salam is always returned first.",
       "varsHint": "Tip: use {{customer_name}} and {{company_name}} — they're filled in automatically."
     },
     "preview": {

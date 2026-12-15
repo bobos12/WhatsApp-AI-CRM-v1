@@ -7,12 +7,13 @@ import {
   DEFAULT_AI_CONFIG,
   type AiConfig,
 } from '../../services/ai-config.service';
-import { buildSystemPrompt, estimateTokens, buildConfigSummary, substituteVariables } from '../../services/ai-prompt-builder';
+import { buildSystemPrompt, estimateTokens, buildConfigSummary } from '../../services/ai-prompt-builder';
 import { AI_CONFIG_TEMPLATES } from '../../services/ai-config-templates';
 import { callChatModel } from '../../lib/chat-model';
 import { getModelStatus } from '../../lib/groq-fallback';
 import { getGeminiStatus } from '../../lib/gemini-provider';
 import { routeChat, routerChains, routerGeminiModels } from '../../services/model-router';
+import { runBotTurn } from '../../services/bot-turn';
 import { logger } from '../../lib/logger';
 
 const router = Router();
@@ -223,35 +224,19 @@ router.post('/ai-config/playground', requireAdmin, async (req: Request, res: Res
   }
 
   const safeHistory = (Array.isArray(history) ? history : []).slice(-12);
-  const isFirst = safeHistory.length === 0;
 
-  // Mirror production: on the first message, the welcome is sent verbatim by
-  // code (never reworded), so the tester sees exactly what a customer gets.
-  const welcome = cfg.conversation.welcomeMessage?.trim();
-  if (isFirst && welcome) {
-    const text = substituteVariables(welcome, cfg, { companyName: cfg.company.name || undefined });
-    return res.json({ reply: text, systemPrompt: buildSystemPrompt(cfg, { isFirstMessage: true }), estimatedTokens: 0 });
-  }
-
-  const systemPrompt = buildSystemPrompt(cfg, { isFirstMessage: isFirst });
-
-  try {
-    // Route through the same multi-provider chain as production (Gemini → Groq).
-    const { reply, provider, model } = await routeChat('bot', {
-      systemPrompt,
-      messages: [...safeHistory, { role: 'user', content: message }],
-      temperature: cfg.general.temperature,
-      maxTokens: cfg.general.maxTokens,
-    }).then((r) => ({ reply: r.content, provider: r.provider, model: r.model }));
-    if (!reply) throw new Error('empty reply');
-    res.json({ reply, provider, model, systemPrompt, estimatedTokens: estimateTokens(systemPrompt) });
-  } catch (err) {
-    // Same outcome a customer gets on the live path: the fallback message, or silence.
-    logger.error('chatbot.ai_config_playground_error', { error: String(err) });
-    const fallback = cfg.gating.fallbackMessage?.trim();
-    if (fallback) return res.json({ reply: fallback, fallback: true, systemPrompt });
-    res.json({ reply: null, silent: true, systemPrompt });
-  }
+  // Exactly the live WhatsApp logic (welcome, salam, language, model routing).
+  const { text, provider, model, systemPrompt } = await runBotTurn({
+    cfg,
+    history: safeHistory,
+    inboundText: message,
+    isFirstReply: !safeHistory.some((m) => m.role === 'assistant'),
+  });
+  if (text) return res.json({ reply: text, provider, model, systemPrompt, estimatedTokens: estimateTokens(systemPrompt) });
+  // Same outcome a customer gets on the live path: the fallback message, or silence.
+  const fallback = cfg.gating.fallbackMessage?.trim();
+  if (fallback) return res.json({ reply: fallback, fallback: true, systemPrompt });
+  res.json({ reply: null, silent: true, systemPrompt });
 });
 
 // ── GET /api/chatbot/ai-config/templates ──────────────────────────────────────

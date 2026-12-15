@@ -104,7 +104,9 @@ export interface AiSalesConfig {
 export interface AiConversationRules {
   /** The greeting the bot opens a NEW conversation with. Blank = no scripted welcome. */
   welcomeMessage: string;
-  /** true = send the welcome verbatim; false = let the bot adapt it to the customer/language. */
+  /** Optional welcome for customers who don't write in the welcome's language (usually English). */
+  welcomeMessageEn?: string;
+  /** true = first reply is the welcome only; false = welcome, then an answer to the customer's message. */
   welcomeMessageExact: boolean;
   maxResponseChars: number;  // 0 = no limit
   maxSentences: number;      // 0 = no limit
@@ -277,6 +279,7 @@ export const DEFAULT_AI_CONFIG: AiConfig = {
   },
   conversation: {
     welcomeMessage: '',
+    welcomeMessageEn: '',
     welcomeMessageExact: false,
     maxResponseChars: 0,
     maxSentences: 4,

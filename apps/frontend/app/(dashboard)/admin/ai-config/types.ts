@@ -80,6 +80,7 @@ export interface AiConfig {
   };
   conversation: {
     welcomeMessage: string;
+    welcomeMessageEn?: string;
     welcomeMessageExact: boolean;
     maxResponseChars: number;
     maxSentences: number;

@@ -1,9 +1,7 @@
 import { logger } from '../lib/logger';
 import { chatbotSettingsService } from './chatbot-settings.service';
 import { aiConfigService } from './ai-config.service';
-import { buildSystemPrompt } from './ai-prompt-builder';
-import { routeChat } from './model-router';
-import type { ChatMessage } from '../lib/chat-model';
+import { runBotTurn } from './bot-turn';
 import type { AiBotProvider, ConversationContext } from './ai-bot.service';
 
 export class GroqBotProvider implements AiBotProvider {
@@ -20,39 +18,19 @@ export class GroqBotProvider implements AiBotProvider {
     // bucket (Gemini → Groq) so the bot doesn't burn a single quota.
     const s = chatbotSettingsService.get();
     if (!s.apiKey && !s.geminiApiKey && !process.env.GROQ_API_KEY && !process.env.GEMINI_API_KEY) {
+      // Still run the turn: a first reply gets the welcome even without a model.
       logger.warn('groq_bot.missing_api_key', { hint: 'Set a Groq or Gemini key in AI settings' });
-      return null;
     }
 
-    const historyMessages: ChatMessage[] = ctx.recentMessages.map((m) => ({
-      role: m.fromMe ? 'assistant' : 'user',
-      content: m.body || '',
-    }));
-
-    // ── Single, deterministic prompt source. buildSystemPrompt honors the
-    //    rawPromptOverride escape hatch internally. ─────────────────────────────
-    const basePrompt = buildSystemPrompt(cfg, {
+    // Shared with the test panel: welcome, salam, language and model routing.
+    const { text } = await runBotTurn({
+      cfg,
+      history: ctx.recentMessages.map((m) => ({ role: m.fromMe ? 'assistant' : 'user', content: m.body || '' })),
+      inboundText: ctx.inboundText,
+      isFirstReply: Boolean(ctx.isFirstMessage),
       customerName: ctx.contactName,
-      language: ctx.locale,
-      isFirstMessage: ctx.isFirstMessage,
+      goal: ctx.goal,
     });
-    // An automation's goal for this chat sits below every configured rule.
-    const goal = ctx.goal?.trim().slice(0, 600);
-    const systemPrompt = goal
-      ? `${basePrompt}\n\n## Goal for this conversation\nWork toward this goal while following every rule above. If a rule conflicts with it, the rule wins.\n${goal}`
-      : basePrompt;
-
-    try {
-      const { content } = await routeChat('bot', {
-        systemPrompt,
-        messages: [...historyMessages, { role: 'user', content: ctx.inboundText }],
-        maxTokens: cfg.general.maxTokens,
-        temperature: cfg.general.temperature,
-      });
-      return content;
-    } catch (err) {
-      logger.warn('groq_bot.provider_error', { error: String(err) });
-      return null;
-    }
+    return text;
   }
 }

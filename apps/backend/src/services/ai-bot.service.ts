@@ -1,7 +1,6 @@
 import { prisma } from '../lib/prisma';
 import { logger } from '../lib/logger';
 import { aiConfigService, type AiConfig } from './ai-config.service';
-import { substituteVariables } from './ai-prompt-builder';
 import { notificationsService } from '../notifications/notifications.service';
 
 // ── Public interfaces ────────────────────────────────────────────────────────
@@ -478,29 +477,6 @@ class AiBotService {
       await new Promise<void>((r) => setTimeout(r, Math.min(g.typingDelayMs, 5000)));
     }
 
-    // ── First-message welcome (deterministic) ────────────────────────────────
-    // The welcome is a deliberate business asset, so on the customer's FIRST
-    // message we send it VERBATIM via code (variables substituted) and skip the
-    // model — this guarantees it's sent in full and never reworded/collapsed by
-    // the persona or length limits.
-    //   • "Send exactly as written" ON  → send only the welcome, then stop.
-    //   • "Send exactly as written" OFF → send the welcome, then also let the
-    //     bot answer what the customer actually said (handled below, with the
-    //     welcome already done so it won't greet twice).
-    let welcomeHandled = false;
-    const welcome = cfg.conversation.welcomeMessage?.trim();
-    if (isFirstReply && welcome) {
-      const text = substituteVariables(welcome, cfg, {
-        customerName: contactName,
-        companyName: cfg.company.name || undefined,
-      });
-      const { providerManager } = await import('../providers/manager');
-      await providerManager.sendMessage({ phone: ctx.phone, text: text, conversationId });
-      logger.info('ai_bot.sent_welcome', { conversationId, exact: cfg.conversation.welcomeMessageExact });
-      if (cfg.conversation.welcomeMessageExact) return;
-      welcomeHandled = true;
-    }
-
     // ── Generate reply ───────────────────────────────────────────────────────
     let reply: string | null = null;
     try {
@@ -511,9 +487,8 @@ class AiBotService {
         inboundText,
         recentMessages: recentMessages.reverse(),
         contactName: cfg.memory.rememberName ? contactName : undefined,
-        // The welcome was already sent above for non-exact mode, so don't let
-        // the model greet again — treat this follow-up as a normal reply.
-        isFirstMessage: welcomeHandled ? false : isFirstReply,
+        // First reply: the provider adds the welcome (see bot-turn.ts).
+        isFirstMessage: isFirstReply,
         goal: convForName?.botGoal ?? undefined,
       });
     } catch (err) {
