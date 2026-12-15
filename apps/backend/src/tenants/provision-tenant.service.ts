@@ -15,7 +15,6 @@
 import bcrypt from 'bcryptjs';
 import { prismaUnscoped } from '../lib/prisma';
 import { logger } from '../lib/logger';
-import { aiConfigService } from '../services/ai-config.service';
 
 const DEFAULT_TENANT_SLUG = 'default';
 
@@ -160,9 +159,6 @@ export async function bootstrapDefaultTenant(): Promise<void> {
     const ownerName = process.env.OWNER_NAME?.trim() || 'Default';
     const tenant = await getOrCreateDefaultTenant(ownerName);
     await backfillLegacyRowsIntoDefault(tenant.id);
-    // Fold the legacy single-tenant AI/bot config into the Default tenant so its
-    // bot persona is preserved; new tenants start from defaults.
-    aiConfigService.seedFromLegacy(tenant.id);
 
     // Seed the env-configured owner (create-only) inside the default tenant.
     const email = process.env.OWNER_EMAIL?.trim().toLowerCase();

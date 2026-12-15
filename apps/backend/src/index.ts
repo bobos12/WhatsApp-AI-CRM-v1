@@ -23,6 +23,7 @@ import { provisionDevSuperuser } from './auth/provision-superuser';
 import { provisionPlatformOwner } from './auth/provision-platform-owner';
 import { bootstrapDefaultTenant } from './tenants/provision-tenant.service';
 import { chatbotSettingsService } from './services/chatbot-settings.service';
+import { aiConfigService } from './services/ai-config.service';
 import { storageMode, LOCAL_UPLOADS_DIR } from './lib/storage';
 import { assertCredentialKeyValidIfPresent } from './lib/crypto';
 import authRoutes from './api/routes/auth.routes';
@@ -331,6 +332,7 @@ server.listen(PORT, async () => {
   await runAsPlatform(async () => {
     // Load chatbot settings from DB before serving any AI traffic.
     await chatbotSettingsService.init();
+    await aiConfigService.init();
 
     // Ensure the platform identities exist, then fold any pre-multitenant data
     // into the default tenant and seed its owner — all before serving traffic.

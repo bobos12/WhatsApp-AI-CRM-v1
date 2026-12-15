@@ -202,7 +202,7 @@ class AiBotService {
     });
     if (!conv) return false;
 
-    const cfg = aiConfigService.get();
+    const cfg = await aiConfigService.load();
 
     // (1) An explicit per-conversation override is STICKY: once a user sets a
     // chat's bot to ON or OFF it stays exactly that way until they change it —
@@ -285,7 +285,7 @@ class AiBotService {
    *   gating.pauseDurationHours (falling back to 8 hours).
    */
   async pauseBot(conversationId: string, durationMs?: number): Promise<void> {
-    const ms = durationMs ?? (aiConfigService.get().gating.pauseDurationHours || 8) * 60 * 60 * 1000;
+    const ms = durationMs ?? ((await aiConfigService.load()).gating.pauseDurationHours || 8) * 60 * 60 * 1000;
     await prisma.conversation.update({
       where: { id: conversationId },
       data: { botPausedUntil: new Date(Date.now() + ms) },
@@ -372,7 +372,7 @@ class AiBotService {
 
     // The unified AiConfig is the single source for gating + behavior. Provider
     // + API key still come from chatbotSettings (shared credentials).
-    const cfg = aiConfigService.get();
+    const cfg = await aiConfigService.load();
     const g = cfg.gating;
 
     // ── Business hours ───────────────────────────────────────────────────────

@@ -54,7 +54,7 @@ export function pickFamilies(ids: string[]): GeminiFamilies {
 
 async function refresh(apiKey: string): Promise<void> {
   try {
-    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000&key=${encodeURIComponent(apiKey)}`);
+    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000&key=${encodeURIComponent(apiKey)}`, { signal: AbortSignal.timeout(5_000) });
     if (!resp.ok) throw new Error(`list models ${resp.status}`);
     const data = (await resp.json()) as { models?: Array<{ name: string; supportedGenerationMethods?: string[] }> };
     const ids = (data.models ?? [])

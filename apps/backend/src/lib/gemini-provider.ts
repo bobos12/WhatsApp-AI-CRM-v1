@@ -1,10 +1,11 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // Gemini provider (Google AI Studio free tier) via the OpenAI-compatible API.
 //
-// IMPORTANT: Gemini 2.5 models have "thinking" ON by default, which silently
-// burns output tokens on reasoning and can truncate short replies. We force
-// reasoning_effort:'none' so the whole token budget goes to the actual answer —
-// cheaper, faster, and no truncated WhatsApp messages.
+// IMPORTANT: Gemini models "think" by default, which burns the output-token
+// budget on reasoning, slows replies, and truncates short answers. We ask for
+// the least thinking each model allows: 'none' on 2.x, 'minimal' on 3.x and up
+// (they can't turn it fully off). Gemma takes no thinking switch at all and may
+// write its reasoning into the text — the router strips that (sanitize-reply.ts).
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { logger } from './logger';
@@ -68,10 +69,30 @@ export interface GeminiCallOpts {
   maxTokens: number;
   temperature: number;
   jsonMode?: boolean;
+  /** Abort the request after this many ms (the router then tries the next model). */
+  timeoutMs?: number;
+}
+
+export interface GeminiCallResult {
+  content: string | null;
+  /** OpenAI-style finish reason: 'stop', 'length' (cut off by max tokens), … */
+  finishReason: string | null;
+}
+
+/** Error carrying the HTTP status, so the router can log it. */
+export class ModelHttpError extends Error {
+  constructor(message: string, readonly status: number) { super(message); }
+}
+
+/** Least thinking a Gemini model accepts via the OpenAI-compatible endpoint. */
+export function geminiReasoningEffort(model: string): 'none' | 'minimal' | null {
+  if (model.startsWith('gemma-')) return null;
+  const v = model.match(/^gemini-(\d+)/);
+  return v && Number(v[1]) <= 2 ? 'none' : 'minimal';
 }
 
 /** One Gemini call. Returns the reply text, or throws on rate-limit/error so the router can fall back. */
-export async function callGeminiSingle(opts: GeminiCallOpts): Promise<string | null> {
+export async function callGeminiSingle(opts: GeminiCallOpts): Promise<GeminiCallResult> {
   const isGemma = opts.model.startsWith('gemma-');
   // Gemma models don't take Gemini's thinking switch, and don't reliably accept a
   // separate system role on this endpoint — fold the instructions into the first turn.
@@ -79,15 +100,17 @@ export async function callGeminiSingle(opts: GeminiCallOpts): Promise<string | n
     ? foldSystemPrompt(opts.systemPrompt, opts.messages)
     : [{ role: 'system', content: opts.systemPrompt }, ...opts.messages];
 
+  const effort = geminiReasoningEffort(opts.model);
   const resp = await fetch(GEMINI_OPENAI_URL, {
     method: 'POST',
+    signal: AbortSignal.timeout(opts.timeoutMs ?? 15_000),
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${opts.apiKey}`,
     },
     body: JSON.stringify({
       model: opts.model,
-      ...(isGemma ? {} : { reasoning_effort: 'none' }), // disable Gemini "thinking" — saves tokens, prevents truncation
+      ...(effort ? { reasoning_effort: effort } : {}),
       messages,
       max_tokens: opts.maxTokens,
       temperature: opts.temperature,
@@ -102,27 +125,28 @@ export async function callGeminiSingle(opts: GeminiCallOpts): Promise<string | n
     const daily = /per ?day|PerDay|daily/i.test(body);
     cooldownUntil.set(opts.model, daily ? nextPacificMidnight() : Date.now() + 60_000);
     logger.warn('gemini.rate_limited', { model: opts.model, daily });
-    throw new Error(`gemini 429 on ${opts.model}`);
+    throw new ModelHttpError(`gemini 429 on ${opts.model}`, 429);
   }
   if (resp.status === 404) {
     // Model retired or not available to this key — stop trying it for a day.
     cooldownUntil.set(opts.model, Date.now() + 24 * 60 * 60 * 1000);
     logger.warn('gemini.model_not_found', { model: opts.model });
-    throw new Error(`gemini 404 on ${opts.model}`);
+    throw new ModelHttpError(`gemini 404 on ${opts.model}`, 404);
   }
   if (!resp.ok) {
     const body = await resp.text().catch(() => resp.statusText);
-    throw new Error(`gemini ${resp.status} on ${opts.model}: ${body.slice(0, 200)}`);
+    throw new ModelHttpError(`gemini ${resp.status} on ${opts.model}: ${body.slice(0, 200)}`, resp.status);
   }
 
   const data = (await resp.json()) as {
-    choices?: Array<{ message: { content: string } }>;
+    choices?: Array<{ message: { content: string }; finish_reason?: string }>;
     usage?: { total_tokens?: number };
     error?: { message: string };
   };
   if (data.error) throw new Error(data.error.message);
   track(opts.model, data.usage?.total_tokens ?? 0);
-  return data.choices?.[0]?.message?.content?.trim() ?? null;
+  const choice = data.choices?.[0];
+  return { content: choice?.message?.content?.trim() ?? null, finishReason: choice?.finish_reason ?? null };
 }
 
 /** Live status for the quota meter: cooldown + today's request count per model. */

@@ -388,6 +388,7 @@
     "empty": "Send a test message to see how the bot responds.",
     "thinking": "Thinking…",
     "error": "Failed to get a reply.",
+    "silent": "No usable reply from the AI, and no fallback message is set — a customer would get no answer.",
     "placeholder": "Type a test message…"
   },
   "bot": {

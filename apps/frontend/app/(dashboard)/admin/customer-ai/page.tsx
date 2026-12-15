@@ -1113,6 +1113,7 @@ function Playground({ config, isRTL, t, fill }: { config: AiConfig; isRTL: boole
     setHistory(next); setMessage('');
     try {
       const data = await api.post('/api/chatbot/ai-config/playground', { config, message: text, history });
+      if (data.silent) { setHistory(next); setErr(t('playground.silent')); return; }
       setHistory([...next, { role: 'assistant', content: data.reply }]);
       setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 50);
     } catch (e) {

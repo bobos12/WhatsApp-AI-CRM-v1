@@ -38,9 +38,9 @@ router.get('/settings', authMiddleware, (_req: Request, res: Response) => {
 });
 
 // ── GET /api/chatbot/status — at-a-glance health for the unified AI page ───────
-router.get('/status', authMiddleware, (_req: Request, res: Response) => {
+router.get('/status', authMiddleware, async (_req: Request, res: Response) => {
   const s = chatbotSettingsService.get();
-  const aiConfig = aiConfigService.get();
+  const aiConfig = await aiConfigService.load();
   // Customer-bot state now lives entirely on the unified AiConfig.
   const botModel = aiConfig.general.model || s.model;
   res.json({
@@ -164,13 +164,24 @@ router.post('/chat', authMiddleware, async (req: Request, res: Response) => {
 // ─────────────────────────────────────────────────────────────────────────────
 
 // ── GET /api/chatbot/ai-config ────────────────────────────────────────────────
-router.get('/ai-config', authMiddleware, (_req: Request, res: Response) => {
-  res.json(aiConfigService.get());
+router.get('/ai-config', authMiddleware, async (_req: Request, res: Response) => {
+  try {
+    res.json(await aiConfigService.load());
+  } catch (err) {
+    logger.error('chatbot.ai_config_load_error', { error: String(err) });
+    res.status(500).json({ error: 'Failed to load AI settings' });
+  }
 });
 
 // ── PUT /api/chatbot/ai-config (admin only) ───────────────────────────────────
-router.put('/ai-config', requireAdmin, (req: Request, res: Response) => {
-  const updated = aiConfigService.update(req.body as Partial<AiConfig>);
+router.put('/ai-config', requireAdmin, async (req: Request, res: Response) => {
+  let updated: AiConfig;
+  try {
+    updated = await aiConfigService.update(req.body as Partial<AiConfig>);
+  } catch (err) {
+    logger.error('chatbot.ai_config_save_error', { error: String(err) });
+    return res.status(500).json({ error: 'Failed to save AI settings' });
+  }
   // Broadcast the master-switch state so the chat header and any open settings
   // tab reflect the change live (system-wide config → global emit).
   try {
@@ -232,11 +243,14 @@ router.post('/ai-config/playground', requireAdmin, async (req: Request, res: Res
       temperature: cfg.general.temperature,
       maxTokens: cfg.general.maxTokens,
     }).then((r) => ({ reply: r.content, provider: r.provider, model: r.model }));
-    if (!reply) return res.status(502).json({ error: 'Empty response from AI provider' });
+    if (!reply) throw new Error('empty reply');
     res.json({ reply, provider, model, systemPrompt, estimatedTokens: estimateTokens(systemPrompt) });
   } catch (err) {
+    // Same outcome a customer gets on the live path: the fallback message, or silence.
     logger.error('chatbot.ai_config_playground_error', { error: String(err) });
-    res.status(500).json({ error: 'Failed to generate reply. Check your API key and model.' });
+    const fallback = cfg.gating.fallbackMessage?.trim();
+    if (fallback) return res.json({ reply: fallback, fallback: true, systemPrompt });
+    res.json({ reply: null, silent: true, systemPrompt });
   }
 });
 

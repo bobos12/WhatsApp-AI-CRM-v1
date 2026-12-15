@@ -128,12 +128,18 @@ export interface GroqChatOptions {
   temperature: number;
   /** Request strict JSON output (Groq json_object mode). */
   jsonMode?: boolean;
+  /** Abort each request after this many ms. */
+  timeoutMs?: number;
+  /** Try only `model` (no internal failover) — the caller runs its own chain. */
+  singleModel?: boolean;
 }
 
 export interface GroqChatResult {
   content: string | null;
   /** Which model actually answered (may differ from the requested one). */
   model: string;
+  /** OpenAI-style finish reason: 'stop', 'length' (cut off by max tokens), … */
+  finishReason: string | null;
 }
 
 /**
@@ -144,7 +150,9 @@ export interface GroqChatResult {
  */
 export async function groqChatWithFallback(opts: GroqChatOptions): Promise<GroqChatResult> {
   // Configured model first, then the rest of the chain (de-duplicated).
-  const ordered = [opts.model, ...GROQ_FALLBACK_CHAIN.filter((m) => m !== opts.model)];
+  const ordered = opts.singleModel
+    ? [opts.model]
+    : [opts.model, ...GROQ_FALLBACK_CHAIN.filter((m) => m !== opts.model)];
   const available = ordered.filter(isAvailable);
   // If everything is cooling down, still attempt them in order (least-bad effort).
   const candidates = available.length ? available : ordered;
@@ -154,6 +162,7 @@ export async function groqChatWithFallback(opts: GroqChatOptions): Promise<GroqC
     try {
       const resp = await fetch(GROQ_URL, {
         method: 'POST',
+        signal: AbortSignal.timeout(opts.timeoutMs ?? 15_000),
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${opts.apiKey}`,
@@ -191,15 +200,16 @@ export async function groqChatWithFallback(opts: GroqChatOptions): Promise<GroqC
       }
 
       const data = (await resp.json()) as {
-        choices?: Array<{ message: { content: string } }>;
+        choices?: Array<{ message: { content: string }; finish_reason?: string }>;
         error?: { message: string };
       };
       if (data.error) { lastErr = data.error.message; continue; }
+      const choice = data.choices?.[0];
 
       if (model !== opts.model) {
         logger.info('groq.fallback_used', { requested: opts.model, used: model });
       }
-      return { content: data.choices?.[0]?.message?.content?.trim() ?? null, model };
+      return { content: choice?.message?.content?.trim() ?? null, model, finishReason: choice?.finish_reason ?? null };
     } catch (err) {
       lastErr = err instanceof Error ? err.message : String(err);
       logger.warn('groq.model_exception', { model, error: lastErr });

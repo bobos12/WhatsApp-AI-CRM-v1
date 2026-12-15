@@ -186,7 +186,7 @@ async function handToAi(action: Extract<Action, { type: 'hand_to_ai' }>, ctx: Ac
   });
   emitRealtime('conversation:updated', { conversationId: conversation.id, botOverride: true }, conversation.teamId);
   // The chat is handed over either way; say so when the agent itself is off.
-  return aiConfigService.get().enabled ? { kind: 'ok' } : { kind: 'ok', note: 'AI_OFF' };
+  return (await aiConfigService.load()).enabled ? { kind: 'ok' } : { kind: 'ok', note: 'AI_OFF' };
 }
 
 const ASSIGNABLE_ROLES = ['AGENT', 'TEAM_LEAD'] as const;

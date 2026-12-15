@@ -1,7 +1,8 @@
 import path from 'path';
 import fs from 'fs';
 import { logger } from '../lib/logger';
-import { getTenantId } from '../lib/tenant-context';
+import { prisma } from '../lib/prisma';
+import { getTenantId, runAsPlatform } from '../lib/tenant-context';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Structured, fully-editable AI configuration for the customer-facing WhatsApp
@@ -11,7 +12,9 @@ import { getTenantId } from '../lib/tenant-context';
 // prompt is GENERATED from this config (see ai-prompt-builder.ts) rather than
 // authored as a single blob of text.
 //
-// Storage mirrors chatbot-settings.service.ts: a cached, file-based JSON store.
+// Storage: one `Setting` row per tenant (key = 'ai_config') in Postgres, cached
+// in memory. It used to be a JSON file on local disk, which the host wipes on
+// every deploy/restart — that is what reset the settings to defaults.
 // Provider + API key live in chatbot-settings.service.ts (single source of
 // credentials, shared with the CRM assistant + lead qualification); everything
 // else about the customer bot lives here, with no overlapping fields.
@@ -210,17 +213,12 @@ export interface AiConfig {
   _migratedV2?: boolean;
 }
 
-// Legacy shared config from the single-tenant era. Its contents are migrated
-// into the Default tenant's per-tenant file once at boot (see seedFromLegacy).
-const LEGACY_CONFIG_PATH = path.resolve(process.cwd(), 'config', 'ai-config.json');
+// Pre-database storage: per-tenant JSON files on local disk. Read once at boot
+// to import any file that has no DB row yet; never written again.
 const CONFIG_DIR = path.resolve(process.cwd(), 'config');
-
-/** Per-tenant config file path. Each tenant has its own bot persona/behavior. */
-function configPathFor(tenantId: string): string {
-  // Sanitize to keep the id filesystem-safe.
-  const safe = tenantId.replace(/[^a-zA-Z0-9_-]/g, '');
-  return path.join(CONFIG_DIR, `ai-config.${safe}.json`);
-}
+const SETTING_KEY = 'ai_config';
+/** Cache/DB key for config saved with no tenant in scope. */
+const NO_TENANT = '__default__';
 
 export const DEFAULT_AI_CONFIG: AiConfig = {
   enabled: false,
@@ -382,154 +380,106 @@ export function mergeAiConfig(base: AiConfig, partial: Partial<AiConfig> | null 
   };
 }
 
-const LEGACY_SETTINGS_PATH = path.resolve(process.cwd(), 'config', 'chatbot-settings.json');
-
-/**
- * One-time reconciliation from the legacy ChatbotSettings store into this
- * unified config. Reads the legacy JSON directly (no service dependency) and
- * imports only fields that are brand-new here (gating) or still empty here
- * (raw prompt, escalation), so it never clobbers values the admin already set.
- *
- * Crucially it sets the master `enabled` to the legacy value, preserving the
- * CURRENT effective behavior: under the old code the bot's on/off gate was the
- * legacy `enabled` flag, so we don't silently switch the bot on during upgrade.
- */
-function migrateFromLegacy(cfg: AiConfig): AiConfig {
-  if (cfg._migratedV2) return cfg;
-
-  let legacy: Record<string, unknown> | null = null;
-  try {
-    if (fs.existsSync(LEGACY_SETTINGS_PATH)) {
-      legacy = JSON.parse(fs.readFileSync(LEGACY_SETTINGS_PATH, 'utf-8'));
-    }
-  } catch (err) {
-    logger.warn('ai_config.legacy_read_error', { error: String(err) });
-  }
-
-  if (legacy) {
-    const str = (k: string) => (typeof legacy![k] === 'string' ? (legacy![k] as string) : '');
-    const num = (k: string, d: number) => (typeof legacy![k] === 'number' ? (legacy![k] as number) : d);
-    const bool = (k: string, d = false) => (typeof legacy![k] === 'boolean' ? (legacy![k] as boolean) : d);
-
-    // Behavior: import the legacy raw prompt as the override only if none set.
-    if (!cfg.rawPromptOverride?.trim() && str('systemPrompt').trim()) {
-      cfg.rawPromptOverride = str('systemPrompt');
-    }
-
-    // Gating block is brand-new here — always import from legacy.
-    cfg.gating = {
-      businessHoursEnabled: bool('businessHoursEnabled'),
-      businessHoursStart: str('businessHoursStart') || '09:00',
-      businessHoursEnd: str('businessHoursEnd') || '18:00',
-      offHoursMessage: str('offHoursMessage'),
-      maxResponsesPerHour: num('maxResponsesPerHour', 0),
-      batchWindowSeconds: num('batchWindowSeconds', 8),
-      ignoreFirstMessage: bool('ignoreFirstMessage'),
-      typingDelayMs: num('typingDelayMs', 0),
-      fallbackMessage: str('fallbackMessage'),
-      pauseDurationHours: num('pauseDurationHours', 8),
-    };
-
-    // Escalation → handoff (only when handoff has no custom triggers yet).
-    if (str('escalationKeywords').trim() && cfg.handoff.customTriggers.length === 0) {
-      cfg.handoff.customTriggers = str('escalationKeywords')
-        .split(',').map((s) => s.trim()).filter(Boolean);
-    }
-    if (str('escalationMessage').trim() && !cfg.handoff.transferMessage?.trim()) {
-      cfg.handoff.transferMessage = str('escalationMessage');
-    }
-
-    // Targeting: replyToAllConversations → 'all', otherwise rule-based.
-    cfg.targeting.mode = bool('replyToAllConversations') ? 'all' : 'rules';
-
-    // Master switch: preserve the current effective on/off state.
-    cfg.enabled = bool('enabled');
-  }
-
-  cfg._migratedV2 = true;
-  return cfg;
-}
-
 class AiConfigService {
   // One config per tenant. The bot persona/behavior differs per business.
   private cache = new Map<string, AiConfig>();
 
   /** The scope key for the current tenant (falls back to a shared bucket). */
   private key(): string {
-    return getTenantId() ?? '__default__';
+    return getTenantId() ?? NO_TENANT;
   }
 
+  private dbTenantId(key: string): string | null {
+    return key === NO_TENANT ? null : key;
+  }
+
+  /**
+   * Boot step: load every tenant's saved config into the cache, and import any
+   * leftover on-disk config file that has no DB row yet. Never writes defaults.
+   */
+  async init(): Promise<void> {
+    try {
+      const rows = await runAsPlatform(() =>
+        prisma.setting.findMany({ where: { key: SETTING_KEY }, select: { tenantId: true, value: true } }),
+      );
+      for (const row of rows) {
+        this.cache.set(row.tenantId ?? NO_TENANT, mergeAiConfig(DEFAULT_AI_CONFIG, row.value as Partial<AiConfig>));
+      }
+      logger.info('ai_config.loaded', { tenants: rows.length });
+    } catch (err) {
+      logger.error('ai_config.init_failed', { error: String(err) });
+      return;
+    }
+
+    try {
+      if (!fs.existsSync(CONFIG_DIR)) return;
+      for (const name of fs.readdirSync(CONFIG_DIR)) {
+        const m = name.match(/^ai-config\.([a-zA-Z0-9_-]+)\.json$/);
+        if (!m || this.cache.has(m[1])) continue;
+        const tenantId = m[1];
+        const exists = await runAsPlatform(() => prisma.tenant.findUnique({ where: { id: tenantId }, select: { id: true } }));
+        if (!exists) continue;
+        const cfg = mergeAiConfig(DEFAULT_AI_CONFIG, JSON.parse(fs.readFileSync(path.join(CONFIG_DIR, name), 'utf-8')));
+        await this.saveToDb(tenantId, cfg);
+        this.cache.set(tenantId, cfg);
+        logger.info('ai_config.imported_from_file', { tenantId });
+      }
+    } catch (err) {
+      logger.warn('ai_config.file_import_failed', { error: String(err) });
+    }
+  }
+
+  /**
+   * Synchronous read from the cache (filled at boot and on every load/save).
+   * Prefer `load()` in async code: it falls back to the database on a miss.
+   */
   get(): AiConfig {
+    return this.cache.get(this.key()) ?? DEFAULT_AI_CONFIG;
+  }
+
+  /**
+   * Current tenant's config, read from the database on a cache miss. Defaults
+   * are returned (not saved) when the tenant has never saved one. Throws if the
+   * database can't be read, so a caller never mistakes an outage for "defaults".
+   */
+  async load(): Promise<AiConfig> {
     const key = this.key();
     const cached = this.cache.get(key);
     if (cached) return cached;
-
-    let cfg: AiConfig;
-    const p = configPathFor(key);
-    try {
-      if (fs.existsSync(p)) {
-        cfg = mergeAiConfig(DEFAULT_AI_CONFIG, JSON.parse(fs.readFileSync(p, 'utf-8')));
-      } else {
-        // Brand-new tenant: start from defaults, no legacy import (legacy is only
-        // folded into the Default tenant, once, via seedFromLegacy at boot).
-        cfg = { ...DEFAULT_AI_CONFIG, _migratedV2: true };
-      }
-    } catch (err) {
-      logger.warn('ai_config.read_error', { key, error: String(err) });
-      cfg = { ...DEFAULT_AI_CONFIG, _migratedV2: true };
-    }
+    const row = await runAsPlatform(() =>
+      prisma.setting.findFirst({ where: { key: SETTING_KEY, tenantId: this.dbTenantId(key) }, select: { value: true } }),
+    );
+    if (!row) return DEFAULT_AI_CONFIG;
+    const cfg = mergeAiConfig(DEFAULT_AI_CONFIG, row.value as Partial<AiConfig>);
     this.cache.set(key, cfg);
     return cfg;
   }
 
-  private persist(key: string, cfg: AiConfig): void {
-    try {
-      if (!fs.existsSync(CONFIG_DIR)) fs.mkdirSync(CONFIG_DIR, { recursive: true });
-      fs.writeFileSync(configPathFor(key), JSON.stringify(cfg, null, 2), 'utf-8');
-    } catch (err) {
-      logger.error('ai_config.write_error', { key, error: String(err) });
-    }
-  }
-
-  update(partial: Partial<AiConfig>): AiConfig {
+  /** The admin's Save action — the only path that writes a tenant's config. */
+  async update(partial: Partial<AiConfig>): Promise<AiConfig> {
     const key = this.key();
-    const next = mergeAiConfig(this.get(), partial);
+    const next = mergeAiConfig(await this.load(), partial);
+    await this.saveToDb(this.dbTenantId(key), next); // throws → the UI shows the save failed
     this.cache.set(key, next);
-    this.persist(key, next);
     logger.info('ai_config.updated', { key });
     return next;
   }
 
-  /**
-   * One-time boot step: fold the legacy single-tenant config
-   * (config/ai-config.json) into the Default tenant's per-tenant file, running
-   * the v2 reconciliation. No-op if the tenant already has a file or there is no
-   * legacy file. Called from bootstrapDefaultTenant.
-   */
-  /** Remove a tenant's config (cache + file). Called when a tenant is deleted. */
-  remove(tenantId: string): void {
-    this.cache.delete(tenantId);
-    try {
-      const p = configPathFor(tenantId);
-      if (fs.existsSync(p)) fs.unlinkSync(p);
-    } catch (err) {
-      logger.warn('ai_config.remove_failed', { tenantId, error: String(err) });
-    }
+  private async saveToDb(tenantId: string | null, cfg: AiConfig): Promise<void> {
+    // Find-then-write: the (tenantId, key) unique can't be addressed with a null tenantId.
+    await runAsPlatform(async () => {
+      const existing = await prisma.setting.findFirst({ where: { key: SETTING_KEY, tenantId }, select: { id: true } });
+      if (existing) {
+        await prisma.setting.update({ where: { id: existing.id }, data: { value: cfg as any } });
+      } else {
+        await prisma.setting.create({ data: { key: SETTING_KEY, tenantId, value: cfg as any } });
+      }
+    });
   }
 
-  seedFromLegacy(tenantId: string): void {
-    const p = configPathFor(tenantId);
-    try {
-      if (fs.existsSync(p)) return; // already has its own config
-      if (!fs.existsSync(LEGACY_CONFIG_PATH)) return; // nothing to migrate
-      let cfg = mergeAiConfig(DEFAULT_AI_CONFIG, JSON.parse(fs.readFileSync(LEGACY_CONFIG_PATH, 'utf-8')));
-      if (!cfg._migratedV2) cfg = migrateFromLegacy(cfg);
-      this.persist(tenantId, cfg);
-      this.cache.set(tenantId, cfg);
-      logger.info('ai_config.seeded_from_legacy', { tenantId });
-    } catch (err) {
-      logger.warn('ai_config.seed_from_legacy_failed', { tenantId, error: String(err) });
-    }
+  /** Forget a deleted tenant's config (its Setting rows are deleted with the tenant). */
+  remove(tenantId: string): void {
+    this.cache.delete(tenantId);
   }
 }
 

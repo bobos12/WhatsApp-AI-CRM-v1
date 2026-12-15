@@ -10,7 +10,7 @@ export class GroqBotProvider implements AiBotProvider {
   readonly name = 'groq';
 
   async generateReply(ctx: ConversationContext): Promise<string | null> {
-    const cfg = aiConfigService.get();
+    const cfg = await aiConfigService.load();
 
     // Master switch lives on the unified AiConfig. isBotActive already gates
     // this, but keep the guard so direct calls behave correctly too.

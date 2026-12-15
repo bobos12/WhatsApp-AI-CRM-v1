@@ -70,7 +70,7 @@ router.get('/options', checkPermission('read', 'integrations'), async (_req: Aut
       sources,
       tags,
       whatsappReady: Boolean(channel?.cloud),
-      aiEnabled: aiConfigService.get().enabled,
+      aiEnabled: (await aiConfigService.load()).enabled,
     });
   } catch (error) {
     fail(res, error);
