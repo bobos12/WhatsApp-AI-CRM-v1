@@ -400,6 +400,33 @@
       "all": "All campaigns →",
       "none": "Nothing sending or scheduled right now.",
       "new": "New campaign"
+    },
+    "billing": {
+      "cardLabel": "WhatsApp Business account card",
+      "sendingOn": "Sending active",
+      "sendingOff": "Sending paused",
+      "accountNumber": "WhatsApp Business account ID · Meta",
+      "holder": "Account holder",
+      "title": "WhatsApp fees & payment",
+      "subtitle": "Meta lets your number send messages. If a balance is due or you need to change the card, use the buttons below.",
+      "howToPay": "How do I pay?",
+      "total": "Estimated total fees",
+      "messagesInPeriod": "messages in this period",
+      "estimateNote": "Estimates from Meta for WhatsApp only. Meta's invoice is the final amount.",
+      "payNow": "Pay now in Meta",
+      "paymentMethods": "Cards & payment methods",
+      "checkNow": "Check now",
+      "copyId": "Copy account ID",
+      "period": "Last {{n}} days",
+      "checking": "Checking…",
+      "allGood": "All good",
+      "alert": "Needs attention",
+      "lastCheck": "checked {{n}}s ago",
+      "health": "Number health",
+      "ok": "Healthy",
+      "warn": "Alert",
+      "quality": "Quality",
+      "limit": "Limit"
     }
   }
 }

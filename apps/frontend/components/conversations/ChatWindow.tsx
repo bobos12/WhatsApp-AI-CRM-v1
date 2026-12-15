@@ -2214,7 +2214,7 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
               exit={panelMode === 'docked' ? { width: 0, opacity: 0 } : { x: isRTL ? '-104%' : '104%', opacity: 0.4 }}
               transition={resizing ? { duration: 0 } : { duration: 0.42, ease: PANEL_EASE }}
               style={panelMode === 'overlay' ? { width: `min(92vw, ${panelW}px)` } : undefined}
-              className="absolute inset-y-0 end-0 z-50 flex w-full flex-col pb-safe pt-safe max-sm:bg-surface sm:inset-y-2 sm:end-2 sm:pb-0 sm:pt-0 min-[1440px]:relative min-[1440px]:inset-auto min-[1440px]:end-auto min-[1440px]:z-0 min-[1440px]:shrink-0 min-[1440px]:overflow-hidden min-[1440px]:py-2 min-[1440px]:pe-2"
+              className="absolute inset-y-0 end-0 z-50 flex w-full flex-col pb-safe pt-safe max-sm:bg-surface sm:inset-y-2 sm:end-2 sm:pb-0 sm:pt-0 min-[1440px]:relative min-[1440px]:inset-auto min-[1440px]:end-auto min-[1440px]:z-0 min-[1440px]:shrink-0 min-[1440px]:overflow-hidden min-[1440px]:p-2"
             >
               <div
                 className="relative flex h-full min-h-0 flex-col sm:overflow-hidden sm:rounded-[22px] sm:border sm:border-line sm:bg-surface sm:shadow-pop min-[1440px]:shadow-[0_18px_40px_-24px_rgb(0_0_0/0.55)]"

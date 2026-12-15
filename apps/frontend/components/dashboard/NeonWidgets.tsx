@@ -7,6 +7,7 @@
  */
 import React, { CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
 import { Glass } from '@/components/neon/glass';
+import { useTranslation } from 'react-i18next';
 
 // ---------- shared ----------
 // Neon logo mark (24×24 viewBox), traced from the brand icon.
@@ -123,10 +124,11 @@ const groupId = (id: string) => id.replace(/\D/g, '').replace(/(.{4})/g, '$1 ').
 
 /** The account shown as a real ID-1 bank card (85.60 × 53.98 mm, 3.18 mm corners). */
 export function AccountCard({ accountId, holderName, sendingActive, width = 340 }: { accountId: string; holderName: string; sendingActive: boolean; width?: number | string }) {
+  const { t } = useTranslation('dashboard');
   return (
     <div
       role="img"
-      aria-label="بطاقة حساب واتساب للأعمال"
+      aria-label={t('neon.billing.cardLabel')}
       style={{
         position: 'relative', flex: 'none', width, maxWidth: '100%', aspectRatio: '85.6 / 53.98', height: 'auto', alignSelf: 'flex-start',
         boxSizing: 'border-box', padding: '18px 20px', borderRadius: 13, overflow: 'hidden', color: '#F2F5F4',
@@ -148,7 +150,7 @@ export function AccountCard({ accountId, holderName, sendingActive, width = 340 
         </span>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, height: 24, padding: '0 10px', borderRadius: 999, background: sendingActive ? 'rgba(61,245,166,.16)' : 'rgba(255,181,71,.16)', color: sendingActive ? '#3DF5A6' : '#FFC46B', fontSize: 11, fontWeight: 600 }}>
           <span className="nw-live" style={{ width: 6, height: 6, borderRadius: '50%', background: 'currentColor', color: 'inherit' }} />
-          {sendingActive ? 'الإرسال يعمل' : 'الإرسال متوقف'}
+          {sendingActive ? t('neon.billing.sendingOn') : t('neon.billing.sendingOff')}
         </span>
       </div>
 
@@ -161,13 +163,13 @@ export function AccountCard({ accountId, holderName, sendingActive, width = 340 
       </div>
 
       <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <span style={{ fontSize: 10, color: 'rgba(242,245,244,.6)' }}>رقم حساب واتساب للأعمال · Meta</span>
-        <span className="nw-num" dir="ltr" style={{ fontSize: 19, fontWeight: 500, letterSpacing: '.08em', textAlign: 'right' }}>{groupId(accountId)}</span>
+        <span style={{ fontSize: 10, color: 'rgba(242,245,244,.6)' }}>{t('neon.billing.accountNumber')}</span>
+        <span className="nw-num" dir="ltr" style={{ fontSize: 19, fontWeight: 500, letterSpacing: '.08em', textAlign: 'start' }}>{groupId(accountId)}</span>
       </div>
 
       <div style={{ position: 'relative', display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', fontSize: 11 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <span style={{ color: 'rgba(242,245,244,.55)', fontSize: 10 }}>صاحب الحساب</span>
+          <span style={{ color: 'rgba(242,245,244,.55)', fontSize: 10 }}>{t('neon.billing.holder')}</span>
           <span style={{ fontWeight: 600, letterSpacing: '.04em' }}>{holderName}</span>
         </div>
         <span style={{ fontFamily: 'var(--neo-font-num), Inter, sans-serif', fontWeight: 700, fontSize: 15, letterSpacing: '-.02em', color: 'rgba(242,245,244,.85)' }}>Meta</span>
@@ -196,9 +198,11 @@ const Button = ({ label, icon, primary, onClick }: { label: string; icon: string
 
 /** WhatsApp fees & payment: account card + spend breakdown + billing actions. */
 export function WhatsAppFees({
-  accountId, holderName, sendingActive, currency = '€', periodLabel = 'آخر 30 يوماً', lines,
+  accountId, holderName, sendingActive, currency = '€', periodLabel, lines,
   onPay, onPaymentMethods, onCheck, helpHref = '#', style,
 }: WhatsAppFeesProps) {
+  const { t } = useTranslation('dashboard');
+  const period = periodLabel ?? t('neon.billing.period', { n: 30 });
   const total = lines.reduce((s, l) => s + l.amount, 0);
   const messages = lines.reduce((s, l) => s + l.messages, 0);
   const share = (l: FeeLine) => (total > 0 ? Math.round((l.amount / total) * 100) : 0);
@@ -214,12 +218,12 @@ export function WhatsAppFees({
             <Icon name="receipt_long" size={20} fill={1} weight={500} />
           </span>
           <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <span style={{ fontSize: 20, fontWeight: 400 }}>رسوم واتساب والدفع</span>
-            <span style={{ fontSize: 12, color: 'var(--muted)' }}>Meta تسمح بالإرسال من رقمك. إذا ظهر رصيد مستحق أو احتجت تغيير البطاقة، استخدم الأزرار أدناه.</span>
+            <span style={{ fontSize: 20, fontWeight: 400 }}>{t('neon.billing.title')}</span>
+            <span style={{ fontSize: 12, color: 'var(--muted)' }}>{t('neon.billing.subtitle')}</span>
           </div>
         </div>
         <a href={helpHref} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--muted)', textDecoration: 'none' }}>
-          كيف أدفع؟<Icon name="chevron_left" />
+          {t('neon.billing.howToPay')}<Icon name="chevron_right" className="icon-mirror" />
         </a>
       </div>
 
@@ -229,13 +233,13 @@ export function WhatsAppFees({
 
         <div style={{ flex: '1 1 260px', maxWidth: 440, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <span style={{ fontSize: 12, color: 'var(--muted)' }}>إجمالي الرسوم التقريبي</span>
-            <span style={{ height: 24, padding: '0 10px', borderRadius: 999, background: 'var(--card2)', border: '1px solid var(--line)', fontSize: 11, color: 'var(--muted)', display: 'inline-flex', alignItems: 'center' }}>{periodLabel}</span>
+            <span style={{ fontSize: 12, color: 'var(--muted)' }}>{t('neon.billing.total')}</span>
+            <span style={{ height: 24, padding: '0 10px', borderRadius: 999, background: 'var(--card2)', border: '1px solid var(--line)', fontSize: 11, color: 'var(--muted)', display: 'inline-flex', alignItems: 'center' }}>{period}</span>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             <span className="nw-num" style={{ fontSize: 38, fontWeight: 500, lineHeight: 1.05 }}>{currency}{fmt(total)}</span>
             <span style={{ fontSize: 12, color: 'var(--muted)' }}>
-              <span className="nw-num" style={{ letterSpacing: 0, color: 'var(--text)' }}>{messages.toLocaleString('en-US')}</span> رسالة خلال الفترة
+              <span className="nw-num" style={{ letterSpacing: 0, color: 'var(--text)' }}>{messages.toLocaleString('en-US')}</span> {t('neon.billing.messagesInPeriod')}
             </span>
           </div>
 
@@ -247,17 +251,17 @@ export function WhatsAppFees({
           </div>
 
           <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--dim)' }}>
-            <Icon name="info" size={14} />أرقام تقريبية من Meta لواتساب فقط. فاتورة Meta هي المبلغ النهائي.
+            <Icon name="info" size={14} />{t('neon.billing.estimateNote')}
           </span>
         </div>
       </div>
 
       {/* actions */}
       <div style={{ paddingTop: 16, borderTop: '1px solid var(--line)', display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-        <Button label="ادفع الآن في Meta" icon="credit_card" primary onClick={onPay} />
-        <Button label="البطاقات ووسائل الدفع" icon="wallet" onClick={onPaymentMethods} />
-        <Button label="تحقق الآن" icon="sync" onClick={onCheck} />
-        <Button label="نسخ رقم الحساب" icon="content_copy" onClick={copy} />
+        <Button label={t('neon.billing.payNow')} icon="credit_card" primary onClick={onPay} />
+        <Button label={t('neon.billing.paymentMethods')} icon="wallet" onClick={onPaymentMethods} />
+        <Button label={t('neon.billing.checkNow')} icon="sync" onClick={onCheck} />
+        <Button label={t('neon.billing.copyId')} icon="content_copy" onClick={copy} />
       </div>
     </Glass>
   );
@@ -292,6 +296,7 @@ const RING = 56.5; // circumference of r=9
 
 /** Read-only, self-refreshing WhatsApp number health panel. */
 export function NumberHealth({ phone, verifiedName, quality, dailyLimit, checks: initial, runChecks, intervalSec = 30, style }: NumberHealthProps) {
+  const { t } = useTranslation('dashboard');
   const [checks, setChecks] = useState(initial);
   const [elapsed, setElapsed] = useState(0);        // seconds since last completed check
   const [running, setRunning] = useState<number>(-1); // index of the check being animated, -1 = idle
@@ -325,7 +330,7 @@ export function NumberHealth({ phone, verifiedName, quality, dailyLimit, checks:
 
   const allOk = checks.every((c) => c.ok);
   const qi = QUALITY_INDEX[quality];
-  const status = running >= 0 ? 'جارٍ الفحص…' : `${allOk ? 'كل شيء يعمل' : 'يوجد تنبيه'} · آخر فحص منذ ${elapsed} ث`;
+  const status = running >= 0 ? t('neon.billing.checking') : `${allOk ? t('neon.billing.allGood') : t('neon.billing.alert')} · ${t('neon.billing.lastCheck', { n: elapsed })}`;
   const ringOffset = (RING * (1 - Math.min(elapsed, intervalSec) / intervalSec)).toFixed(1);
 
   return (
@@ -333,10 +338,10 @@ export function NumberHealth({ phone, verifiedName, quality, dailyLimit, checks:
       <NeonWidgetStyles />
       {/* title + state */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <span style={{ fontSize: 16 }}>صحة الرقم</span>
+        <span style={{ fontSize: 16 }}>{t('neon.billing.health')}</span>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, height: 24, padding: '0 10px', borderRadius: 999, background: allOk ? 'rgba(61,245,166,.12)' : 'rgba(255,181,71,.14)', color: allOk ? 'var(--accT)' : 'var(--ambT)', fontSize: 11, fontWeight: 600 }}>
           <span className="nw-live" style={{ width: 6, height: 6, borderRadius: '50%', background: 'currentColor', color: 'inherit' }} />
-          {allOk ? 'يعمل' : 'تنبيه'}
+          {allOk ? t('neon.billing.ok') : t('neon.billing.warn')}
         </span>
       </div>
 
@@ -346,7 +351,7 @@ export function NumberHealth({ phone, verifiedName, quality, dailyLimit, checks:
           <Icon name="call" size={18} fill={1} weight={500} />
         </span>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>
-          <span className="nw-num" dir="ltr" style={{ fontSize: 14, fontWeight: 600, textAlign: 'right', letterSpacing: 0 }}>{phone}</span>
+          <span className="nw-num" dir="ltr" style={{ fontSize: 14, fontWeight: 600, textAlign: 'start', letterSpacing: 0 }}>{phone}</span>
           {verifiedName && (
             <span style={{ fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               <Icon name="verified" size={12} fill={1} weight={500} style={{ color: 'var(--accT)' }} /> {verifiedName}
@@ -363,7 +368,7 @@ export function NumberHealth({ phone, verifiedName, quality, dailyLimit, checks:
 
       {/* quality + limit */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', borderRadius: 12, background: 'var(--card2)', fontSize: 12 }}>
-        <span style={{ color: 'var(--muted)' }}>الجودة</span>
+        <span style={{ color: 'var(--muted)' }}>{t('neon.billing.quality')}</span>
         <span style={{ fontFamily: 'var(--neo-font-num), Inter, sans-serif', fontWeight: 700, color: QUALITY_COLOR[qi] }}>{quality}</span>
         <span aria-hidden style={{ flex: 1, display: 'flex', gap: 2, minWidth: 30 }}>
           {QUALITY_COLOR.map((c, i) => (
@@ -373,7 +378,7 @@ export function NumberHealth({ phone, verifiedName, quality, dailyLimit, checks:
           ))}
         </span>
         <span style={{ width: 1, height: 16, background: 'var(--line2)' }} />
-        <span style={{ color: 'var(--muted)' }}>الحد</span>
+        <span style={{ color: 'var(--muted)' }}>{t('neon.billing.limit')}</span>
         <span className="nw-num" style={{ fontWeight: 700, letterSpacing: 0 }}>{dailyLimit}</span>
       </div>
 
