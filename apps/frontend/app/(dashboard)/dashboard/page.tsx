@@ -17,7 +17,8 @@ import MessagesChart, { MobileChart } from '@/components/dashboard/MessagesChart
 import HotLeads, { HotCard } from '@/components/dashboard/HotLeads';
 import WaitingTable, { WaitingList } from '@/components/dashboard/Waiting';
 import RecentTable from '@/components/dashboard/Recent';
-import WhatsAppBilling from '@/components/dashboard/WhatsAppBilling';
+import WhatsAppBilling, { useBillingPanels } from '@/components/dashboard/WhatsAppBilling';
+import CampaignsLive from '@/components/dashboard/CampaignsLive';
 import { TeamTable, PipelineCard } from '@/components/dashboard/Team';
 import { isManager } from '@/lib/roles';
 import { QuickLinks, BroadcastCard, TemplatesCard } from '@/components/dashboard/MobileCards';
@@ -72,6 +73,7 @@ export default function DashboardPage() {
   const { t: ts } = useTranslation('sidebar');
   const { data: session } = useSession();
   const phone = usePhone();
+  const billing = useBillingPanels({ enabled: isManager((session?.user as { role?: string } | undefined)?.role) && phone === false });
 
   useLiveStats(SECTIONS);
   const overview = useStatsStore((s) => s.overview);
@@ -155,7 +157,7 @@ export default function DashboardPage() {
         <TemplatesCard templates={templates} />
         <HotCard count={k.hot.value} top={avgScore} />
         <WaitingList rows={open === null ? null : waiting} now={now} count={overview ? unanswered : waiting.length} />
-        {manager && <WhatsAppBilling phone />}
+        {manager && <WhatsAppBilling />}
         <PipelineCard stats={pipeline} phone />
         <TeamTable agents={agents} manager={manager} phone />
       </div>
@@ -210,12 +212,28 @@ export default function DashboardPage() {
         <HotLeads count={k.hot.value} leads={leads?.top ?? null} avg={avgScore} />
       </section>
       <WaitingTable rows={open === null ? null : waiting} now={now} />
-      <RecentTable rows={recent} now={now} />
-      {manager && <WhatsAppBilling />}
-      <section style={{ display: 'flex', flexWrap: 'wrap', gap: 14 }}>
-        <TeamTable agents={agents} manager={manager} />
-        <PipelineCard stats={pipeline} />
-      </section>
+      {billing ? (
+        <>
+          <section style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'stretch', gap: 14 }}>
+            <RecentTable rows={recent} now={now} style={{ flex: '1 1 400px', minWidth: 0 }} />
+            {billing.fees}
+          </section>
+          <section style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'stretch', gap: 14 }}>
+            {billing.health}
+            <CampaignsLive />
+            <PipelineCard stats={pipeline} />
+          </section>
+          <TeamTable agents={agents} manager={manager} />
+        </>
+      ) : (
+        <>
+          <RecentTable rows={recent} now={now} />
+          <section style={{ display: 'flex', flexWrap: 'wrap', gap: 14 }}>
+            <TeamTable agents={agents} manager={manager} />
+            <PipelineCard stats={pipeline} />
+          </section>
+        </>
+      )}
     </div>
   );
 }

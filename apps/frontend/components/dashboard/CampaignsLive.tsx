@@ -91,19 +91,18 @@ export default function CampaignsLive({ style }: { style?: React.CSSProperties }
         <Link href="/broadcasts" style={{ fontSize: 12, color: 'var(--muted)', textDecoration: 'none' }}>{t('neon.campaigns.all')}</Link>
       </div>
 
-      <div style={{ flex: 1, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '14px 28px' }}>
       {limit !== null && (
-        <div style={{ flex: '0 1 280px', display: 'flex', alignItems: 'center', gap: 12 }}>
-          <SpeedGauge size={108} label={tb('dailyLimit.title')} limit={limit} used={used} remaining={remaining} scheduledSoon={daily?.scheduledSoon ?? 0} caption={`${tb('dailyLimit.of')} ${fmt(limit)}`} />
-          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 7 }}>
-            <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tb('dailyLimit.title')}</span>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
+          <SpeedGauge fluid size={300} label={tb('dailyLimit.title')} limit={limit} used={used} remaining={remaining} scheduledSoon={daily?.scheduledSoon ?? 0} caption={`${tb('dailyLimit.of')} ${fmt(limit)}`} />
+          <div style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: '6px 20px', fontSize: 12, color: 'var(--muted)' }}>
             {[
               { c: tone, label: tb('dailyLimit.used'), v: used },
+              ...((daily?.scheduledSoon ?? 0) > 0 ? [{ c: '#FFB547', label: tb('dailyLimit.scheduled'), v: daily!.scheduledSoon }] : []),
               { c: 'var(--card3)', label: tb('dailyLimit.remaining'), v: remaining },
             ].map((r) => (
-              <span key={r.label} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--muted)' }}>
+              <span key={r.label} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 <span style={{ width: 8, height: 8, borderRadius: '50%', background: r.c, flex: 'none' }} />
-                <span style={{ flex: 1, minWidth: 0 }}>{r.label}</span>
+                {r.label}
                 <span className="neo-num" style={{ color: 'var(--text)', letterSpacing: 0 }}>{fmt(r.v)}</span>
               </span>
             ))}
@@ -111,9 +110,9 @@ export default function CampaignsLive({ style }: { style?: React.CSSProperties }
         </div>
       )}
 
-      <div style={{ flex: '1 1 260px', minWidth: 0, alignSelf: 'stretch', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 12 }}>
+      <div style={{ flex: 1, minWidth: 0, borderTop: '1px solid var(--line)', paddingTop: 12, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 12 }}>
         {list === null ? null : active.length === 0 ? (
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', gap: 10 }}>
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
             <span style={{ fontSize: 12, color: 'var(--muted)' }}>{t('neon.campaigns.none')}</span>
             <Link href="/broadcasts/new" className="nw-btn" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 34, padding: '0 14px', borderRadius: 999, background: 'rgba(61,245,166,.12)', color: 'var(--accT)', fontSize: 12, fontWeight: 600, textDecoration: 'none' }}>
               <Icon name="add" size={16} />{t('neon.campaigns.new')}
@@ -122,7 +121,6 @@ export default function CampaignsLive({ style }: { style?: React.CSSProperties }
         ) : (
           active.slice(0, 3).map((b, i) => <Row key={b.id} b={b} now={now} delay={0.1 + i * 0.06} />)
         )}
-      </div>
       </div>
     </Glass>
   );

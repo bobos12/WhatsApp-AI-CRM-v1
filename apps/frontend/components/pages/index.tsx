@@ -26,7 +26,7 @@ export function PageFrame({ children }: { children: ReactNode }) {
       className="neo-page"
       style={phone
         ? { gap: 14, padding: 'calc(max(var(--chrome-h, 0px), env(safe-area-inset-top)) + 20px) 16px calc(var(--bottom-nav-space) + 16px)' }
-        : { gap: 18, padding: '10px 8px 32px' }}
+        : { gap: 18, padding: '10px 8px 20px' }}
     >
       {children}
     </div>
@@ -112,7 +112,7 @@ export function PageHeader({ title, count, subtitle, actions }: { title: string;
 
 /* ─── Stat cards ─────────────────────────────────────────────────────────── */
 
-export type Stat = { label: string; value: number; sub: string; icon: string; color: string; ibg: string };
+export type Stat = { label: string; value: number; sub: string; icon: string; color: string; ibg: string; onClick?: () => void; active?: boolean };
 
 /** Glass cards with a label, a tinted icon, a number that counts up once, and a sub-label. */
 export function StatCards({ items, ready }: { items: Stat[]; ready: boolean }) {
@@ -125,9 +125,13 @@ export function StatCards({ items, ready }: { items: Stat[]; ready: boolean }) {
           as="article"
           key={k.label}
           glass={`pk${n}`}
-          className="neo-card neo-rise neo-sweep"
+          className={`neo-card neo-rise neo-sweep${k.onClick ? ' neo-hit' : ''}`}
+          {...(k.onClick ? {
+            role: 'button', tabIndex: 0, 'aria-pressed': k.active, onClick: k.onClick,
+            onKeyDown: (ev: React.KeyboardEvent) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); k.onClick!(); } },
+          } : {})}
           style={{
-            position: 'relative', background: 'var(--card)', border: '1px solid var(--line)', animationDelay: `${(0.05 + n * 0.06).toFixed(2)}s`,
+            position: 'relative', background: 'var(--card)', border: `1px solid ${k.active ? 'rgba(61,245,166,.45)' : 'var(--line)'}`, animationDelay: `${(0.05 + n * 0.06).toFixed(2)}s`,
             padding: phone ? '14px 16px' : '18px 20px', borderRadius: 20, gridColumn: phone && items.length % 2 === 1 && n === items.length - 1 ? '1 / -1' : undefined, display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0,
           }}
         >
@@ -143,6 +147,40 @@ export function StatCards({ items, ready }: { items: Stat[]; ready: boolean }) {
       ))}
     </section>
   );
+}
+
+/* ─── TableScroll ────────────────────────────────────────────────────────── */
+
+const scrollParent = (el: HTMLElement | null): HTMLElement | null => {
+  for (let p = el?.parentElement; p; p = p.parentElement) {
+    const o = getComputedStyle(p).overflowY;
+    if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight) return p;
+  }
+  return null;
+};
+
+/** The table's scroll box, sized so its panel ends where the sidebar does (desktop). Phones scroll the page. */
+export function TableScroll({ className = '', children }: { className?: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const phone = usePhone();
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || phone) return;
+    const panel = el.closest('[data-glass]') as HTMLElement | null;
+    const fit = () => {
+      const r = el.getBoundingClientRect();
+      const top = r.top + (scrollParent(el)?.scrollTop ?? window.scrollY);
+      const below = panel ? panel.getBoundingClientRect().bottom - r.bottom : 0;
+      const h = Math.max(360, Math.floor(window.innerHeight - 20 - top - below));
+      if (el.style.maxHeight !== `${h}px`) el.style.maxHeight = `${h}px`;
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    if (panel) ro.observe(panel);
+    window.addEventListener('resize', fit);
+    return () => { ro.disconnect(); window.removeEventListener('resize', fit); };
+  }, [phone]);
+  return <div ref={ref} className={`tw ${className}`.trim()}>{children}</div>;
 }
 
 /* ─── Panel ──────────────────────────────────────────────────────────────── */

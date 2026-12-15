@@ -27,7 +27,7 @@ import {
 } from '../../../lib/audience-filter';
 import { Icon } from '../../../components/neon/primitives';
 import {
-  PageFrame, PageHeader, PillButton, RoundButton, StatCards, Panel, SegmentedTabs, SearchField, FilterChips, FilterButton,
+  PageFrame, PageHeader, TableScroll, PillButton, RoundButton, StatCards, Panel, SegmentedTabs, SearchField, FilterChips, FilterButton,
   DensityToggle, useDensity, SortHeader, DateCell, Avatar, BulkBar, BulkConfirm, Pager, Empty, RowMenu, useSelection, SelectAll,
   type SortDir,
 } from '../../../components/pages';
@@ -280,11 +280,13 @@ export default function ContactsPage() {
 
   // ─── Render ───────────────────────────────────────────────────────────────
 
+  const pick = (seg: Segment) => () => { setSegment(seg); setDateFrom(''); setPage(1); };
+  const todayIso = new Date().toLocaleDateString('en-CA');
   const stats = [
-    { label: t('neon.stats.total'), value: counts.all, sub: t('neon.stats.totalSub'), icon: 'group', color: 'var(--text)', ibg: 'var(--card2)' },
-    { label: t('neon.stats.saved'), value: counts.saved, sub: t('neon.stats.savedSub'), icon: 'bookmark_added', color: 'var(--accT)', ibg: 'rgba(61,245,166,.12)' },
-    { label: t('neon.stats.unsaved'), value: counts.unsaved, sub: t('neon.stats.unsavedSub'), icon: 'contact_support', color: 'var(--ambT)', ibg: 'rgba(255,181,71,.14)' },
-    { label: t('neon.stats.today'), value: counts.today, sub: t('neon.stats.todaySub'), icon: 'today', color: 'var(--text)', ibg: 'var(--card2)' },
+    { label: t('neon.stats.total'), value: counts.all, sub: t('neon.stats.totalSub'), icon: 'group', color: 'var(--text)', ibg: 'var(--card2)', onClick: pick('all'), active: segment === 'all' && !dateFrom },
+    { label: t('neon.stats.saved'), value: counts.saved, sub: t('neon.stats.savedSub'), icon: 'bookmark_added', color: 'var(--accT)', ibg: 'rgba(61,245,166,.12)', onClick: pick('saved'), active: segment === 'saved' && !dateFrom },
+    { label: t('neon.stats.unsaved'), value: counts.unsaved, sub: t('neon.stats.unsavedSub'), icon: 'contact_support', color: 'var(--ambT)', ibg: 'rgba(255,181,71,.14)', onClick: pick('unsaved'), active: segment === 'unsaved' && !dateFrom },
+    { label: t('neon.stats.today'), value: counts.today, sub: t('neon.stats.todaySub'), icon: 'today', color: 'var(--text)', ibg: 'var(--card2)', onClick: () => { setSegment('all'); setDateFrom(todayIso); setPage(1); }, active: dateFrom === todayIso },
   ];
 
   const tagChips = [
@@ -451,7 +453,7 @@ export default function ContactsPage() {
             ))}
           </ul>
         ) : (
-          <div className={`tw${dense ? ' dense' : ''}`}>
+          <TableScroll className={dense ? 'dense' : ''}>
             <table className="t2">
               <thead>
                 <tr>
@@ -489,7 +491,7 @@ export default function ContactsPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableScroll>
         )}
 
         <BulkBar

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { api } from '@/lib/api';
@@ -9,7 +9,6 @@ import { billingAccountsUrl, paymentMethodsUrl, type SendingStatus } from '@/lib
 import { useWhatsAppConnection } from '@/components/whatsapp/WhatsAppConnectProvider';
 import { BRAND } from '@/components/neon/primitives';
 import { useRefreshNonce } from './data';
-import CampaignsLive from './CampaignsLive';
 import { WhatsAppFees, NumberHealth, type FeeLine, type HealthCheck, type Quality } from './NeonWidgets';
 
 interface Usage {
@@ -43,8 +42,8 @@ const toChecks = (r: Report, t: TFunction): HealthCheck[] =>
     ok: c.status === 'ok',
   }));
 
-/** Fees, payment and number health: managers only, once a number is linked. */
-export default function WhatsAppBilling({ phone = false }: { phone?: boolean }) {
+/** The fees and number-health panels as separate nodes, so a layout can place them apart. Null until a number is linked. */
+export function useBillingPanels({ phone = false, enabled = true }: { phone?: boolean; enabled?: boolean } = {}): { fees: ReactNode; health: ReactNode } | null {
   const { t } = useTranslation('whatsapp');
   const { configured, connectedPhone, verifiedName, health } = useWhatsAppConnection();
   const [status, setStatus] = useState<SendingStatus | null>(null);
@@ -60,13 +59,13 @@ export default function WhatsAppBilling({ phone = false }: { phone?: boolean }) 
     ]);
   }, []);
   const nonce = useRefreshNonce();
-  useEffect(() => { if (configured) void load(); }, [configured, load, nonce]);
+  useEffect(() => { if (configured && enabled) void load(); }, [configured, enabled, load, nonce]);
 
   const checks = useMemo(() => (report ? toChecks(report, t) : []), [report, t]);
   // The panel re-runs this every 30s; the server answers from its short cache.
   const runChecks = useCallback(async () => toChecks(await api.get<Report>('/api/channel/health'), t), [t]);
 
-  if (!configured || !status?.connected) return null;
+  if (!enabled || !configured || !status?.connected) return null;
 
   const cats = [...(usage?.categories ?? [])].sort((a, b) => b.cost - a.cost);
   if (!cats.some((c) => c.category === 'MARKETING')) cats.push({ category: 'MARKETING', volume: 0, cost: 0 });
@@ -84,8 +83,8 @@ export default function WhatsAppBilling({ phone = false }: { phone?: boolean }) 
   const limit = health?.messagingLimit ? health.messagingLimit.replace('TIER_', '').replace('UNLIMITED', t('panel.unlimited')) : '—';
   const open = (url: string) => window.open(url, '_blank', 'noopener,noreferrer');
 
-  return (
-    <section style={{ display: 'flex', flexWrap: 'wrap', gap: 14, flexDirection: phone ? 'column' : 'row' }}>
+  return {
+    fees: (
       <WhatsAppFees
         accountId={status.wabaId ?? ''}
         holderName={`${BRAND} · ${verifiedName ?? ''}`.toUpperCase()}
@@ -98,6 +97,8 @@ export default function WhatsAppBilling({ phone = false }: { phone?: boolean }) 
         helpHref="/settings"
         style={phone ? { flex: 'none', padding: 16 } : undefined}
       />
+    ),
+    health: (
       <NumberHealth
         phone={connectedPhone ? formatPhone(connectedPhone) : '—'}
         verifiedName={verifiedName ?? undefined}
@@ -107,7 +108,18 @@ export default function WhatsAppBilling({ phone = false }: { phone?: boolean }) 
         runChecks={runChecks}
         style={phone ? { flex: 'none', alignSelf: 'stretch' } : undefined}
       />
-      {!phone && <CampaignsLive />}
+    ),
+  };
+}
+
+/** Phone dashboard: fees and number health stacked. */
+export default function WhatsAppBilling() {
+  const panels = useBillingPanels({ phone: true });
+  if (!panels) return null;
+  return (
+    <section style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      {panels.fees}
+      {panels.health}
     </section>
   );
 }

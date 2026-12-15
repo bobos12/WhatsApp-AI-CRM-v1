@@ -25,7 +25,7 @@ import { usePhone } from '../../../components/neon/NeonShell';
 import {
   PageFrame, PageHeader, PillButton, RoundButton, StatCards, Panel, SegmentedTabs, SearchField, FilterButton,
   DensityToggle, useDensity, SortHeader, DateCell, BulkBar, BulkConfirm, Pager, Empty, RowMenu, useSelection, SelectAll,
-  StatusChip, type SortDir, type MenuItem,
+  StatusChip, TableScroll, type SortDir, type MenuItem,
 } from '../../../components/pages';
 
 type SortKey = 'name' | 'recipientCount' | 'progress' | 'createdAt';
@@ -472,7 +472,7 @@ export default function BroadcastsPage() {
             ))}
           </ul>
         ) : (
-          <div className={`tw${dense ? ' dense' : ''}`}>
+          <TableScroll className={dense ? 'dense' : ''}>
             <table className="t2">
               <thead>
                 <tr>
@@ -509,7 +509,7 @@ export default function BroadcastsPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableScroll>
         )}
 
         <BulkBar

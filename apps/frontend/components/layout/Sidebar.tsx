@@ -95,7 +95,7 @@ export default function Sidebar() {
         position: 'relative', zIndex: 1, lineHeight: 'normal',
         flex: collapsed ? '0 0 84px' : '1 1 248px', maxWidth: collapsed ? 84 : 272,
         transition: `flex-basis .4s ${EASE}, max-width .4s ${EASE}`,
-        boxSizing: 'border-box', padding: '24px 14px 16px', flexDirection: 'column', gap: 22, alignSelf: 'stretch',
+        boxSizing: 'border-box', padding: '20px 14px 14px', flexDirection: 'column', gap: 16, alignSelf: 'stretch',
         borderRadius: 32, background: 'var(--glass)', border: '1px solid var(--line)',
         boxShadow: '0 30px 60px -30px rgba(0,0,0,.7), inset 0 1px 0 var(--line)', color: 'var(--muted)',
         overflow: 'hidden',
@@ -124,8 +124,8 @@ export default function Sidebar() {
       </div>
 
       {/* Everything below the header scrolls if the window is short. */}
-      <div className="neo-noscroll" style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', margin: '0 -14px', padding: '0 14px', display: 'flex', flexDirection: 'column', gap: 22 }}>
-        <nav aria-label={t('common:a11y.mainNav')} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <div className="neo-noscroll" style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', margin: '0 -14px', padding: '0 14px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <nav aria-label={t('common:a11y.mainNav')} style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
           {main.map((item) => {
             const active = isActive(pathname, item);
             const label = t(`nav.${item.key}`);
@@ -138,7 +138,7 @@ export default function Sidebar() {
                 className="neo-nav"
                 title={label}
                 style={{
-                  position: 'relative', display: 'flex', alignItems: 'center', justifyContent: navJ, gap: 14, height: 50, padding: `0 ${navPad}`, borderRadius: 999,
+                  position: 'relative', display: 'flex', alignItems: 'center', justifyContent: navJ, gap: 14, height: 42, padding: `0 ${navPad}`, borderRadius: 999,
                   color: active ? '#062417' : 'var(--muted)', background: active ? '#3DF5A6' : undefined,
                   boxShadow: active ? '0 8px 28px -6px rgba(61,245,166,.6)' : 'none', fontWeight: active ? 600 : 400, textDecoration: 'none',
                 }}
@@ -153,9 +153,9 @@ export default function Sidebar() {
           })}
         </nav>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
           {expanded
-            ? <span style={{ fontSize: 12, padding: '8px 18px 8px', color: 'var(--dim)', whiteSpace: 'nowrap' }}>{t('neon.section')}</span>
+            ? <span style={{ fontSize: 12, padding: '4px 18px 6px', color: 'var(--dim)', whiteSpace: 'nowrap' }}>{t('neon.section')}</span>
             : <span aria-hidden="true" style={{ height: 1, margin: '8px 14px', background: 'var(--line)' }} />}
           {rest.map((item) => {
             const active = isActive(pathname, item);
@@ -168,7 +168,7 @@ export default function Sidebar() {
                 className="neo-nav"
                 title={label}
                 style={{
-                  display: 'flex', alignItems: 'center', justifyContent: navJ, gap: 14, height: 46, padding: `0 ${navPad}`, borderRadius: 999, textDecoration: 'none',
+                  display: 'flex', alignItems: 'center', justifyContent: navJ, gap: 14, height: 38, padding: `0 ${navPad}`, borderRadius: 999, textDecoration: 'none',
                   color: active ? '#062417' : 'var(--muted)', background: active ? '#3DF5A6' : undefined,
                   boxShadow: active ? '0 8px 28px -6px rgba(61,245,166,.6)' : undefined, fontWeight: active ? 600 : undefined,
                 }}
@@ -199,7 +199,7 @@ export default function Sidebar() {
             className="neo-thm"
             aria-label={t('neon.lightMode')}
             aria-pressed={light}
-            style={{ flex: 1, height: 38, border: 0, borderRadius: 999, background: light ? 'var(--card)' : 'transparent', color: light ? 'var(--text)' : 'var(--muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, font: 'inherit', fontSize: 12, cursor: 'pointer' }}
+            style={{ flex: 1, height: 32, border: 0, borderRadius: 999, background: light ? 'var(--card)' : 'transparent', color: light ? 'var(--text)' : 'var(--muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, font: 'inherit', fontSize: 12, cursor: 'pointer' }}
           >
             <Icon name="light_mode" size={18} fv="'FILL' 1" />
             {expanded && <span>{t('neon.light')}</span>}
@@ -210,7 +210,7 @@ export default function Sidebar() {
             className="neo-thm"
             aria-label={t('neon.darkMode')}
             aria-pressed={!light}
-            style={{ flex: 1, height: 38, border: 0, borderRadius: 999, background: light ? 'transparent' : 'var(--card3)', color: light ? 'var(--muted)' : 'var(--text)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, font: 'inherit', fontSize: 12, cursor: 'pointer' }}
+            style={{ flex: 1, height: 32, border: 0, borderRadius: 999, background: light ? 'transparent' : 'var(--card3)', color: light ? 'var(--muted)' : 'var(--text)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, font: 'inherit', fontSize: 12, cursor: 'pointer' }}
           >
             <Icon name="dark_mode" size={18} fv="'FILL' 1" />
             {expanded && <span>{t('neon.dark')}</span>}
@@ -247,18 +247,18 @@ function WhatsAppBox({ expanded }: { expanded: boolean }) {
   const box = expanded ? (
     <Tag
       {...(broken ? { type: 'button' as const, onClick: open } : {})}
-      style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, padding: '18px 14px', borderRadius: 24, background: 'var(--line)', border: '1px solid var(--line)', textAlign: 'center', font: 'inherit', color: 'inherit', cursor: broken ? 'pointer' : undefined }}
+      style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 3, padding: '9px 14px', borderRadius: 16, background: 'var(--line)', border: '1px solid var(--line)', textAlign: 'start', font: 'inherit', color: 'inherit', cursor: broken ? 'pointer' : undefined }}
     >
-      <span style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text)', fontSize: 13 }}>
-        <span className={connected ? 'neo-live' : undefined} style={{ width: 7, height: 7, borderRadius: '50%', background: dot, color: dotFg }} />
-        {label}
+      <span style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text)', fontSize: 12.5 }}>
+        <span className={connected ? 'neo-live' : undefined} style={{ flex: 'none', width: 7, height: 7, borderRadius: '50%', background: dot, color: dotFg }} />
+        <span style={{ flex: 1, minWidth: 0 }}>{label}</span>
+        {connected && connectedPhone && (
+          <span className="neo-num" dir="ltr" style={{ fontSize: 11, color: 'var(--muted)', letterSpacing: 0, whiteSpace: 'nowrap' }}>{formatPhone(connectedPhone)}</span>
+        )}
       </span>
-      {connected && connectedPhone && (
-        <span className="neo-num" dir="ltr" style={{ fontSize: 12, color: 'var(--muted)', letterSpacing: 0 }}>{formatPhone(connectedPhone)}</span>
-      )}
-      {broken && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{t('neon.waReconnect')}</span>}
+      {broken && <span style={{ fontSize: 11, color: 'var(--muted)', paddingInlineStart: 15 }}>{t('neon.waReconnect')}</span>}
       {connected && botOn !== null && (
-        <span style={{ fontSize: 12, color: 'var(--muted)' }}>{botOn ? t('neon.botOn') : t('neon.botOff')}</span>
+        <span style={{ fontSize: 11, color: 'var(--muted)', paddingInlineStart: 15 }}>{botOn ? t('neon.botOn') : t('neon.botOff')}</span>
       )}
     </Tag>
   ) : (
@@ -295,7 +295,7 @@ function LanguageButton({ expanded }: { expanded: boolean }) {
       title={t('neon.language', { lang: label })}
       lang={next}
       style={{
-        marginTop: -12, alignSelf: expanded ? 'stretch' : 'center', flex: 'none', height: expanded ? 46 : 44, width: expanded ? 'auto' : 44,
+        marginTop: -8, alignSelf: expanded ? 'stretch' : 'center', flex: 'none', height: expanded ? 38 : 44, width: expanded ? 'auto' : 44,
         borderRadius: 999, border: '1px solid var(--line)', background: 'var(--card2)', color: 'var(--text)',
         display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, font: 'inherit', fontSize: 13, cursor: 'pointer',
       }}

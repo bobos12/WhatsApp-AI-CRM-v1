@@ -1,5 +1,7 @@
 'use client';
 
+import type { CSSProperties } from 'react';
+
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -31,7 +33,7 @@ const ours = (r: QueueRow) => {
 };
 
 /** Desktop: the latest chats of any status, filterable, each row opening the chat. */
-export default function RecentTable({ rows, now }: { rows: QueueRow[] | null; now: number }) {
+export default function RecentTable({ rows, now, style }: { rows: QueueRow[] | null; now: number; style?: CSSProperties }) {
   const { t } = useTranslation('dashboard');
   const router = useRouter();
   const [tab, setTab] = useState<Tab>('all');
@@ -54,7 +56,7 @@ export default function RecentTable({ rows, now }: { rows: QueueRow[] | null; no
       as="section"
       glass="recent"
       className="neo-card neo-rise"
-      style={{ position: 'relative', animationDelay: '.46s', padding: '20px 24px 8px', borderRadius: 22, background: 'var(--card)', border: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 8 }}
+      style={{ position: 'relative', animationDelay: '.46s', padding: '20px 24px 8px', borderRadius: 22, background: 'var(--card)', border: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 8, ...style }}
     >
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
         <h2 style={{ margin: 0, fontSize: 20, fontWeight: 400 }}>{t('neon.recent.title')}</h2>
