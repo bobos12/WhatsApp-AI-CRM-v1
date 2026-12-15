@@ -1,16 +1,21 @@
-import { IBM_Plex_Sans_Arabic, Instrument_Sans } from 'next/font/google'
+import localFont from 'next/font/local'
 
-// Self-hosted by next/font and scoped to the landing page through CSS
-// variables, so the app keeps its own system-font stack.
-export const nxLatin = Instrument_Sans({
-  subsets: ['latin'],
+// Font files live in the repo so a build never depends on Google Fonts. Scoped
+// to the landing page through CSS variables, so the app keeps its own stack.
+export const nxLatin = localFont({
+  src: '../fonts/instrument-sans-latin.woff2',
+  weight: '400 700',
   variable: '--nx-font-latin',
   display: 'swap',
 })
 
-export const nxArabic = IBM_Plex_Sans_Arabic({
-  subsets: ['arabic'],
-  weight: ['400', '500', '600', '700'],
+export const nxArabic = localFont({
+  src: [
+    { path: '../fonts/ibm-plex-sans-arabic-400.woff2', weight: '400' },
+    { path: '../fonts/ibm-plex-sans-arabic-500.woff2', weight: '500' },
+    { path: '../fonts/ibm-plex-sans-arabic-600.woff2', weight: '600' },
+    { path: '../fonts/ibm-plex-sans-arabic-700.woff2', weight: '700' },
+  ],
   variable: '--nx-font-arabic',
   display: 'swap',
 })
