@@ -33,9 +33,10 @@ interface HotLead {
 /**
  * `rail`: the collapsed sidebar (a pill under search). `nav`: the expanded
  * sidebar, beside its search bar. `bar`: the phone app bar. `neon`: the Neon
- * sidebar header (a 38px glass circle with a green dot for unread).
+ * sidebar header (a 38px glass circle with a green dot for unread). `neonBar`:
+ * the phone dashboard's own header.
  */
-export default function NotificationBell({ placement = 'bar' }: { placement?: 'rail' | 'nav' | 'bar' | 'neon' }) {
+export default function NotificationBell({ placement = 'bar' }: { placement?: 'rail' | 'nav' | 'bar' | 'neon' | 'neonBar' }) {
   const router = useRouter();
   const { t, i18n } = useTranslation('leads');
   const { t: tCommon } = useTranslation('common');
@@ -49,19 +50,22 @@ export default function NotificationBell({ placement = 'bar' }: { placement?: 'r
   const [hotLeads, setHotLeads]   = useState<HotLead[] | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const inSidebar = placement !== 'bar';
+  const onPhoneHome = placement === 'neonBar';
+  const inSidebar = placement !== 'bar' && !onPhoneHome;
   // In the sidebar the panel opens beside it, level with the bell. It is
   // portalled to <body> everywhere: inside the phone app bar (which blurs what
   // is behind it) its own blur had nothing to work with and the page showed
   // through sharp.
-  const [anchor, setAnchor] = useState<{ top: number; side: number } | null>(null);
+  const [anchor, setAnchor] = useState<{ top: number; side?: number } | null>(null);
   useEffect(() => {
-    if (!open || !inSidebar || !ref.current) { setAnchor(null); return; }
+    if (!open || placement === 'bar' || !ref.current) { setAnchor(null); return; }
     const r = ref.current.getBoundingClientRect();
+    // This header sits in the page and scrolls with it, so follow the bell.
+    if (onPhoneHome) { setAnchor({ top: r.bottom + 8 }); return; }
     const edge = ref.current.closest('aside')?.getBoundingClientRect() ?? r;
     const top = Math.max(12, Math.min(r.top - 4, window.innerHeight - 600));
     setAnchor({ top, side: isAr ? window.innerWidth - edge.left + 10 : edge.right + 10 });
-  }, [open, inSidebar, isAr]);
+  }, [open, placement, onPhoneHome, isAr]);
 
   const fetchHotLeads = useCallback(async () => {
     try {
@@ -155,7 +159,7 @@ export default function NotificationBell({ placement = 'bar' }: { placement?: 'r
     <div className="relative" ref={ref}>
 
       {/* ── Bell trigger ──────────────────────────────── */}
-      {placement === 'neon' ? (
+      {placement === 'neon' || onPhoneHome ? (
         <button
           type="button"
           aria-label={tCommon('header.notifications')}
@@ -164,11 +168,11 @@ export default function NotificationBell({ placement = 'bar' }: { placement?: 'r
           aria-expanded={open}
           aria-haspopup="dialog"
           className="neo-thm"
-          style={{ flex: 'none', position: 'relative', width: 38, height: 38, borderRadius: '50%', border: '1px solid var(--line)', background: 'var(--card2)', color: 'var(--text)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+          style={{ flex: 'none', position: 'relative', width: onPhoneHome ? 44 : 38, height: onPhoneHome ? 44 : 38, borderRadius: '50%', border: `1px solid var(${onPhoneHome ? '--line2' : '--line'})`, background: onPhoneHome ? 'var(--card)' : 'var(--card2)', color: 'var(--text)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
         >
-          <span className="neo-ms" aria-hidden="true" style={{ fontSize: 20, fontVariationSettings: "'FILL' 0, 'wght' 400" }}>notifications</span>
+          <span className="neo-ms" aria-hidden="true" style={{ fontSize: onPhoneHome ? 22 : 20, fontVariationSettings: "'FILL' 0, 'wght' 400" }}>notifications</span>
           {unread > 0 && (
-            <span style={{ position: 'absolute', top: 8, right: 9, width: 8, height: 8, borderRadius: '50%', background: '#3DF5A6', boxShadow: '0 0 0 2px var(--card2)' }} />
+            <span style={{ position: 'absolute', top: onPhoneHome ? 10 : 8, right: onPhoneHome ? 11 : 9, width: 8, height: 8, borderRadius: '50%', background: '#3DF5A6', boxShadow: '0 0 0 2px var(--card2)' }} />
           )}
         </button>
       ) : (
@@ -196,10 +200,10 @@ export default function NotificationBell({ placement = 'bar' }: { placement?: 'r
       )}
 
       {/* ── Panel ─────────────────────────────────────── */}
-      {open && (!inSidebar || anchor) && typeof document !== 'undefined' && createPortal(
+      {open && (placement === 'bar' || anchor) && typeof document !== 'undefined' && createPortal(
         <div
           ref={panelRef}
-          style={anchor ? { top: anchor.top, [isAr ? 'right' : 'left']: anchor.side } : undefined}
+          style={anchor ? { top: anchor.top, ...(anchor.side !== undefined && { [isAr ? 'right' : 'left']: anchor.side }) } : undefined}
           role="dialog"
           aria-label={t('notifications.title')}
           className={cn(

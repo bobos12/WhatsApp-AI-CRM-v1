@@ -22,6 +22,8 @@ import CampaignsLive from '@/components/dashboard/CampaignsLive';
 import { TeamTable, PipelineCard } from '@/components/dashboard/Team';
 import { isManager } from '@/lib/roles';
 import { QuickLinks, BroadcastCard, TemplatesCard } from '@/components/dashboard/MobileCards';
+import NotificationBell from '@/components/notifications/NotificationBell';
+import PullToRefresh from '@/components/ui/PullToRefresh';
 import { CHIP } from '@/components/dashboard/shared';
 import {
   useOpenConversations, useRecentConversations, waitingRows, useHotLeads, useLiveTicker,
@@ -92,6 +94,7 @@ export default function DashboardPage() {
   const audience = useAudience(phone === true);
   const { needsAttention } = useLeadAlerts();
 
+  const reload = useReload();
   const now = useNow();
   const e = useCountUp(!!overview);
   const weekTotal = (series ?? []).reduce((n, p) => n + p.incoming + p.outgoing, 0);
@@ -128,6 +131,7 @@ export default function DashboardPage() {
           padding: 'calc(max(var(--chrome-h, 0px), env(safe-area-inset-top)) + 20px) 16px calc(var(--bottom-nav-space) + 16px)',
         }}
       >
+        <PullToRefresh busy={reload.busy} onRefresh={reload.run} label={t('neon.refresh')} />
         <header className="neo-rise" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
           <LogoTile tile={42} glyph={32} radius={13} label={ts('neon.logoLabel', { brand: BRAND })} />
           <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -137,7 +141,7 @@ export default function DashboardPage() {
               <span><Updated /></span>
             </span>
           </div>
-          <RefreshButton size={44} />
+          <NotificationBell placement="neonBar" />
           <ThemeButton label={ts('neon.toggleTheme')} />
           <Link
             href="/broadcasts/new"
@@ -180,7 +184,7 @@ export default function DashboardPage() {
           </span>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
-          <RefreshButton size={42} />
+          <RefreshButton size={42} {...reload} />
           <Link href="/contacts?import=1" className="neo-pill" style={{ ...PILL, padding: '0 16px', border: '1px solid var(--line2)', background: 'transparent', color: 'var(--text)' }}>
             {t('neon.importContacts')}
           </Link>
@@ -260,17 +264,25 @@ function ThemeButton({ label }: { label: string }) {
 }
 
 /** Reloads every number and list on the page. */
-function RefreshButton({ size }: { size: number }) {
-  const { t } = useTranslation('dashboard');
+function useReload() {
   const refresh = useStatsStore((s) => s.refresh);
   const [busy, setBusy] = useState(false);
   const run = async () => {
     if (busy) return;
     setBusy(true);
     refreshDashboard();
-    await Promise.all([refresh(SECTIONS, { force: true }), new Promise((r) => setTimeout(r, 700))]);
-    setBusy(false);
+    try {
+      await Promise.all([refresh(SECTIONS, { force: true }), new Promise((r) => setTimeout(r, 700))]);
+    } finally {
+      setBusy(false);
+    }
   };
+  return { busy, run };
+}
+
+/** Desktop only; a phone pulls the page down instead. */
+function RefreshButton({ size, busy, run }: { size: number; busy: boolean; run: () => Promise<void> }) {
+  const { t } = useTranslation('dashboard');
   return (
     <button
       type="button"
