@@ -2,6 +2,7 @@ import { prisma } from '../lib/prisma';
 import { logger } from '../lib/logger';
 import { aiConfigService, type AiConfig } from './ai-config.service';
 import { notificationsService } from '../notifications/notifications.service';
+import { markBotReplied } from '../conversations/reply-tracking';
 
 // ── Public interfaces ────────────────────────────────────────────────────────
 
@@ -500,6 +501,7 @@ class AiBotService {
       if (g.fallbackMessage?.trim()) {
         const { providerManager } = await import('../providers/manager');
         await providerManager.sendMessage({ phone: ctx.phone, text: g.fallbackMessage, conversationId });
+        await markBotReplied(conversationId);
       }
       return;
     }
@@ -508,6 +510,7 @@ class AiBotService {
       if (g.fallbackMessage?.trim()) {
         const { providerManager } = await import('../providers/manager');
         await providerManager.sendMessage({ phone: ctx.phone, text: g.fallbackMessage, conversationId });
+        await markBotReplied(conversationId);
       }
       return;
     }
@@ -515,6 +518,7 @@ class AiBotService {
     // Lazy import breaks the circular dep: ai-bot → sender → getOrCreate → ...
     const { providerManager } = await import('../providers/manager');
     await providerManager.sendMessage({ phone: ctx.phone, text: reply, conversationId });
+    await markBotReplied(conversationId);
     logger.info('ai_bot.replied', { conversationId, provider: provider.name });
   }
 }

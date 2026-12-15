@@ -64,6 +64,7 @@ import ContactTagSelector from '../contacts/ContactTagSelector';
 import QualificationPanel from '../leads/QualificationPanel';
 import { useTranslation } from 'react-i18next';
 import { api, apiForm } from '../../lib/api';
+import { needsBotReview } from '../../lib/bot-review';
 import { peek, remember } from '../../lib/api-cache';
 import { useSocket } from '../../hooks/useSocket';
 import { useToast } from '../../hooks/useToast';
@@ -130,6 +131,9 @@ interface Conversation {
   /** Tri-state per-chat override: true = force ON, false = force OFF, null/undefined = Auto (follow global rules). */
   botOverride?: boolean | null;
   botPausedUntil?: string | null;
+  botReplyCount?: number;
+  lastHumanReplyAt?: string | null;
+  botReviewedAt?: string | null;
 }
 
 interface ChatWindowProps {
@@ -497,6 +501,7 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
   const [hasOlderMessages, setHasOlderMessages] = useState(false);
   const [isLoadingOlder, setIsLoadingOlder] = useState(false);
   const [isBotToggling, setIsBotToggling] = useState(false);
+  const [isReviewing, setIsReviewing] = useState(false);
   const [slashIndex, setSlashIndex] = useState(0);
 
   // Global AI-bot master switch (synced live with the AI settings page).
@@ -1045,6 +1050,19 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
       if (result) setConversation((prev) => prev ? { ...prev, botEnabled: result.botEnabled, botOverride: result.botOverride, botPausedUntil: result.botPausedUntil } : prev);
     } finally {
       setIsBotToggling(false);
+    }
+  };
+
+  const markBotReviewed = async () => {
+    if (!conversationId || isReviewing) return;
+    setIsReviewing(true);
+    try {
+      const result = await api.put(`/api/conversations/${conversationId}/bot/reviewed`, {});
+      setConversation((prev) => prev && prev.id === conversationId ? { ...prev, ...result } : prev);
+    } catch {
+      toast.error(t('list.reviewError'));
+    } finally {
+      setIsReviewing(false);
     }
   };
 
@@ -1742,6 +1760,16 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
             )}
           </AnimatePresence>
         </header>
+
+        {needsBotReview(conversation) && (
+          <div className="relative z-10 flex min-h-[44px] shrink-0 items-center gap-2 border-b border-line bg-[rgb(var(--wa-header))] px-3 text-[13px] text-ink-2">
+            <Bot className="h-4 w-4 shrink-0 text-[rgb(var(--wa-badge))]" aria-hidden="true" />
+            <span className="min-w-0 flex-1">{t('list.botOnly')}</span>
+            <button type="button" onClick={markBotReviewed} disabled={isReviewing} className="press min-h-[44px] shrink-0 px-2 font-semibold text-[rgb(var(--wa-badge))] disabled:opacity-60">
+              {t('list.markReviewed')}
+            </button>
+          </div>
+        )}
 
         {/* Messages */}
         <div className="relative flex-1 overflow-hidden">

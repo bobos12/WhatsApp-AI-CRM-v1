@@ -16,6 +16,9 @@ export interface ConversationSummary {
   snoozedUntil?: string | null;
   assignedTo?: string | null;
   assignedTeamId?: string | null;
+  botReplyCount?: number;
+  lastHumanReplyAt?: string | null;
+  botReviewedAt?: string | null;
   [key: string]: unknown;
 }
 

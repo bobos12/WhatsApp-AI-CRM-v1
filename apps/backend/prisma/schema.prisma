@@ -358,6 +358,14 @@ model Conversation {
   /// Goal an automation gave the AI agent for this chat ("book a call").
   /// Added under the bot's rules, never in place of them.
   botGoal        String?
+  /// How many replies the AI bot has sent in this chat.
+  botReplyCount    Int       @default(0)
+  /// When a team member last replied from the inbox. Null + botReplyCount > 0
+  /// = a chat only the bot has handled, flagged in the inbox for review.
+  lastHumanReplyAt DateTime?
+  /// When a team member marked the bot's replies as reviewed. Cleared by the
+  /// bot's next reply, so new bot activity asks for review again.
+  botReviewedAt    DateTime?
 
   @@index([tenantId])
   @@index([teamId, status, lastMessageAt(sort: Desc)])

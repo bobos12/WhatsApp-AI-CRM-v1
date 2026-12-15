@@ -2,18 +2,20 @@
 
 import { useState, useEffect, useCallback, useRef, forwardRef, useImperativeHandle } from 'react';
 import {
-  Pin, PinOff, Clock, BellOff, Bookmark, X as XIcon, MoreHorizontal, ChevronDown, Inbox, SearchX, Trash2, Phone, CheckCheck, Loader2, Check, ListChecks,
+  Bot, Pin, PinOff, Clock, BellOff, Bookmark, X as XIcon, MoreHorizontal, ChevronDown, Inbox, SearchX, Trash2, Phone, CheckCheck, Loader2, Check, ListChecks,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useSession } from 'next-auth/react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api';
 import { cn } from '../../lib/utils';
+import { needsBotReview } from '../../lib/bot-review';
 import { formatPhone } from '../../lib/phone';
 import { formatListTime, localeFor } from '../../lib/format';
 import { useSocket } from '../../hooks/useSocket';
 import { useTags } from '../../hooks/useTags';
 import { useMessagingStore, type ConversationSummary } from '../../stores/messaging-store';
+import { useToast } from '../../hooks/useToast';
 import Avatar from '../ui/Avatar';
 import { SearchField, EmptyState } from '../ui/page';
 import { ConversationListSkeleton } from '../ui/Skeleton';
@@ -98,6 +100,7 @@ const ConversationList = forwardRef<ConversationListHandle, ConversationListProp
     const [unreadOnly, setUnreadOnly] = useState(false);
     const [statusFilter, setStatusFilter] = useState('');
     const [tagFilter, setTagFilter] = useState('');   // tag id, '' = all
+    const toast = useToast();
     const [rowMenu, setRowMenu] = useState<string | null>(null); // conversationId
     const [filtersOpen, setFiltersOpen] = useState(false);
     const allTags = useTags();
@@ -361,6 +364,9 @@ const ConversationList = forwardRef<ConversationListHandle, ConversationListProp
       if (data.lastMessageAt !== undefined) patch.lastMessageAt = data.lastMessageAt;
       if (data.isPinned !== undefined) patch.isPinned = data.isPinned;
       if (data.snoozedUntil !== undefined) patch.snoozedUntil = data.snoozedUntil;
+      if (data.botReplyCount !== undefined) patch.botReplyCount = data.botReplyCount;
+      if (data.lastHumanReplyAt !== undefined) patch.lastHumanReplyAt = data.lastHumanReplyAt;
+      if (data.botReviewedAt !== undefined) patch.botReviewedAt = data.botReviewedAt;
       patchConversation(cid, patch);
     }, [patchConversation]));
 
@@ -393,6 +399,15 @@ const ConversationList = forwardRef<ConversationListHandle, ConversationListProp
         avatarUrl: contact.customFields?.avatarUrl ?? null,
         contactId: contact.id ?? null,
       });
+    }
+
+    async function markReviewed(conv: ConversationSummary) {
+      setRowMenu(null);
+      try {
+        patchConversation(conv.id, await api.put(`/api/conversations/${conv.id}/bot/reviewed`, {}));
+      } catch {
+        toast.error(t('list.reviewError'));
+      }
     }
 
     async function togglePin(conv: ConversationSummary) {
@@ -816,6 +831,11 @@ const ConversationList = forwardRef<ConversationListHandle, ConversationListProp
                           </span>
                         )}
                         <span className="flex shrink-0 items-center gap-1.5 pt-0.5">
+                          {needsBotReview(conv) && (
+                            <span role="img" title={t('list.botOnly')} aria-label={t('list.botOnly')} className="flex">
+                              <Bot className="h-4 w-4 text-[rgb(var(--wa-badge))]" aria-hidden="true" />
+                            </span>
+                          )}
                           {isSnoozed && <BellOff className="h-4 w-4 text-ink-4" aria-hidden="true" />}
                           {conv.isPinned && <Pin className="h-4 w-4 rotate-45 fill-current text-ink-4" aria-hidden="true" />}
                           {showUnread && (
@@ -866,6 +886,12 @@ const ConversationList = forwardRef<ConversationListHandle, ConversationListProp
                         {t('list.select')}
                       </button>
                       <div className="my-1 h-px bg-line" />
+                      {needsBotReview(conv) && (
+                        <button type="button" onClick={() => markReviewed(conv)} className={menuItem}>
+                          <Bot className="h-4 w-4 text-ink-3" />
+                          {t('list.markReviewed')}
+                        </button>
+                      )}
                       <button type="button" onClick={() => togglePin(conv)} className={menuItem}>
                         {conv.isPinned ? <PinOff className="h-4 w-4 text-ink-3" /> : <Pin className="h-4 w-4 text-ink-3" />}
                         {conv.isPinned ? t('list.unpin') : t('list.pin')}

@@ -5,6 +5,7 @@ import path from 'path';
 import crypto from 'crypto';
 import { ConversationsService } from '../../conversations/conversations.service';
 import { NotesService } from '../../conversations/notes.service';
+import { markBotReviewed, markHumanReplied } from '../../conversations/reply-tracking';
 import { notificationsService } from '../../notifications/notifications.service';
 import { emitToUser } from '../../realtime/socket';
 import { prepareOutboundAudio } from '../../lib/voice-note';
@@ -263,6 +264,15 @@ router.put('/:id/pin', async (req, res) => {
     const { isPinned } = req.body;
     const conversation = await ConversationsService.pinConversation(req.params.id, Boolean(isPinned));
     res.json(conversation);
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+  }
+});
+
+// ── Mark the bot's replies as reviewed ────────────────────────────────────────
+router.put('/:id/bot/reviewed', async (req, res) => {
+  try {
+    res.json(await markBotReviewed(req.params.id));
   } catch (error) {
     res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
   }
@@ -694,6 +704,7 @@ router.post('/:id/interactive', checkPermission('create', 'messages'), async (re
       content,
       { conversationId: req.params.id, clientId: clientId ?? undefined },
     );
+    await markHumanReplied(req.params.id);
 
     // Auto-assign to the sending agent if the conversation has no assigned agent
     if (agentId && !conv.assignedTo) {

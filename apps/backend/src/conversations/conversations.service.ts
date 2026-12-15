@@ -4,6 +4,7 @@ import { normalizePhone } from '../lib/phone';
 import { emitRealtime } from '../realtime/socket';
 import { notifyConversationAssigned } from '../notifications/events';
 import { providerManager } from '../providers/manager';
+import { markHumanReplied } from './reply-tracking';
 
 // How long a cached profile-picture URL is trusted before we ask the provider
 // for a fresh one. WhatsApp CDN URLs are signed and eventually expire, so we
@@ -521,6 +522,7 @@ export class ConversationsService {
         ? { id: replyTo.replyToId, body: replyTo.replyToBody || '' }
         : undefined,
     });
+    await markHumanReplied(conversationId);
 
     // Auto-assign to the sending agent if the conversation has no assigned agent
     if (agentId && !conversation.assignedTo) {
