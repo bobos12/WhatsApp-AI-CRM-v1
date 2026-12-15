@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import { useSession } from 'next-auth/react';
 import { useTranslation } from 'react-i18next';
 import { AnimatePresence, motion } from 'motion/react';
 import { api } from '../../../lib/api';
@@ -10,11 +11,13 @@ import { useToast } from '../../../hooks/useToast';
 import { useLiveData } from '../../../hooks/useLiveData';
 import { downloadCsv } from '../../../lib/exportCsv';
 import { peek, remember } from '@/lib/api-cache';
+import { isManager } from '@/lib/roles';
+import { Modal, ModalFooter, ModalHeader } from '@/components/ui/modal';
 import { type Lead, type LeadStatus, type LeadStatusEvent, SignalChips, localizedText } from '../../../components/leads/lead-ui';
 import { Icon } from '../../../components/neon/primitives';
 import { usePhone } from '../../../components/neon/NeonShell';
 import {
-  PageFrame, PageHeader, PillButton, RoundButton, StatCards, Panel, SegmentedTabs, SearchField, Pager, Empty, Avatar, StatusChip,
+  PageFrame, PageHeader, PillButton, RoundButton, StatCards, Panel, SegmentedTabs, SearchField, Pager, Empty, Avatar, StatusChip, RowMenu,
 } from '../../../components/pages';
 
 // Tab views → underlying canonical statuses (reconciled 9-status set).
@@ -66,6 +69,10 @@ export default function LeadsPage() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [analyzing, setAnalyzing] = useState<Set<string>>(new Set());
+  const { data: session } = useSession();
+  const canDelete = isManager((session?.user as { role?: string } | undefined)?.role);
+  const [removal, setRemoval] = useState<{ lead: Lead; kind: 'lead' | 'customer' } | null>(null);
+  const [removing, setRemoving] = useState(false);
   const [bulk, setBulk] = useState<{ done: number; total: number } | null>(null);
   const refetchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -111,6 +118,23 @@ export default function LeadsPage() {
     }
   };
 
+  const confirmRemoval = async () => {
+    if (!removal || removing) return;
+    const { lead, kind } = removal;
+    setRemoving(true);
+    try {
+      await api.delete(kind === 'lead' ? `/api/leads/${lead.contactId}` : `/api/contacts/${lead.contactId}`);
+      setLeads((p) => p.filter((l) => l.contactId !== lead.contactId));
+      success(t(`remove.${kind}.done`));
+      setRemoval(null);
+      fetchAll();
+    } catch (err) {
+      toastError(err instanceof Error ? err.message : t('remove.failed'));
+    } finally {
+      setRemoving(false);
+    }
+  };
+
   const activeTab = TABS.find((x) => x.key === tab) ?? TABS[0];
   const term = search.trim().toLowerCase();
   const visible = useMemo(() => leads.filter((l) => {
@@ -118,7 +142,9 @@ export default function LeadsPage() {
     if (term && !`${l.contact?.name ?? ''} ${l.contact?.phone ?? ''}`.toLowerCase().includes(term)) return false;
     return true;
   }), [leads, activeTab, term]);
-  const rows = visible.slice((page - 1) * PAGE, page * PAGE);
+  // Removing the last lead of the last page must not leave an empty page.
+  const current = Math.min(page, Math.max(1, Math.ceil(visible.length / PAGE)));
+  const rows = visible.slice((current - 1) * PAGE, current * PAGE);
 
   // One at a time, so the AI isn't hit with a burst.
   const rescorePage = async () => {
@@ -212,13 +238,30 @@ export default function LeadsPage() {
               lang={lang}
               analyzing={analyzing.has(lead.contactId)}
               onAnalyze={() => analyze(lead)}
+              onRemove={canDelete ? (kind) => setRemoval({ lead, kind }) : undefined}
               onOpenChat={() => lead.contact?.phone && router.push(`/conversations?phone=${encodeURIComponent(lead.contact.phone)}`)}
             />
           ))
         )}
 
-        {visible.length > 0 && <Pager page={page} pageSize={PAGE} total={visible.length} onPage={setPage} noun={t('neon.noun')} />}
+        {visible.length > 0 && <Pager page={current} pageSize={PAGE} total={visible.length} onPage={setPage} noun={t('neon.noun')} />}
       </Panel>
+
+      <Modal open={removal !== null} onClose={() => setRemoval(null)} size="sm" dismissible={!removing}>
+        {removal && (
+          <>
+            <ModalHeader
+              title={t(`remove.${removal.kind}.title`)}
+              description={t(`remove.${removal.kind}.message`, { name: removal.lead.contact?.name?.trim() || removal.lead.contact?.phone || '—', interpolation: { escapeValue: false } })}
+              tone="danger"
+            />
+            <ModalFooter>
+              <button type="button" className="btn btn-secondary" onClick={() => setRemoval(null)} disabled={removing}>{t('remove.cancel')}</button>
+              <button type="button" className="btn btn-danger" onClick={confirmRemoval} disabled={removing}>{t(`remove.${removal.kind}.confirm`)}</button>
+            </ModalFooter>
+          </>
+        )}
+      </Modal>
     </PageFrame>
   );
 }
@@ -232,8 +275,10 @@ function ScoreRing({ score, title }: { score: number; title: string }) {
   );
 }
 
-function LeadRow({ lead, lang, analyzing, onAnalyze, onOpenChat }: {
+function LeadRow({ lead, lang, analyzing, onAnalyze, onOpenChat, onRemove }: {
   lead: Lead; lang: string; analyzing: boolean; onAnalyze: () => void; onOpenChat: () => void;
+  /** Absent for people who may not delete. */
+  onRemove?: (kind: 'lead' | 'customer') => void;
 }) {
   const { t } = useTranslation('leads');
   const phone = usePhone();
@@ -267,17 +312,15 @@ function LeadRow({ lead, lang, analyzing, onAnalyze, onOpenChat }: {
       {!phone && <ScoreRing score={lead.score} title={t('neon.score')} />}
       <PillButton icon="forum" label={phone ? '' : t('openConversation')} height={38} onClick={onOpenChat} disabled={!lead.contact?.phone} style={phone ? { padding: 0, width: 38 } : undefined} title={t('openConversation')} />
       <RoundButton icon="refresh" label={t('reanalyze')} onClick={onAnalyze} disabled={analyzing} spin={analyzing} />
-      <button
-        type="button"
-        onClick={toggle}
-        aria-expanded={expanded}
-        aria-label={t('neon.details')}
-        title={t('neon.details')}
-        className="neo-pill"
-        style={{ width: 34, height: 34, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', background: 'var(--card2)', color: 'var(--text)', border: '1px solid var(--line)' }}
-      >
-        <Icon name="expand_more" size={17} fv="'FILL' 0, 'wght' 400" style={{ transition: 'transform .3s cubic-bezier(.16,1,.3,1)', transform: expanded ? 'rotate(180deg)' : 'none' }} />
-      </button>
+      <RowMenu
+        label={t('actions.more')}
+        items={[
+          { icon: 'article', label: expanded ? t('actions.hideAnalysis') : t('actions.readAnalysis'), onClick: toggle },
+          { icon: 'person', label: t('actions.openProfile'), href: `/contacts/${lead.contactId}` },
+          { icon: 'person_off', label: t('remove.lead.action'), onClick: () => onRemove?.('lead'), hidden: !onRemove },
+          { icon: 'delete', label: t('remove.customer.action'), onClick: () => onRemove?.('customer'), danger: true, hidden: !onRemove },
+        ]}
+      />
     </div>
   );
 
@@ -294,10 +337,20 @@ function LeadRow({ lead, lang, analyzing, onAnalyze, onOpenChat }: {
             {lead.needsAttention && <StatusChip icon="priority_high" label={t('flags.needsAttention')} bg="rgba(255,181,71,.12)" fg="var(--ambT)" />}
             {lead.buyingIntent && <StatusChip icon="shopping_cart" label={t('flags.buyingIntent')} bg="rgba(61,245,166,.12)" fg="var(--accT)" />}
           </div>
-          {summary && <p dir="auto" className="neo-clamp2" style={{ margin: 0, fontSize: 13, lineHeight: 1.8, color: 'var(--muted)' }}>{summary}</p>}
+          {summary && <p dir="auto" className={expanded ? undefined : 'neo-clamp2'} style={{ margin: 0, fontSize: 13, lineHeight: 1.8, color: expanded ? 'var(--text)' : 'var(--muted)' }}>{summary}</p>}
+          <button
+            type="button"
+            onClick={toggle}
+            aria-expanded={expanded}
+            style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 4, minHeight: phone ? 36 : 24, padding: 0, border: 0, background: 'none', font: 'inherit', fontSize: 12, fontWeight: 600, color: 'var(--accT)', cursor: 'pointer' }}
+          >
+            {expanded ? t('actions.hideAnalysis') : t('actions.readAnalysis')}
+            <Icon name="expand_more" size={16} fv="'FILL' 0, 'wght' 400" style={{ transition: 'transform .3s cubic-bezier(.16,1,.3,1)', transform: expanded ? 'rotate(180deg)' : 'none' }} />
+          </button>
           <span style={{ fontSize: 12, color: 'var(--dim)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
             {lead.contact?.name && <><span className="neo-num" dir="ltr" style={{ letterSpacing: 0 }}>{lead.contact.phone}</span>·</>}
-            <span>{t('lastAnalyzed', { time: timeAgo(lead.lastAnalyzedAt, t) })}</span>
+            {lead.lastActivityAt && <><span>{t('lastActivity', { time: timeAgo(lead.lastActivityAt, t) })}</span>{!phone && '·'}</>}
+            {!(phone && lead.lastActivityAt) && <span>{t('lastAnalyzed', { time: timeAgo(lead.lastAnalyzedAt, t) })}</span>}
             {phone && <>·<span className="neo-num" style={{ color: 'var(--ambT)', fontWeight: 600, letterSpacing: 0 }}>{Math.round(lead.score)}</span></>}
           </span>
         </div>

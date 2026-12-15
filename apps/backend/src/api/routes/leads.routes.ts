@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { prisma } from '../../lib/prisma';
 import { authMiddleware, checkPermission } from '../../auth/auth.middleware';
-import { teamScope, isManager, type AuthActor } from '../../auth/authorize';
+import { assertTeamAccess, HttpError, NotFoundError, teamScope, isManager, type AuthActor } from '../../auth/authorize';
 import { qualifyContact, serializeQualification } from '../../lead-qualification/lead-qualification.service';
 import { notificationsService } from '../../notifications/notifications.service';
 import type { LeadStatus, Priority } from '@prisma/client';
@@ -13,12 +13,26 @@ function actorOf(req: any): AuthActor {
   return { id: req.user?.id, role: req.user?.role, teamId: req.user?.teamId ?? null };
 }
 
-// Higher = more urgent. Used to sort leads so agents see the top opportunities first.
-const PRIORITY_WEIGHT: Record<Priority, number> = { URGENT: 3, HIGH: 2, NORMAL: 1, LOW: 0 };
+// Points added to the AI score when ranking.
+const PRIORITY_BONUS: Record<Priority, number> = { URGENT: 15, HIGH: 10, NORMAL: 5, LOW: 0 };
+
+/** A lead loses half its rank for every this many days without a customer message. */
+const RANK_HALF_LIFE_DAYS = 3;
+
+/** Strong and recent first: an old high score sinks below a fresh good one. */
+function rankOf(lead: { score: number; priority: string; lastActivityAt: string }, now: number): number {
+  const days = Math.max(0, now - new Date(lead.lastActivityAt).getTime()) / 86_400_000;
+  return (lead.score + PRIORITY_BONUS[lead.priority as Priority]) * 0.5 ** (days / RANK_HALF_LIFE_DAYS);
+}
 
 const contactSelect = {
   id: true, name: true, phone: true, lifecycleStage: true,
-  conversations: { where: { isGroup: false }, select: { id: true, assignedTo: true }, take: 1 },
+  conversations: {
+    where: { isGroup: false },
+    select: { id: true, assignedTo: true, lastInboundAt: true },
+    orderBy: { lastMessageAt: { sort: 'desc', nulls: 'last' } },
+    take: 1,
+  },
 } as const;
 
 function shape(q: any) {
@@ -28,10 +42,12 @@ function shape(q: any) {
     contact: q.contact ? { id: q.contact.id, name: q.contact.name, phone: q.contact.phone, lifecycleStage: q.contact.lifecycleStage } : null,
     conversationId: conv?.id ?? null,
     assignedTo: conv?.assignedTo ?? null,
+    // When the customer last wrote; a lead who never has counts from when it arrived.
+    lastActivityAt: (conv?.lastInboundAt ?? q.createdAt).toISOString() as string,
   };
 }
 
-// ── GET /api/leads — list qualified contacts (team-scoped, sorted by opportunity)
+// ── GET /api/leads — list qualified contacts (team-scoped, strongest recent first)
 router.get('/', checkPermission('read', 'leads'), async (req, res) => {
   try {
     const actor = actorOf(req);
@@ -56,15 +72,16 @@ router.get('/', checkPermission('read', 'leads'), async (req, res) => {
     const rows = await prisma.leadQualification.findMany({
       where,
       include: { contact: { select: contactSelect } },
+      orderBy: { updatedAt: 'desc' },
       take: 500,
     });
 
+    const now = Date.now();
     const leads = rows
       .map(shape)
       .sort((a, b) =>
-        PRIORITY_WEIGHT[b.priority as Priority] - PRIORITY_WEIGHT[a.priority as Priority] ||
-        b.score - a.score ||
-        new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+        rankOf(b, now) - rankOf(a, now) ||
+        new Date(b.lastActivityAt).getTime() - new Date(a.lastActivityAt).getTime(),
       );
 
     res.json(leads);
@@ -257,6 +274,22 @@ router.post('/:contactId/analyze', checkPermission('update', 'leads'), async (re
     }
     res.json(result);
   } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+  }
+});
+
+// ── DELETE /api/leads/:contactId — drop the contact from the leads list. The
+//    contact and chat stay; a new customer message can qualify them again.
+router.delete('/:contactId', checkPermission('delete', 'leads'), async (req, res) => {
+  try {
+    const { contactId } = req.params;
+    const lead = await prisma.leadQualification.findUnique({ where: { contactId }, select: { teamId: true } });
+    if (!lead) throw new NotFoundError('Lead not found');
+    assertTeamAccess(actorOf(req), lead);
+    await prisma.leadQualification.deleteMany({ where: { contactId } });
+    res.json({ success: true });
+  } catch (error) {
+    if (error instanceof HttpError) return res.status(error.status).json({ error: error.message });
     res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
   }
 });

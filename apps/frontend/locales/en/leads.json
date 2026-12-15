@@ -107,7 +107,7 @@
   },
   "neon": {
     "title": "Lead management",
-    "subtitle": "Leads qualified by AI and ranked by priority, so you start with the best opportunities.",
+    "subtitle": "Leads qualified by AI. The strongest recent customers come first.",
     "sub": {
       "total": "All leads",
       "needsAttention": "Waiting on your reply",
@@ -129,6 +129,31 @@
       "score": "Score",
       "priority": "Priority",
       "summary": "Summary"
+    }
+  },
+  "lastActivity": "Active {{time}}",
+  "actions": {
+    "more": "Actions",
+    "readAnalysis": "Read full analysis",
+    "hideAnalysis": "Hide analysis",
+    "openProfile": "Customer profile"
+  },
+  "remove": {
+    "cancel": "Cancel",
+    "failed": "Could not delete. Please try again.",
+    "lead": {
+      "action": "Remove from leads",
+      "title": "Remove from leads?",
+      "message": "{{name}} leaves this list along with the AI analysis. The customer and the chat are kept, and a new message from them can add them back.",
+      "confirm": "Remove",
+      "done": "Removed from leads"
+    },
+    "customer": {
+      "action": "Delete customer",
+      "title": "Delete this customer?",
+      "message": "{{name}} will be deleted permanently, along with the chat, notes and deals. This cannot be undone.",
+      "confirm": "Delete",
+      "done": "Customer deleted"
     }
   }
 }

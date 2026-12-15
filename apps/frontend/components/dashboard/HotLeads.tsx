@@ -27,6 +27,22 @@ const nameOf = (l: HotLead) => {
   return /[\p{L}\p{N}]/u.test(n) ? n : formatPhone(l.contact?.phone || '');
 };
 
+/** One hot lead: who, why, and the score. Opens the chat. */
+function LeadLink({ lead: l, isAr }: { lead: HotLead; isAr: boolean }) {
+  const name = nameOf(l);
+  const note = (isAr ? l.summaryAr || l.summaryEn : l.summaryEn || l.summaryAr) || '';
+  return (
+    <Link href={leadHref(l)} style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'inherit', textDecoration: 'none' }}>
+      <span style={{ flex: 'none', width: 34, height: 34, borderRadius: '50%', background: 'var(--accBg)', color: 'var(--accT)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: 13 }}>{initialOf(name)}</span>
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+        <bdi style={{ fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</bdi>
+        {note && <span style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><bdi>{note}</bdi></span>}
+      </div>
+      <span className="neo-num" style={{ fontSize: 12, color: 'var(--accT)', letterSpacing: 0 }}>{l.score}</span>
+    </Link>
+  );
+}
+
 /** Desktop: the hot-lead count in a score ring, then the top three. */
 export default function HotLeads({ count, leads, avg }: { count: string; leads: HotLead[] | null; avg: number }) {
   const { t, i18n } = useTranslation('dashboard');
@@ -56,43 +72,34 @@ export default function HotLeads({ count, leads, avg }: { count: string; leads: 
       {leads && leads.length === 0 && (
         <span style={{ fontSize: 12, color: 'var(--muted)', textAlign: 'center' }}>{t('neon.leads.empty')}</span>
       )}
-      {(leads ?? []).map((l) => {
-        const name = nameOf(l);
-        const note = (isAr ? l.summaryAr || l.summaryEn : l.summaryEn || l.summaryAr) || '';
-        return (
-          <Link key={l.id} href={leadHref(l)} style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'inherit', textDecoration: 'none' }}>
-            <span style={{ flex: 'none', width: 34, height: 34, borderRadius: '50%', background: 'var(--accBg)', color: 'var(--accT)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: 13 }}>{initialOf(name)}</span>
-            <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-              <bdi style={{ fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</bdi>
-              {note && <span style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><bdi>{note}</bdi></span>}
-            </div>
-            <span className="neo-num" style={{ fontSize: 12, color: 'var(--accT)', letterSpacing: 0 }}>{l.score}</span>
-          </Link>
-        );
-      })}
+      {(leads ?? []).map((l) => <LeadLink key={l.id} lead={l} isAr={isAr} />)}
     </Glass>
   );
 }
 
-/** Phone: the ring beside one line and a link to the list. */
-export function HotCard({ count, top }: { count: string; top: number }) {
-  const { t } = useTranslation('dashboard');
+/** Phone: the ring beside one line and a link to the list, then the top three. */
+export function HotCard({ count, top, leads }: { count: string; top: number; leads: HotLead[] | null }) {
+  const { t, i18n } = useTranslation('dashboard');
+  const isAr = i18n.language.startsWith('ar');
   return (
     <Glass
       as="article"
       glass="hot"
       className="neo-rise"
-      style={{ position: 'relative', animationDelay: '.28s', display: 'flex', alignItems: 'center', gap: 14, padding: 16, borderRadius: 22, background: 'var(--card)', border: '1px solid var(--line)' }}
+      style={{ position: 'relative', animationDelay: '.16s', display: 'flex', flexDirection: 'column', gap: 14, padding: 16, borderRadius: 22, background: 'var(--card)', border: '1px solid var(--line)' }}
     >
-      <div style={{ position: 'relative', flex: 'none' }}>
-        <Ring size={96} score={top} />
-        <span className="neo-num" style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, fontWeight: 500 }}>{count}</span>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+        <div style={{ position: 'relative', flex: 'none' }}>
+          <Ring size={96} score={top} />
+          <span className="neo-num" style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, fontWeight: 500 }}>{count}</span>
+        </div>
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <h2 style={{ margin: 0, fontSize: 15, fontWeight: 400 }}>{t('neon.leads.mobileTitle')}</h2>
+          <span style={{ fontSize: 12, color: 'var(--muted)' }}>{top > 0 ? t('neon.leads.mobileSub', { score: top }) : t('neon.leads.empty')}</span>
+          <Link href="/leads" style={{ marginTop: 4, alignSelf: 'flex-start', fontSize: 12, color: 'var(--accT)', textDecoration: 'none' }}>{t('neon.leads.viewList')}</Link>
+        </div>
       </div>
-      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <h2 style={{ margin: 0, fontSize: 15, fontWeight: 400 }}>{t('neon.leads.mobileTitle')}</h2>
-        <span style={{ fontSize: 12, color: 'var(--muted)' }}>{top > 0 ? t('neon.leads.mobileSub', { score: top }) : t('neon.leads.empty')}</span>
-        <Link href="/leads" style={{ marginTop: 4, alignSelf: 'flex-start', fontSize: 12, color: 'var(--accT)', textDecoration: 'none' }}>{t('neon.leads.viewList')}</Link>
-      </div>
+      {(leads ?? []).map((l) => <LeadLink key={l.id} lead={l} isAr={isAr} />)}
     </Glass>
   );
 }

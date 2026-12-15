@@ -35,6 +35,8 @@ export interface Lead {
   recommendationAr: string | null;
   lastAnalyzedAt: string | null;
   updatedAt: string;
+  /** When the customer last wrote (or when the lead arrived). */
+  lastActivityAt?: string;
   contact: { id: string; name: string | null; phone: string; lifecycleStage?: string } | null;
   conversationId: string | null;
   assignedTo?: string | null;

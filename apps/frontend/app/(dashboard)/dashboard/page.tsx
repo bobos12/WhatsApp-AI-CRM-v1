@@ -156,10 +156,10 @@ export default function DashboardPage() {
         {errorPill}
         <KpiStrip kpis={[k.open, k.hot, k.today, k.contacts]} />
         <QuickLinks leadsBadge={navBadge(needsAttention)} />
+        <HotCard count={k.hot.value} top={avgScore} leads={leads?.top ?? null} />
         <PhoneChart week={series} />
         <BroadcastCard audience={audience} />
         <TemplatesCard templates={templates} />
-        <HotCard count={k.hot.value} top={avgScore} />
         <WaitingList rows={open === null ? null : waiting} now={now} count={overview ? unanswered : waiting.length} />
         {manager && <WhatsAppBilling />}
         <PipelineCard stats={pipeline} phone />
