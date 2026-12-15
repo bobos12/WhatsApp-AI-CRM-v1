@@ -47,7 +47,7 @@ export function syncThemeColor() {
   const root = document.documentElement;
   const dark = root.classList.contains('dark');
   const canvas = root.dataset.chrome === 'canvas';
-  const color = canvas ? (dark ? '#060708' : '#EEF2F0') : (dark ? '#171A1B' : '#FFFFFF');
+  const color = canvas ? (dark ? '#0D1011' : '#EEF2F0') : (dark ? '#171A1B' : '#FFFFFF');
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
 }
 
