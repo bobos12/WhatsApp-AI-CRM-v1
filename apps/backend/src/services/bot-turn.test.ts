@@ -5,18 +5,22 @@ process.env.GEMINI_API_KEY = 'test-gemini';
 process.env.GROQ_API_KEY = 'test-groq';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { runBotTurn, detectScript, isGreetingOnly, salamReturn } = require('./bot-turn') as typeof import('./bot-turn');
+const { decideBotReply, runBotTurn, detectScript, isGreetingOnly, salamReturn } = require('./bot-turn') as typeof import('./bot-turn');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { DEFAULT_AI_CONFIG, mergeAiConfig } = require('./ai-config.service') as typeof import('./ai-config.service');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { botTiming } = require('./model-router') as typeof import('./model-router');
 
 const AR_WELCOME = 'أهلاً بك في بين النخيل 🌴 كيف نقدر نخدمك؟';
 const EN_WELCOME = 'Welcome to Between the Palms! How can we help?';
 
 type Sent = { system: string; messages: Array<{ role: string; content: string }> };
 let sent: Sent[] = [];
+let answer = 'MODEL ANSWER';
 
 beforeEach(() => {
   sent = [];
+  answer = 'MODEL ANSWER';
   globalThis.fetch = (async (url: string, init?: RequestInit) => {
     const ok = (b: unknown) => new Response(JSON.stringify(b), { status: 200, headers: { 'content-type': 'application/json' } });
     if (String(url).includes('/models?')) {
@@ -25,7 +29,7 @@ beforeEach(() => {
     const body = JSON.parse(String(init?.body));
     const [system, ...messages] = body.messages;
     sent.push({ system: system.content, messages });
-    return ok({ choices: [{ message: { content: 'MODEL ANSWER' }, finish_reason: 'stop' }] });
+    return ok({ choices: [{ message: { content: answer }, finish_reason: 'stop' }] });
   }) as typeof fetch;
 });
 
@@ -79,7 +83,7 @@ test('later English message: reply-language instruction follows the LAST message
 
 test('Language = Arabic forces Arabic even for an English message', async () => {
   await runBotTurn({ cfg: cfgWith({}, 'ar'), history: [], inboundText: 'How much?', isFirstReply: false });
-  assert.match(sent[0].system, /## This reply\nReply in Arabic\.$/);
+  assert.match(sent[0].system, /\nReply in Arabic\.$/);
 });
 
 test('helpers', () => {
@@ -92,4 +96,72 @@ test('helpers', () => {
   assert.ok(!isGreetingOnly('this is my question'));
   assert.equal(salamReturn('سلام عليكم'), 'وعليكم السلام ورحمة الله وبركاته');
   assert.equal(salamReturn('مرحبا'), '');
+});
+
+// ── decideBotReply ───────────────────────────────────────────────────────────
+
+const decideCfg = (over: Record<string, unknown> = {}) => mergeAiConfig(DEFAULT_AI_CONFIG, {
+  enabled: true,
+  conversation: { welcomeMessage: AR_WELCOME } as never,
+  handoff: { ...DEFAULT_AI_CONFIG.handoff, enabled: true, customTriggers: ['الأسعار'], transferMessage: 'بحوّلك لفريقنا الآن، بيردون عليك بعد شوي', ...(over.handoff as object) } as never,
+  gating: { ...DEFAULT_AI_CONFIG.gating, ...(over.gating as object) } as never,
+});
+const ask = (inboundText: string, extra: Record<string, unknown> = {}) =>
+  decideBotReply({ cfg: decideCfg(), history: [], inboundText, isFirstReply: false, ...extra });
+
+test('after a handoff the bot stays silent', async () => {
+  const d = await ask('وينكم؟', { paused: true });
+  assert.deepEqual([d.action, d.reason, sent.length], ['silent', 'handed_off', 0]);
+});
+
+test('a trigger word hands off once, whatever its spelling, with no model call', async () => {
+  const d = await ask('السلام عليكم كم الاسعار');
+  assert.equal(d.action, 'handoff');
+  assert.equal(d.text, 'وعليكم السلام ورحمة الله وبركاته\n\nبحوّلك لفريقنا الآن، بيردون عليك بعد شوي');
+  assert.equal(sent.length, 0);
+});
+
+test('the model asks for a human: its marker never reaches the customer', async () => {
+  answer = 'أكيد [[HANDOFF]]';
+  const d = await ask('أبغى أبدأ معكم');
+  assert.equal(d.action, 'handoff');
+  assert.equal(d.text, 'بحوّلك لفريقنا الآن، بيردون عليك بعد شوي');
+});
+
+test('the model writes the transfer message itself: a real handoff, sent once', async () => {
+  answer = 'بحولك لفريقنا الان، بيردون عليك بعد شوي';
+  const d = await ask('أبغى أبدأ معكم');
+  assert.equal(d.action, 'handoff');
+  assert.equal(d.text, 'بحوّلك لفريقنا الآن، بيردون عليك بعد شوي');
+});
+
+test('handoff outside team hours says when the team replies', async () => {
+  const cfg = decideCfg({ handoff: { teamHoursEnabled: true, teamHoursStart: '09:00', teamHoursEnd: '18:00', teamDays: [0, 1, 2, 3, 4] } });
+  const night = await ask('الأسعار', { cfg, now: new Date('2026-12-16T19:00:00Z') });
+  assert.equal(night.text, 'وصلتنا رسالتك، وفريقنا يرد عليك بكرة من الساعة 9 الصبح.');
+  const day = await ask('الأسعار', { cfg, now: new Date('2026-12-16T09:00:00Z') });
+  assert.match(day.text!, /بعد شوي/);
+});
+
+test('no usable AI reply → fallback message and a handoff', async () => {
+  answer = '';
+  botTiming.retryDelayMs = 1;
+  const cfg = decideCfg({ gating: { fallbackMessage: 'لحظات ونرجع لك' } });
+  const d = await ask('كم مدة المشروع؟', { cfg });
+  assert.equal(d.action, 'handoff');
+  assert.equal(d.text, 'لحظات ونرجع لك');
+  assert.match(d.reason, /^ai_failed/);
+});
+
+test('a voice note nobody could transcribe gets a polite request for text', async () => {
+  const d = await ask('[voice message, could not be transcribed]', { unheardVoice: true });
+  assert.equal(d.action, 'reply');
+  assert.match(d.text!, /تكتب لي/);
+  assert.equal(sent.length, 0);
+});
+
+test('links are text only, and pictures are sent to the model', async () => {
+  await ask('هذا متجري https://example.com\n[image]', { images: [{ mimetype: 'image/jpeg', base64: 'AAAA' }] });
+  assert.match(sent[0].system, /cannot open links/);
+  assert.match(JSON.stringify(sent[0].messages), /data:image\/jpeg;base64,AAAA/);
 });

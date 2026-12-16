@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useDirection } from '@/hooks/useDirection';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
+import { modelLabel } from '@/lib/model-label';
 import {
   Save, RotateCcw, CheckCircle2, AlertCircle, Bot, Info, Send, Sparkles, X,
   Eye, EyeOff, KeyRound, ListChecks, Ban, ShieldAlert,
@@ -51,24 +52,15 @@ interface GroqModelStatus {
   } | null;
 }
 interface GeminiModelStatus { model: string; available: boolean; secondsLeft: number; requestsToday: number }
-interface ChatStatus { models: GroqModelStatus[]; geminiModels: GeminiModelStatus[]; routing: RoutingMap }
+interface BotModel { model: string; provider: 'gemini' | 'groq'; weak: boolean }
+interface ChatStatus { models: GroqModelStatus[]; geminiModels: GeminiModelStatus[]; routing: RoutingMap; botModels?: BotModel[] }
 
-// Friendly, consistent label for any routed model.
-const MODEL_LABELS: Record<string, string> = {
-  'llama-3.3-70b-versatile': 'Groq · Llama 70B',
-  'llama-3.1-8b-instant': 'Groq · Llama 8B',
-  'gemma2-9b-it': 'Groq · Gemma 9B',
-  'llama3-8b-8192': 'Groq · Llama3 8B',
-};
-// Gemini ids are discovered by the backend, so derive their labels from the id.
-function modelLabel(model: string): string {
-  if (MODEL_LABELS[model]) return MODEL_LABELS[model];
-  const gem = model.match(/^gemini-([\d.]+)-flash(-lite)?$/);
-  if (gem) return `Gemini · ${gem[1]} Flash${gem[2] ? '-Lite' : ''}`;
-  const gemma = model.match(/^gemma-([\d.]+)-(\d+)b/);
-  if (gemma) return `Gemma · ${gemma[1]} ${gemma[2]}B`;
-  return model;
-}
+// The AI connection, shared by every company on the platform.
+interface Connection { apiKey: string; geminiApiKey: string; botPrimaryModel: string; botFallbackModels: string[] | null }
+const NO_CONNECTION: Connection = { apiKey: '', geminiApiKey: '', botPrimaryModel: '', botFallbackModels: null };
+
+const TIMEZONES = ['Asia/Riyadh', 'Asia/Dubai', 'Asia/Kuwait', 'Asia/Qatar', 'Asia/Bahrain', 'Asia/Muscat', 'Africa/Cairo', 'Asia/Amman', 'Europe/London', 'UTC'];
+
 function fmtCountdown(sec: number): string {
   const h = Math.floor(sec / 3600);
   const m = Math.floor((sec % 3600) / 60);
@@ -90,16 +82,16 @@ function fmtNum(n: number | null): string {
  * technical settings folded away until asked for.
  */
 export default function CustomerAiPage() {
-  const { t } = useTranslation('aiconfig');
+  const { t, i18n } = useTranslation('aiconfig');
   const { isRTL } = useDirection();
 
   const [cfg, setCfg]                 = useState<AiConfig | null>(null);
   const [status, setStatus]           = useState<ChatStatus | null>(null);
-  const [apiKey, setApiKey]           = useState('');
-  const [geminiApiKey, setGeminiApiKey] = useState('');
+  const [conn, setConn]               = useState<Connection>(NO_CONNECTION);
+  // What the server has. Null until it was read: saving blanks over unread keys would wipe them.
+  const [savedConn, setSavedConn]     = useState<Connection | null>(null);
+  const [agents, setAgents]           = useState<Array<{ id: string; name: string | null; email: string }>>([]);
   const [targetingOptions, setTargetingOptions] = useState<{ tags: string[]; lifecycleStages: string[] }>({ tags: [], lifecycleStages: [] });
-  const [hasApiKey, setHasApiKey]     = useState(false);
-  const [hasGeminiKey, setHasGeminiKey] = useState(false);
   const [loading, setLoading]         = useState(true);
   const [saving, setSaving]           = useState(false);
   const [saved, setSaved]             = useState(false);
@@ -116,21 +108,25 @@ export default function CustomerAiPage() {
   // ── Load everything the page needs in one shot ───────────────────────────
   const load = useCallback(async () => {
     try {
-      const [config, settings, options, st] = await Promise.all([
+      const [config, settings, options, st, people] = await Promise.all([
         api.get('/api/chatbot/ai-config'),
         api.get('/api/chatbot/settings').catch(() => null),
         api.get('/api/chatbot/targeting-options').catch(() => null),
         api.get('/api/chatbot/status').catch(() => null),
+        api.get('/api/teams/agents').catch(() => null),
       ]);
       setCfg(config);
       setIsDirty(false);
       if (st) setStatus(st);
       if (settings) {
-        setApiKey(settings.apiKey ?? '');
-        setHasApiKey(Boolean(settings.apiKey));
-        setGeminiApiKey(settings.geminiApiKey ?? '');
-        setHasGeminiKey(Boolean(settings.geminiApiKey));
+        const loaded: Connection = {
+          apiKey: settings.apiKey ?? '', geminiApiKey: settings.geminiApiKey ?? '',
+          botPrimaryModel: settings.botPrimaryModel ?? '', botFallbackModels: settings.botFallbackModels ?? null,
+        };
+        setConn(loaded);
+        setSavedConn(loaded);
       }
+      if (Array.isArray(people)) setAgents(people);
       if (options) setTargetingOptions({ tags: options.tags ?? [], lifecycleStages: options.lifecycleStages ?? [] });
     } catch {
       setError(t('bot.loadError'));
@@ -160,7 +156,7 @@ export default function CustomerAiPage() {
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isDirty, saving, cfg, apiKey, geminiApiKey]);
+  }, [isDirty, saving, cfg, conn]);
 
   // Leaving with unsaved rules would silently drop them — ask first.
   useEffect(() => {
@@ -197,14 +193,17 @@ export default function CustomerAiPage() {
     if (!cfg) return;
     setSaving(true); setError('');
     try {
+      const changes = savedConn
+        ? Object.fromEntries((Object.keys(conn) as Array<keyof Connection>)
+          .filter((k) => JSON.stringify(conn[k]) !== JSON.stringify(savedConn[k])).map((k) => [k, conn[k]]))
+        : {};
       const [data] = await Promise.all([
         api.put('/api/chatbot/ai-config', cfg),
-        api.put('/api/chatbot/settings', { apiKey, geminiApiKey }),
+        Object.keys(changes).length ? api.put('/api/chatbot/settings', changes) : null,
       ]);
       api.get('/api/chatbot/status').then(setStatus).catch(() => {});
       setCfg(data);
-      setHasApiKey(Boolean(apiKey));
-      setHasGeminiKey(Boolean(geminiApiKey));
+      if (savedConn) setSavedConn(conn);
       setIsDirty(false); setSaved(true);
       setTimeout(() => setSaved(false), 2200);
     } catch (err) {
@@ -253,6 +252,7 @@ export default function CustomerAiPage() {
   const setHandoffTrig  = (k: keyof AiConfig['handoff']['triggers']) => { setCfg((c) => c ? { ...c, handoff: { ...c.handoff, triggers: { ...c.handoff.triggers, [k]: !c.handoff.triggers[k] } } } : c); d(); };
   const setMemory       = (p: Partial<AiConfig['memory']>)        => { setCfg((c) => c ? { ...c, memory:       { ...c.memory,       ...p } } : c); d(); };
   const setGating       = (p: Partial<AiConfig['gating']>)        => { setCfg((c) => c ? { ...c, gating:       { ...c.gating,       ...p } } : c); d(); };
+  const setConnection   = (p: Partial<Connection>)                => { setConn((c) => ({ ...c, ...p })); d(); };
   const setTargeting    = (p: Partial<AiConfig['targeting']>)     => { setCfg((c) => c ? { ...c, targeting:    { ...c.targeting,    ...p } } : c); d(); };
 
   // ── Guards ──────────────────────────────────────────────────────────────────
@@ -277,6 +277,19 @@ export default function CustomerAiPage() {
   );
 
   const c = cfg;
+  const hasApiKey = Boolean(savedConn?.apiKey);
+  const hasGeminiKey = Boolean(savedConn?.geminiApiKey);
+  const teamDays = c.handoff.teamDays ?? [];
+  // 2023-01-01 was a Sunday.
+  const weekdays = Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(i18n.language, { weekday: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2023, 0, 1 + i))));
+  const timezone = c.gating.timezone ?? 'Asia/Riyadh';
+  const timezoneField = (
+    <Field label={t('whenToAnswer.timezone')}>
+      <select value={timezone} onChange={(e) => setGating({ timezone: e.target.value })} className="field max-w-[260px]" dir="ltr">
+        {[...new Set([timezone, ...TIMEZONES])].map((z) => <option key={z} value={z}>{z}</option>)}
+      </select>
+    </Field>
+  );
   const sec = t('bot.sections', { returnObjects: true }) as Record<SectionId, { title: string; subtitle: string; emoji: string }>;
 
   const SALES_MODES: Array<{ value: SalesMode; icon: LucideIcon; label: string; desc: string }> = [
@@ -303,6 +316,7 @@ export default function CustomerAiPage() {
         placeholder={placeholder}
         dir="ltr"
         autoComplete="off"
+        disabled={!savedConn}
         className="field pe-10 font-mono text-xs"
       />
       <button
@@ -722,6 +736,7 @@ export default function CustomerAiPage() {
                       <input type="time" value={c.gating.businessHoursEnd} onChange={(e) => setGating({ businessHoursEnd: e.target.value })} className="field tabular-nums" />
                     </Field>
                   </div>
+                  {timezoneField}
                   <Field label={t('whenToAnswer.offHoursMessage')} hint={t('whenToAnswer.offHoursHint')}>
                     <TextArea value={c.gating.offHoursMessage} rows={2} placeholder={t('whenToAnswer.offHoursPlaceholder')} onChange={(v) => setGating({ offHoursMessage: v })} />
                   </Field>
@@ -773,9 +788,50 @@ export default function CustomerAiPage() {
                   <TextArea value={c.handoff.transferMessage} rows={2} placeholder={t('handoff.transferMessagePlaceholder')} onChange={(v) => setHandoff({ transferMessage: v })} />
                 </Field>
               </div>
-              <Field label={t('whenToAnswer.pauseDuration')} hint={t('whenToAnswer.pauseDurationHint')}>
-                <TextInput type="number" value={c.gating.pauseDurationHours} className="max-w-[140px]" onChange={(v) => setGating({ pauseDurationHours: parseInt(v) || 8 })} />
-              </Field>
+              {/* These also apply when the AI itself fails and the chat goes to the team. */}
+              <SettingsGroup>
+                <SettingRow label={t('handoff.teamHours')} description={t('handoff.teamHoursDesc')}>
+                  <Toggle checked={Boolean(c.handoff.teamHoursEnabled)} onChange={() => setHandoff({ teamHoursEnabled: !c.handoff.teamHoursEnabled })} />
+                </SettingRow>
+                <SettingRow label={t('handoff.resumeOnReply')} description={t('handoff.resumeOnReplyDesc')}>
+                  <Toggle checked={c.handoff.resumeOnHumanReply ?? true} onChange={() => setHandoff({ resumeOnHumanReply: !(c.handoff.resumeOnHumanReply ?? true) })} />
+                </SettingRow>
+              </SettingsGroup>
+              {c.handoff.teamHoursEnabled && (
+                <Card>
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field label={t('whenToAnswer.start')}>
+                      <input type="time" value={c.handoff.teamHoursStart} onChange={(e) => setHandoff({ teamHoursStart: e.target.value })} className="field tabular-nums" />
+                    </Field>
+                    <Field label={t('whenToAnswer.end')}>
+                      <input type="time" value={c.handoff.teamHoursEnd} onChange={(e) => setHandoff({ teamHoursEnd: e.target.value })} className="field tabular-nums" />
+                    </Field>
+                  </div>
+                  <Field label={t('handoff.teamDays')}>
+                    <ChipMultiSelect
+                      options={weekdays}
+                      selected={teamDays.map((i) => weekdays[i])}
+                      onChange={(v) => setHandoff({ teamDays: v.map((x) => weekdays.indexOf(x)).sort((x, y) => x - y) })}
+                    />
+                  </Field>
+                  {timezoneField}
+                  <Field label={t('handoff.offHoursTransfer')} hint={t('handoff.offHoursTransferHint', { token: '{{reply_time}}' })}>
+                    <TextArea value={c.handoff.offHoursTransferMessage ?? ''} rows={2} placeholder={t('handoff.offHoursTransferPlaceholder', { token: '{{reply_time}}' })} onChange={(v) => setHandoff({ offHoursTransferMessage: v })} />
+                  </Field>
+                </Card>
+              )}
+              <div className="grid gap-5 sm:grid-cols-2">
+                <Field label={t('handoff.assignTo')} hint={t('handoff.assignToHint')}>
+                  <select value={c.handoff.assignTo ?? 'auto'} onChange={(e) => setHandoff({ assignTo: e.target.value })} className="field">
+                    <option value="auto">{t('handoff.assignAuto')}</option>
+                    <option value="none">{t('handoff.assignNone')}</option>
+                    {agents.map((a) => <option key={a.id} value={a.id}>{a.name || a.email}</option>)}
+                  </select>
+                </Field>
+                <Field label={t('whenToAnswer.pauseDuration')} hint={t('whenToAnswer.pauseDurationHint')}>
+                  <TextInput type="number" value={c.gating.pauseDurationHours} className="max-w-[140px]" onChange={(v) => setGating({ pauseDurationHours: parseInt(v) || 8 })} />
+                </Field>
+              </div>
             </SectionCard>
           </div>
 
@@ -785,19 +841,28 @@ export default function CustomerAiPage() {
               icon={SECTION_ICON.connection}
               title={sec.connection.title}
               subtitle={sec.connection.subtitle}
-              badge={!hasApiKey && !hasGeminiKey ? <span className="chip chip-warn">{t('bot.connection.keyMissing')}</span> : undefined}
+              badge={savedConn && !hasApiKey && !hasGeminiKey ? <span className="chip chip-warn">{t('bot.connection.keyMissing')}</span> : undefined}
             >
+              {!savedConn && (
+                <p className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3.5 py-2.5 text-xs text-ink-2">
+                  <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                  {t('bot.connection.notLoaded')}
+                </p>
+              )}
               <AiStatusBanner status={status} hasGeminiKey={hasGeminiKey} hasGroqKey={hasApiKey} t={t} />
               <div className="grid gap-5 md:grid-cols-2">
                 <Field label={t('bot.connection.geminiKey')} hint={t('bot.connection.geminiKeyHint', { url: 'aistudio.google.com/apikey' })}>
-                  {keyInput(geminiApiKey, setGeminiApiKey, showGeminiKey, () => setShowGeminiKey((v) => !v), 'AIza… / AQ.…')}
+                  {keyInput(conn.geminiApiKey, (v) => setConnection({ geminiApiKey: v }), showGeminiKey, () => setShowGeminiKey((v) => !v), 'AIza… / AQ.…')}
                   <KeyState ok={hasGeminiKey} okText={t('bot.connection.geminiKeySet')} missingText={t('bot.connection.geminiKeyMissing')} warn={!hasApiKey} />
                 </Field>
                 <Field label={t('bot.connection.apiKey')} hint={t('bot.connection.apiKeyHint', { url: 'console.groq.com' })}>
-                  {keyInput(apiKey, setApiKey, showApiKey, () => setShowApiKey((v) => !v), 'gsk_…')}
+                  {keyInput(conn.apiKey, (v) => setConnection({ apiKey: v }), showApiKey, () => setShowApiKey((v) => !v), 'gsk_…')}
                   <KeyState ok={hasApiKey} okText={t('bot.connection.keySet')} missingText={hasGeminiKey ? t('bot.connection.groqOptional') : t('bot.connection.keyMissing')} warn={!hasGeminiKey} />
                 </Field>
               </div>
+              {savedConn && status?.botModels && (
+                <ModelPicker conn={conn} models={status.botModels} autoChain={status.routing.bot.map((m) => m.model)} onChange={setConnection} t={t} />
+              )}
               <ReplyOrder status={status} hasGeminiKey={hasGeminiKey} hasGroqKey={hasApiKey} t={t} />
             </SectionCard>
           </div>
@@ -841,6 +906,9 @@ export default function CustomerAiPage() {
                 <Slider label={t('memory.contextLength')} value={c.memory.contextLength} min={3} max={30} step={1}
                   display={`${c.memory.contextLength}`} icon={<Hash className="h-4 w-4 text-ink-4" />}
                   onChange={(v) => setMemory({ contextLength: Math.round(v) })} />
+                <Field label={t('memory.sessionGap')} hint={t('memory.sessionGapHint')}>
+                  <TextInput type="number" value={c.memory.sessionGapHours ?? 24} className="max-w-[140px]" onChange={(v) => setMemory({ sessionGapHours: Math.max(0, parseInt(v) || 0) })} />
+                </Field>
                 <SettingsGroup>
                   <SettingRow label={t('memory.rememberName')}><Toggle checked={c.memory.rememberName} onChange={() => setMemory({ rememberName: !c.memory.rememberName })} /></SettingRow>
                   <SettingRow label={t('memory.rememberOrders')}><Toggle checked={c.memory.rememberOrders} onChange={() => setMemory({ rememberOrders: !c.memory.rememberOrders })} /></SettingRow>
@@ -958,7 +1026,7 @@ type TFn = (k: string, o?: Record<string, unknown>) => string;
 // Plain-language role per model family, so owners don't need to know model names.
 function modelRole(model: string): string {
   if (/-flash-lite$/.test(model)) return 'balanced';
-  if (/-flash$/.test(model)) return 'best';
+  if (/-(flash|pro)$/.test(model)) return 'best';
   if (model.startsWith('gemma-')) return 'volume';
   return 'backup';
 }
@@ -1018,6 +1086,47 @@ function StepBadge({ step, t }: { step: Step; t: TFn }) {
   if (step.state === 'resting') return <span className="chip chip-warn shrink-0">{t('bot.ai.state.resting', { time: fmtCountdown(step.secondsLeft) })}</span>;
   if (step.state === 'nokey') return <span className="shrink-0 text-2xs text-ink-4">{t('bot.ai.state.nokey')}</span>;
   return <span className="shrink-0 text-2xs text-ink-3">{t('bot.ai.state.standby')}</span>;
+}
+
+/** Which models may answer customers. Weak ones are listed apart, off unless someone turns them on. */
+function ModelPicker({ conn, models, autoChain, onChange, t }: {
+  conn: Connection; models: BotModel[]; autoChain: string[]; onChange: (p: Partial<Connection>) => void; t: TFn;
+}) {
+  const automatic = conn.botFallbackModels === null;
+  const allowed = conn.botFallbackModels ?? autoChain.slice(1);
+  const toggle = (m: string) => onChange({ botFallbackModels: allowed.includes(m) ? allowed.filter((x) => x !== m) : [...allowed, m] });
+  const primary = conn.botPrimaryModel || autoChain[0];
+  const rows = (weak: boolean) => models.filter((m) => m.weak === weak && m.model !== primary).map((m) => (
+    <SettingRow key={m.model} label={modelLabel(m.model)}>
+      <Toggle checked={allowed.includes(m.model)} onChange={() => toggle(m.model)} />
+    </SettingRow>
+  ));
+  return (
+    <div className="space-y-5">
+      <Field label={t('bot.models.primary')} hint={t('bot.models.primaryHint')}>
+        <select value={conn.botPrimaryModel} onChange={(e) => onChange({ botPrimaryModel: e.target.value })} className="field max-w-[320px]">
+          <option value="">{t('bot.models.auto')}</option>
+          {models.filter((m) => !m.weak || m.model === conn.botPrimaryModel).map((m) => <option key={m.model} value={m.model}>{modelLabel(m.model)}</option>)}
+        </select>
+      </Field>
+      <div className="space-y-2">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-[13px] font-medium text-ink">{t('bot.models.fallbacks')}</p>
+            <p className="mt-0.5 text-xs leading-5 text-ink-3">{t('bot.models.fallbacksHint')}</p>
+          </div>
+          {automatic
+            ? <span className="chip chip-neutral shrink-0">{t('bot.models.automatic')}</span>
+            : <button type="button" onClick={() => onChange({ botFallbackModels: null })} className="btn btn-ghost btn-sm shrink-0">{t('bot.models.reset')}</button>}
+        </div>
+        <SettingsGroup>{rows(false)}</SettingsGroup>
+        <MoreOptions label={t('bot.models.weak')} defaultOpen={allowed.some((m) => models.find((x) => x.model === m)?.weak)}>
+          <p className="text-xs leading-5 text-ink-3">{t('bot.models.weakHint')}</p>
+          <SettingsGroup>{rows(true)}</SettingsGroup>
+        </MoreOptions>
+      </div>
+    </div>
+  );
 }
 
 function ReplyOrder({ status, hasGeminiKey, hasGroqKey, t }: { status: ChatStatus | null; hasGeminiKey: boolean; hasGroqKey: boolean; t: TFn }) {
@@ -1107,9 +1216,11 @@ function ReplyOrder({ status, hasGeminiKey, hasGroqKey, t }: { status: ChatStatu
 }
 
 // ── Live test playground ─────────────────────────────────────────────────────
-function Playground({ config, isRTL, t, fill }: { config: AiConfig; isRTL: boolean; t: (k: string) => string; fill?: boolean }) {
+function Playground({ config, isRTL, t, fill }: { config: AiConfig; isRTL: boolean; t: TFn; fill?: boolean }) {
   const [message, setMessage] = useState('');
-  const [history, setHistory] = useState<Array<{ role: 'user' | 'assistant'; content: string }>>([]);
+  const [history, setHistory] = useState<Array<{ role: 'user' | 'assistant'; content: string; model?: string }>>([]);
+  const [handedOff, setHandedOff] = useState(false);
+  const [silent, setSilent] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -1117,13 +1228,20 @@ function Playground({ config, isRTL, t, fill }: { config: AiConfig; isRTL: boole
   const send = async () => {
     const text = message.trim();
     if (!text || busy) return;
-    setBusy(true); setErr('');
+    setBusy(true); setErr(''); setSilent('');
     const next = [...history, { role: 'user' as const, content: text }];
     setHistory(next); setMessage('');
     try {
-      const data = await api.post('/api/chatbot/ai-config/playground', { config, message: text, history });
-      if (data.silent) { setHistory(next); setErr(t('playground.silent')); return; }
-      setHistory([...next, { role: 'assistant', content: data.reply }]);
+      const data = await api.post('/api/chatbot/ai-config/playground', {
+        config, message: text, handedOff, history: history.map(({ role, content }) => ({ role, content })),
+      });
+      if (data.silent) {
+        const reason = String(data.reason ?? '');
+        setSilent(t(`playground.reasons.${reason}`, { defaultValue: t('playground.silent', { reason }) }));
+        return;
+      }
+      if (data.handoff) setHandedOff(true);
+      setHistory([...next, { role: 'assistant', content: data.reply, model: data.model }]);
       setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 50);
     } catch (e) {
       setErr(e instanceof Error ? e.message : t('playground.error'));
@@ -1148,7 +1266,7 @@ function Playground({ config, isRTL, t, fill }: { config: AiConfig; isRTL: boole
           <span className="hidden text-2xs text-ink-3 sm:inline">· {t('bot.testLive')}</span>
         </div>
         {history.length > 0 && (
-          <button type="button" title={t('common:a11y.clear')} onClick={() => setHistory([])} className="btn btn-ghost btn-icon btn-sm" aria-label={t('common:a11y.clear')}>
+          <button type="button" title={t('common:a11y.clear')} onClick={() => { setHistory([]); setHandedOff(false); setSilent(''); setErr(''); }} className="btn btn-ghost btn-icon btn-sm" aria-label={t('common:a11y.clear')}>
             <RotateCcw aria-hidden="true" />
           </button>
         )}
@@ -1176,10 +1294,11 @@ function Playground({ config, isRTL, t, fill }: { config: AiConfig; isRTL: boole
           </div>
         ) : (
           history.map((m, i) => (
-            <div key={i} className={cn('relative flex', m.role === 'user' ? 'justify-end' : 'justify-start')}>
+            <div key={i} className={cn('relative flex flex-col', m.role === 'user' ? 'items-end' : 'items-start')}>
               <div className={cn('pop-enter max-w-[85%] whitespace-pre-wrap rounded-lg px-3 py-2 text-[13px] leading-relaxed text-ink shadow-[0_1px_0.5px_rgb(11_20_16/0.1)]', m.role === 'user' ? 'bg-bubble-out' : 'bg-bubble-in')} dir="auto">
                 {m.content}
               </div>
+              {m.model && <span className="mt-0.5 px-1 text-2xs text-ink-3" dir="ltr">{modelLabel(m.model)}</span>}
             </div>
           ))
         )}
@@ -1195,6 +1314,7 @@ function Playground({ config, isRTL, t, fill }: { config: AiConfig; isRTL: boole
             </div>
           </div>
         )}
+        {(silent || handedOff) && <p className="relative text-center text-xs text-ink-3">{silent || t('playground.handedOff')}</p>}
         {err && <p className="relative text-center text-xs text-red-600 dark:text-red-400">{err}</p>}
         <div ref={bottomRef} />
       </div>

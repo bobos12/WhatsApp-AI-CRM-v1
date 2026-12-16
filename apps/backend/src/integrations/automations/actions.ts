@@ -182,7 +182,7 @@ async function handToAi(action: Extract<Action, { type: 'hand_to_ai' }>, ctx: Ac
   const conversation = await ensureConversation(contact);
   await prisma.conversation.update({
     where: { id: conversation.id },
-    data: { botOverride: true, botPausedUntil: null, botGoal: action.goal?.trim() || null },
+    data: { botOverride: true, botPausedUntil: null, handoffAt: null, botGoal: action.goal?.trim() || null },
   });
   emitRealtime('conversation:updated', { conversationId: conversation.id, botOverride: true }, conversation.teamId);
   // The chat is handed over either way; say so when the agent itself is off.

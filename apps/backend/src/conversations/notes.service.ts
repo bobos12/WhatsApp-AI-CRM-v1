@@ -7,7 +7,7 @@ export class NotesService {
     return prisma.internalNote.findMany({
       where: { conversationId },
       include: { author: { select: { id: true, name: true, email: true } } },
-      orderBy: { createdAt: 'asc' },
+      orderBy: [{ isPinned: 'desc' }, { createdAt: 'asc' }],
     });
   }
 

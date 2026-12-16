@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { Trash2, Loader2, StickyNote, Send } from 'lucide-react';
+import { Trash2, Loader2, StickyNote, Send, Bot, Pin } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api';
@@ -11,7 +11,9 @@ interface Note {
   id: string;
   body: string;
   createdAt: string;
-  author: { id: string; name: string | null; email: string };
+  isPinned?: boolean;
+  /** Null when the AI agent wrote it. */
+  author: { id: string; name: string | null; email: string } | null;
 }
 
 interface InternalNotesProps {
@@ -49,7 +51,10 @@ export default function InternalNotes({ conversationId }: InternalNotesProps) {
     useCallback(
       (data: any) => {
         if (data.conversationId === conversationId) {
-          setNotes((prev) => [...prev, data.note]);
+          // A new pinned note replaces the pinned one before it, at the top.
+          setNotes((prev) => (data.note.isPinned
+            ? [data.note, ...prev.map((n) => ({ ...n, isPinned: false }))]
+            : [...prev, data.note]));
         }
       },
       [conversationId],
@@ -127,7 +132,8 @@ export default function InternalNotes({ conversationId }: InternalNotesProps) {
           </div>
         )}
         {notes.map((note) => {
-          const isOwn = note.author.id === currentUserId;
+          const isOwn = !!note.author && note.author.id === currentUserId;
+          const authorName = note.author ? note.author.name || note.author.email : t('details.notesAi');
           return (
             <div
               key={note.id}
@@ -136,11 +142,12 @@ export default function InternalNotes({ conversationId }: InternalNotesProps) {
               <div className="flex items-start justify-between gap-2">
                 <div className="flex min-w-0 flex-1 items-center gap-2">
                   <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber-400 text-xs font-bold text-white">
-                    {(note.author.name || note.author.email).charAt(0).toUpperCase()}
+                    {note.author ? authorName.charAt(0).toUpperCase() : <Bot className="h-3.5 w-3.5" aria-hidden="true" />}
                   </div>
                   <span className="truncate text-xs font-semibold text-amber-800 dark:text-amber-300">
-                    {note.author.name || note.author.email}
+                    {authorName}
                   </span>
+                  {note.isPinned && <Pin className="h-3 w-3 shrink-0 text-amber-600 dark:text-amber-400" aria-label={t('details.notesPinned')} />}
                   <span dir="ltr" className="shrink-0 text-xs text-amber-600/70 dark:text-amber-400/50">
                     {new Date(note.createdAt).toLocaleString([], {
                       month: 'short',

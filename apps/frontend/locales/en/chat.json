@@ -228,7 +228,9 @@
     "copyNumber": "Copy number",
     "numberCopied": "Number copied",
     "headerBotEnableChat": "Enable bot for this conversation",
-    "headerBotDisableChat": "Disable bot for this conversation"
+    "headerBotDisableChat": "Disable bot for this conversation",
+    "notesAi": "AI agent",
+    "notesPinned": "Pinned"
   },
   "resolve": "Resolve",
   "reopen": "Reopen",

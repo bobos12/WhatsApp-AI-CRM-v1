@@ -240,7 +240,9 @@
     "copyNumber": "نسخ الرقم",
     "numberCopied": "تم نسخ الرقم",
     "headerBotEnableChat": "تفعيل البوت لهذه المحادثة",
-    "headerBotDisableChat": "إيقاف البوت لهذه المحادثة"
+    "headerBotDisableChat": "إيقاف البوت لهذه المحادثة",
+    "notesAi": "موظف الذكاء الاصطناعي",
+    "notesPinned": "مثبّتة"
   },
   "resolve": "حل",
   "reopen": "إعادة فتح",

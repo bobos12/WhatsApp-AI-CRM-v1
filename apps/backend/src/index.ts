@@ -18,7 +18,6 @@ import { startBroadcastScheduler } from './broadcasts/broadcast.scheduler';
 import { ensureFlowWorker } from './automations/flow-executor';
 import { startNoReplyDetector } from './automations/no-reply-detector';
 import { aiBotService } from './services/ai-bot.service';
-import { GroqBotProvider } from './services/groq-bot.provider';
 import { provisionDevSuperuser } from './auth/provision-superuser';
 import { provisionPlatformOwner } from './auth/provision-platform-owner';
 import { bootstrapDefaultTenant } from './tenants/provision-tenant.service';
@@ -355,7 +354,7 @@ server.listen(PORT, async () => {
     startIngestWorker();
     startAutomationWorker();
     startSheetsPoller();
-    aiBotService.register(new GroqBotProvider());
+    aiBotService.startRecovery();
     // Nothing to reconnect at boot: the Cloud API is stateless HTTP, so a
     // tenant is reachable the moment their credentials are stored. The old
     // socket pool that had to be re-established here is gone.

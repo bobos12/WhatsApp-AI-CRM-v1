@@ -225,6 +225,7 @@ export async function processIncomingMessage(
 
   let createdMessageId: string | null = null;
   let createdConversationId: string | undefined;
+  let botScheduled = false;
 
   try {
     // ── Dedup ────────────────────────────────────────────────────────────────
@@ -343,11 +344,8 @@ export async function processIncomingMessage(
 
     // Debounced: a burst of rapid messages produces one reply, after the
     // customer stops typing.
-    aiBotService.scheduleInboundReply(conversation.id, text, {
-      phone: normalized.phone,
-      sessionId,
-      teamId,
-    });
+    botScheduled = true;
+    await aiBotService.scheduleInboundReply(conversation.id, text, { phone: normalized.phone, teamId });
 
     scheduleQualification(contact.id);
 
@@ -373,6 +371,12 @@ export async function processIncomingMessage(
       messageId: createdMessageId,
       error: message,
     });
+
+    // The message is saved, so Meta's retry is dropped as a duplicate: this is the
+    // customer's only chance of an answer.
+    if (createdMessageId && createdConversationId && !botScheduled) {
+      await aiBotService.scheduleInboundReply(createdConversationId, normalized.content, { phone: normalized.phone, teamId: null });
+    }
 
     if (createdMessageId) {
       await prisma.message

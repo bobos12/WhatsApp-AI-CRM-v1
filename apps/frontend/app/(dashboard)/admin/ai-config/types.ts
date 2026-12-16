@@ -112,6 +112,15 @@ export interface AiConfig {
     };
     customTriggers: string[];
     transferMessage: string;
+    teamHoursEnabled: boolean;
+    teamHoursStart: string;
+    teamHoursEnd: string;
+    /** 0 = Sunday. */
+    teamDays: number[];
+    offHoursTransferMessage: string;
+    /** 'auto' (least busy), 'none', or a user id. */
+    assignTo: string;
+    resumeOnHumanReply: boolean;
   };
   memory: {
     contextLength: number;
@@ -119,6 +128,8 @@ export interface AiConfig {
     rememberOrders: boolean;
     rememberPreferences: boolean;
     persistent: boolean;
+    /** A silence this long starts a new session. 0 = never. */
+    sessionGapHours: number;
   };
   gating: {
     businessHoursEnabled: boolean;
@@ -131,6 +142,7 @@ export interface AiConfig {
     typingDelayMs: number;
     fallbackMessage: string;
     pauseDurationHours: number;
+    timezone: string;
   };
   targeting: {
     mode: TargetingMode;

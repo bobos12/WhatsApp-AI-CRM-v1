@@ -29,6 +29,10 @@ export interface ChatbotSettings {
   /** Gemini (Google AI Studio) key — held alongside the Groq key so the
    *  multi-provider router can use both free buckets simultaneously. */
   geminiApiKey: string;
+  /** Customer bot's main model. '' = newest Gemini Flash. */
+  botPrimaryModel: string;
+  /** Models allowed to answer customers when the main one is down, in order. null = automatic (strong models only). */
+  botFallbackModels: string[] | null;
   temperature: number;
   maxTokens: number;
   systemPrompt: string;
@@ -179,6 +183,8 @@ const DEFAULTS: ChatbotSettings = {
   model: 'llama-3.3-70b-versatile',
   apiKey: '',
   geminiApiKey: '',
+  botPrimaryModel: '',
+  botFallbackModels: null,
   temperature: 0.7,
   maxTokens: 300,
   systemPrompt: DEFAULT_CUSTOMER_SYSTEM_PROMPT,
@@ -210,6 +216,8 @@ const DEFAULTS: ChatbotSettings = {
 
 class ChatbotSettingsService {
   private cache: ChatbotSettings | null = null;
+  /** True once the saved row was read (or confirmed absent). Until then nothing may be written over it. */
+  private loaded = false;
 
   /**
    * Async init — call once at server startup before serving traffic.
@@ -225,6 +233,7 @@ class ChatbotSettingsService {
       });
       if (row) {
         this.cache = { ...DEFAULTS, ...(row.value as Partial<ChatbotSettings>) };
+        this.loaded = true;
         return;
       }
 
@@ -235,6 +244,7 @@ class ChatbotSettingsService {
           const migrated = { ...DEFAULTS, ...raw };
           await this.saveToDb(migrated);
           this.cache = migrated;
+          this.loaded = true;
           logger.info('chatbot_settings.migrated_from_file');
           return;
         } catch (migrateErr) {
@@ -250,6 +260,7 @@ class ChatbotSettingsService {
       };
       await this.saveToDb(fresh);
       this.cache = fresh;
+      this.loaded = true;
     } catch (err) {
       logger.warn('chatbot_settings.init_failed_using_defaults', { error: String(err) });
       this.cache = { ...DEFAULTS, apiKey: process.env.GROQ_API_KEY || '' };
@@ -262,17 +273,17 @@ class ChatbotSettingsService {
   }
 
   async update(partial: Partial<ChatbotSettings>): Promise<ChatbotSettings> {
+    // The database was unreachable at boot: read the saved row before merging, or
+    // this save would replace it (API keys included) with defaults.
+    if (!this.loaded) await this.init();
+    if (!this.loaded) throw new Error('Settings could not be read, so nothing was saved. Try again.');
     const prev = this.get();
     const next = { ...prev, ...partial };
+    await this.saveToDb(next); // throws → the UI shows the save failed
     this.cache = next;
     // Rate limits belong to the key, so a new key starts fresh.
     if (next.geminiApiKey !== prev.geminiApiKey) resetGeminiLimits();
     if (next.apiKey !== prev.apiKey) resetGroqLimits();
-    try {
-      await this.saveToDb(next);
-    } catch (err) {
-      logger.error('chatbot_settings.write_error', { error: String(err) });
-    }
     logger.info('chatbot_settings.updated');
     return next;
   }

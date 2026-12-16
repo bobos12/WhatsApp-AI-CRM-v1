@@ -11,7 +11,7 @@ import { emitToUser } from '../../realtime/socket';
 import { prepareOutboundAudio } from '../../lib/voice-note';
 import { uploadFile } from '../../lib/storage';
 import { logger } from '../../lib/logger';
-import { authMiddleware, checkPermission } from '../../auth/auth.middleware';
+import { authMiddleware, checkPermission, requireAdmin } from '../../auth/auth.middleware';
 import { getOrCreateConversationByPhone } from '../../conversations/conversation-resolver';
 import interactiveMessageService from '../../services/interactive-message.service';
 
@@ -311,14 +311,17 @@ router.put('/:id/bot', async (req, res) => {
       botOverride = body.botEnabled ? true : null;
     }
 
+    // Turning the bot on by hand ends any handoff.
+    if (botOverride === true) {
+      const { aiBotService } = await import('../../services/ai-bot.service');
+      await aiBotService.resumeBot(req.params.id);
+    }
     const conversation = await prisma.conversation.update({
       where: { id: req.params.id },
       data: {
         botOverride,
         // Keep the legacy column in sync for older readers.
         botEnabled: botOverride === true,
-        // Clear any human-handoff pause when forcing the bot ON.
-        ...(botOverride === true ? { botPausedUntil: null } : {}),
       },
       select: { id: true, botOverride: true, botEnabled: true, botPausedUntil: true },
     });
@@ -370,32 +373,12 @@ router.post('/:id/bot/simulate', async (req, res) => {
       message: { ...inbound, sequenceNumber: Number(inbound.sequenceNumber), reactions: [] },
     }, conv.teamId ?? null);
 
-    // Generate bot reply
-    const provider = (aiBotService as any).defaultProvider();
-    if (!provider) return res.json({ reply: null });
+    // The live path, minus the on/off switches: this button exists to try the bot.
+    const turn = await aiBotService.answer(conv.id, { phone, teamId: conv.teamId }, { force: true });
+    const reply = turn.text;
+    if (!reply) return res.json({ reply: null, reason: turn.reason });
 
-    const recentMessages = await prisma.message.findMany({
-      where: { conversationId: conv.id },
-      orderBy: { timestamp: 'desc' },
-      take: 10,
-      select: { fromMe: true, body: true },
-    });
-
-    const reply = await provider.generateReply({
-      conversationId: conv.id,
-      phone,
-      teamId: conv.teamId,
-      inboundText: message.trim(),
-      recentMessages: recentMessages.reverse(),
-    });
-
-    if (!reply) return res.json({ reply: null });
-
-    // Try to send via WhatsApp (real delivery); fall back to DB-only if WA is offline
-    try {
-      const { providerManager } = await import('../../providers/manager');
-      await providerManager.sendMessage({ phone, text: reply, conversationId: conv.id });
-    } catch {
+    if (!turn.sent) {
       // WhatsApp not connected — persist locally so the reply still shows in chat
       const botMsg = await prisma.message.create({
         data: {
@@ -425,35 +408,16 @@ router.post('/:id/bot/simulate', async (req, res) => {
   }
 });
 
-// ── AI Bot test — reply to a message without sending to WhatsApp ──────────────
-router.post('/:id/bot/test', async (req, res) => {
+// ── AI Bot log — which model wrote each bot message (managers only) ───────────
+router.get('/:id/bot/log', requireAdmin, async (req, res) => {
   try {
-    const { message } = req.body;
-    if (!message?.trim()) return res.status(400).json({ error: 'message is required' });
     const { prisma } = await import('../../lib/prisma');
-    const { aiBotService } = await import('../../services/ai-bot.service');
-    const conv = await prisma.conversation.findUnique({
-      where: { id: req.params.id },
-      select: { id: true, teamId: true },
-    });
-    if (!conv) return res.status(404).json({ error: 'Conversation not found' });
-    const recentMessages = await prisma.message.findMany({
+    const rows = await prisma.botReplyLog.findMany({
       where: { conversationId: req.params.id },
-      orderBy: { timestamp: 'desc' },
-      take: 10,
-      select: { fromMe: true, body: true },
+      orderBy: { createdAt: 'desc' },
+      take: 200,
     });
-    // Call provider directly without sending to WhatsApp
-    const provider = (aiBotService as any).defaultProvider();
-    if (!provider) return res.status(503).json({ error: 'No AI provider registered' });
-    const reply = await provider.generateReply({
-      conversationId: conv.id,
-      phone: '',
-      teamId: conv.teamId,
-      inboundText: message.trim(),
-      recentMessages: recentMessages.reverse(),
-    });
-    res.json({ reply: reply || '' });
+    res.json(rows);
   } catch (error) {
     res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
   }
@@ -463,9 +427,10 @@ router.post('/:id/bot/test', async (req, res) => {
 router.put('/:id/bot/resume', async (req, res) => {
   try {
     const { prisma } = await import('../../lib/prisma');
-    const conversation = await prisma.conversation.update({
+    const { aiBotService } = await import('../../services/ai-bot.service');
+    await aiBotService.resumeBot(req.params.id);
+    const conversation = await prisma.conversation.findUnique({
       where: { id: req.params.id },
-      data: { botPausedUntil: null },
       select: { id: true, botEnabled: true, botPausedUntil: true },
     });
     res.json(conversation);

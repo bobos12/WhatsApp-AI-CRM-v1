@@ -12,8 +12,9 @@ import { AI_CONFIG_TEMPLATES } from '../../services/ai-config-templates';
 import { callChatModel } from '../../lib/chat-model';
 import { getModelStatus } from '../../lib/groq-fallback';
 import { getGeminiStatus } from '../../lib/gemini-provider';
-import { routeChat, routerChains, routerGeminiModels } from '../../services/model-router';
-import { runBotTurn } from '../../services/bot-turn';
+import { getGeminiFamilies } from '../../lib/gemini-models';
+import { botModelOptions, routeChat, routerChains, routerGeminiModels } from '../../services/model-router';
+import { decideBotReply } from '../../services/bot-turn';
 import { logger } from '../../lib/logger';
 
 const router = Router();
@@ -41,6 +42,8 @@ router.get('/settings', authMiddleware, (_req: Request, res: Response) => {
 // ── GET /api/chatbot/status — at-a-glance health for the unified AI page ───────
 router.get('/status', authMiddleware, async (_req: Request, res: Response) => {
   const s = chatbotSettingsService.get();
+  // Ask Google once per boot which models the key offers, or the page would list only the built-in few.
+  await getGeminiFamilies(chatbotSettingsService.get().geminiApiKey || process.env.GEMINI_API_KEY || '');
   const aiConfig = await aiConfigService.load();
   // Customer-bot state now lives entirely on the unified AiConfig.
   const botModel = aiConfig.general.model || s.model;
@@ -63,6 +66,8 @@ router.get('/status', authMiddleware, async (_req: Request, res: Response) => {
       : [],
     // Which model each feature uses, in fallback order (single source: the router).
     routing: routerChains(),
+    // What the admin can choose from for the customer bot.
+    botModels: botModelOptions(),
   });
 });
 
@@ -97,8 +102,20 @@ router.put('/settings', requireAdmin, async (req: Request, res: Response) => {
   if (body.geminiApiKey?.startsWith('****')) body.geminiApiKey = current.geminiApiKey;
   if (body.crmAssistantApiKey?.startsWith('****')) body.crmAssistantApiKey = current.crmAssistantApiKey;
 
-  const updated = await chatbotSettingsService.update(body);
-  res.json(safeSettings(updated));
+  const isModel = (m: unknown): m is string => typeof m === 'string' && /^[\w.\-/]{1,80}$/.test(m);
+  if (body.botPrimaryModel !== undefined && body.botPrimaryModel !== '' && !isModel(body.botPrimaryModel)) {
+    return res.status(400).json({ error: 'Invalid model' });
+  }
+  if (body.botFallbackModels != null && !(Array.isArray(body.botFallbackModels) && body.botFallbackModels.length <= 8 && body.botFallbackModels.every(isModel))) {
+    return res.status(400).json({ error: 'Invalid fallback models' });
+  }
+
+  try {
+    res.json(safeSettings(await chatbotSettingsService.update(body)));
+  } catch (err) {
+    logger.error('chatbot.settings_save_error', { error: String(err) });
+    res.status(500).json({ error: 'Failed to save AI settings' });
+  }
 });
 
 // ── POST /api/chatbot/chat (CRM assistant) ────────────────────────────────────
@@ -209,10 +226,12 @@ router.post('/ai-config/preview', authMiddleware, (req: Request, res: Response) 
 // Sends a test message against a posted (unsaved) config so admins can compare
 // configurations without saving. Uses the customer bot's provider + API key.
 router.post('/ai-config/playground', requireAdmin, async (req: Request, res: Response) => {
-  const { config, message, history = [] } = req.body as {
+  const { config, message, history = [], handedOff } = req.body as {
     config?: Partial<AiConfig>;
     message?: string;
     history?: Array<{ role: 'user' | 'assistant'; content: string }>;
+    /** This test chat already reached a handoff, so the bot is paused in it. */
+    handedOff?: boolean;
   };
 
   if (!message?.trim()) return res.status(400).json({ error: 'message is required' });
@@ -223,20 +242,27 @@ router.post('/ai-config/playground', requireAdmin, async (req: Request, res: Res
     return res.status(503).json({ error: 'No API key configured. Set a Groq or Gemini key in AI settings.' });
   }
 
-  const safeHistory = (Array.isArray(history) ? history : []).slice(-12);
+  const all = Array.isArray(history) ? history : [];
 
-  // Exactly the live WhatsApp logic (welcome, salam, language, model routing).
-  const { text, provider, model, systemPrompt } = await runBotTurn({
+  // Exactly the live WhatsApp decision: same checks, handoff, prompt and models.
+  const d = await decideBotReply({
     cfg,
-    history: safeHistory,
+    history: all.slice(-(cfg.memory.contextLength || 10)),
     inboundText: message,
-    isFirstReply: !safeHistory.some((m) => m.role === 'assistant'),
+    isFirstReply: !all.some((m) => m.role === 'assistant'),
+    isFirstInbound: all.length === 0,
+    paused: Boolean(handedOff),
   });
-  if (text) return res.json({ reply: text, provider, model, systemPrompt, estimatedTokens: estimateTokens(systemPrompt) });
-  // Same outcome a customer gets on the live path: the fallback message, or silence.
-  const fallback = cfg.gating.fallbackMessage?.trim();
-  if (fallback) return res.json({ reply: fallback, fallback: true, systemPrompt });
-  res.json({ reply: null, silent: true, systemPrompt });
+  res.json({
+    reply: d.text,
+    silent: d.action === 'silent',
+    handoff: d.action === 'handoff',
+    reason: d.reason,
+    provider: d.route?.provider,
+    model: d.route?.model,
+    systemPrompt: d.systemPrompt,
+    estimatedTokens: d.systemPrompt ? estimateTokens(d.systemPrompt) : undefined,
+  });
 });
 
 // ── GET /api/chatbot/ai-config/templates ──────────────────────────────────────

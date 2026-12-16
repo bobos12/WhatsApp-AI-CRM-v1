@@ -326,6 +326,7 @@ export class ConversationsService {
     if (!conversation) return null;
     await prisma.$transaction(async (tx) => {
       await tx.internalNote.deleteMany({ where: { conversationId: id } });
+      await tx.botReplyLog.deleteMany({ where: { conversationId: id } });
       await tx.message.deleteMany({ where: { conversationId: id } });
       await tx.notification.deleteMany({ where: { conversationId: id } });
       await tx.conversation.delete({ where: { id } });
@@ -345,6 +346,7 @@ export class ConversationsService {
     const foundIds = found.map((c) => c.id);
     await prisma.$transaction(async (tx) => {
       await tx.internalNote.deleteMany({ where: { conversationId: { in: foundIds } } });
+      await tx.botReplyLog.deleteMany({ where: { conversationId: { in: foundIds } } });
       await tx.message.deleteMany({ where: { conversationId: { in: foundIds } } });
       await tx.notification.deleteMany({ where: { conversationId: { in: foundIds } } });
       await tx.conversation.deleteMany({ where: { id: { in: foundIds } } });

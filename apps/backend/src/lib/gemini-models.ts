@@ -3,6 +3,7 @@
 // every few months → 404s), we ask the API which models this key can use and
 // pick the newest STABLE one per family. New releases are adopted automatically.
 //
+//   pro         → newest  gemini-X-pro          (strong; usually needs a paid key)
 //   flash       → newest  gemini-X-flash        (best quality, small free quota)
 //   flash-lite  → newest  gemini-X-flash-lite   (good quality, ~500/day free)
 //   gemma       → newest  gemma-N-*-it, largest sizes first (huge free quota)
@@ -13,10 +14,11 @@
 
 import { logger } from './logger';
 
-export interface GeminiFamilies { flash: string[]; flashLite: string[]; gemma: string[] }
+export interface GeminiFamilies { pro: string[]; flash: string[]; flashLite: string[]; gemma: string[] }
 
 // Used until the first discovery succeeds (or if the list call fails).
 const FALLBACK: GeminiFamilies = {
+  pro: [],
   flash: ['gemini-3.8-flash'],
   flashLite: ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'],
   gemma: ['gemma-4-31b-it', 'gemma-4-26b-a4b-it'],
@@ -46,7 +48,8 @@ export function pickFamilies(ids: string[]): GeminiFamilies {
     .map((x) => x.id);
 
   return {
-    flash: byVersion(/^gemini-(\d+(?:\.\d+)?)-flash$/).slice(0, 1),
+    pro: byVersion(/^gemini-(\d+(?:\.\d+)?)-pro$/).slice(0, 2),
+    flash: byVersion(/^gemini-(\d+(?:\.\d+)?)-flash$/).slice(0, 3),
     flashLite: byVersion(/^gemini-(\d+(?:\.\d+)?)-flash-lite$/).slice(0, 2),
     gemma: gemma.slice(0, 2),
   };
@@ -62,6 +65,7 @@ async function refresh(apiKey: string): Promise<void> {
       .map((m) => m.name.replace(/^models\//, ''));
     const found = pickFamilies(ids);
     const families: GeminiFamilies = {
+      pro: found.pro,
       flash: found.flash.length ? found.flash : FALLBACK.flash,
       flashLite: found.flashLite.length ? found.flashLite : FALLBACK.flashLite,
       gemma: found.gemma.length ? found.gemma : FALLBACK.gemma,

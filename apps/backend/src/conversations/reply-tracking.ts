@@ -27,6 +27,14 @@ async function track(conversationId: string, data: Prisma.ConversationUpdateInpu
 }
 
 export const markBotReplied = (conversationId: string) => track(conversationId, { botReplyCount: { increment: 1 }, botReviewedAt: null });
-export const markHumanReplied = (conversationId: string) => track(conversationId, { lastHumanReplyAt: new Date() });
+export async function markHumanReplied(conversationId: string): Promise<void> {
+  await track(conversationId, { lastHumanReplyAt: new Date() });
+  try {
+    const { aiBotService } = await import('../services/ai-bot.service');
+    await aiBotService.onHumanReply(conversationId);
+  } catch (err) {
+    logger.warn('conversation.handoff_release_failed', { conversationId, error: String(err) });
+  }
+}
 /** A team member checked the bot's replies. Throws if it could not be saved. */
 export const markBotReviewed = (conversationId: string) => update(conversationId, { botReviewedAt: new Date() });

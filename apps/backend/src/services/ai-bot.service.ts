@@ -1,65 +1,39 @@
 import { prisma } from '../lib/prisma';
 import { logger } from '../lib/logger';
+import { runWithTenant, runAsPlatform } from '../lib/tenant-context';
+import { emitRealtime } from '../realtime/socket';
 import { aiConfigService, type AiConfig } from './ai-config.service';
-import { notificationsService } from '../notifications/notifications.service';
 import { markBotReplied } from '../conversations/reply-tracking';
+import { readBatch, recentMessages, selectTurn, toHistory, transcribeVoiceNotes } from './bot-context';
+import { decideBotReply, type BotDecision } from './bot-turn';
+import { leadInfoText, prepareForHuman, removeNeedsHumanTag } from './handoff.service';
 
-// ── Public interfaces ────────────────────────────────────────────────────────
-
-export interface ConversationContext {
-  conversationId: string;
-  phone: string;
-  teamId: string | null;
-  inboundText: string;
-  recentMessages: Array<{ fromMe: boolean; body: string }>;
-  /** Customer display name, used to resolve {{customer_name}} in prompts. */
-  contactName?: string;
-  /** Customer locale hint, if known. */
-  locale?: string;
-  /** True when this is the customer's first inbound message (drives the welcome). */
-  isFirstMessage?: boolean;
-  /** Goal an automation set for this chat; added under the bot's rules. */
-  goal?: string;
-}
-
-// ── Human-handoff keyword map (English + common Arabic terms) ────────────────
-const HANDOFF_KEYWORDS: Record<string, string[]> = {
-  complaint: ['complaint', 'complain', 'شكوى', 'اشتكي', 'أشتكي'],
-  refund: ['refund', 'money back', 'استرداد', 'استرجاع', 'ارجاع المبلغ'],
-  manager: ['manager', 'supervisor', 'مدير', 'المسؤول', 'مسؤول'],
-  humanAgent: ['human', 'agent', 'real person', 'representative', 'موظف', 'شخص حقيقي', 'خدمة العملاء'],
-  technicalSupport: ['technical support', 'tech support', 'not working', 'broken', 'دعم فني', 'مشكلة تقنية', 'لا يعمل'],
-};
-
-export interface AiBotProvider {
-  /** Unique provider name, e.g. "openai", "anthropic", "webhook". */
-  readonly name: string;
-  /**
-   * Generate a reply for an inbound message.
-   * Return `null` to skip sending (e.g. confidence too low, off-topic).
-   */
-  generateReply(ctx: ConversationContext): Promise<string | null>;
-}
-
-// ── Default pause duration: 8 hours ────────────────────────────────────────
-const DEFAULT_PAUSE_MS = 8 * 60 * 60 * 1000;
+// The live WhatsApp side of the customer bot: when to answer, sending, handoff
+// state and logging. WHAT to answer is decided in bot-turn.ts, shared with the
+// test panel.
 
 // ── Burst window: how long to wait after the customer's LAST message before
 //    the bot answers. Customers usually send a single question across several
 //    quick messages, so a real agent waits until they've clearly finished, then
 //    replies once covering everything. Configurable via gating.batchWindowSeconds.
-const DEFAULT_BATCH_WINDOW_MS = 8_000;
 const MIN_BATCH_WINDOW_MS = 1_000;
 const MAX_BATCH_WINDOW_MS = 30_000;
 // Extra grace added when the last message looks unfinished (no sentence-ending
 // punctuation) — a strong hint the customer is still mid-thought.
 const UNFINISHED_GRACE_MS = 4_000;
 
+/** A pending reply this old has lost its in-memory timer: longer than any wait plus a reply. */
+const STALE_PENDING_MS = 150_000;
+/** Past this, answering out of the blue is worse than leaving it to the team. */
+const TOO_LATE_MS = 60 * 60_000;
+const SWEEP_EVERY_MS = 60_000;
+
+interface InboundCtx { phone: string; teamId: string | null }
+
 /** Per-conversation state for coalescing a burst of messages into one reply. */
 interface InboundState {
   timer: NodeJS.Timeout | null;
-  ctx: { phone: string; sessionId: string; teamId: string | null };
-  /** Text of the most recent inbound message (used for handoff/provider input). */
+  ctx: InboundCtx;
   latestText: string;
   /** True while a reply is being generated/sent for this conversation. */
   generating: boolean;
@@ -67,18 +41,22 @@ interface InboundState {
   pending: boolean;
 }
 
-// ── Service ──────────────────────────────────────────────────────────────────
+interface LogExtra {
+  provider?: string;
+  model?: string;
+  finishReason?: string | null;
+  usedFallback?: boolean;
+  latencyMs?: number;
+  retries?: number;
+}
+
+export type BotGate = { active: true } | { active: false; reason: string };
+
+export interface TurnOutcome { action: BotDecision['action']; text: string | null; reason: string; sent: boolean }
 
 class AiBotService {
-  private readonly providers = new Map<string, AiBotProvider>();
   // Per-conversation burst-coalescing state (debounce timer + in-flight guard).
   private readonly inbound = new Map<string, InboundState>();
-
-  /** Register an AI provider. The first registered provider is used by default. */
-  register(provider: AiBotProvider): void {
-    this.providers.set(provider.name, provider);
-    logger.info('ai_bot.provider_registered', { name: provider.name });
-  }
 
   /**
    * Debounced entry point for inbound messages. Like a human agent, the bot
@@ -86,19 +64,11 @@ class AiBotService {
    * a burst of consecutive messages (one question split across several bubbles)
    * gets ONE complete reply covering everything — not a reply per message.
    *
-   * Each new message resets the quiet-period timer. The wait is configurable
-   * (gating.batchWindowSeconds, default 8s) and is extended a little when the
-   * last message looks unfinished. If the customer keeps typing while a reply is
-   * already being generated, that reply is NOT interrupted; the new messages are
-   * folded into a fresh cycle afterwards so they still get answered — once.
+   * Each new message resets the quiet-period timer. If the customer keeps typing
+   * while a reply is already being generated, that reply is NOT interrupted; the
+   * new messages get their own turn afterwards.
    */
-  scheduleInboundReply(
-    conversationId: string,
-    inboundText: string,
-    ctx: { phone: string; sessionId: string; teamId: string | null },
-  ): void {
-    if (!inboundText?.trim()) return;
-
+  async scheduleInboundReply(conversationId: string, inboundText: string, ctx: InboundCtx): Promise<void> {
     let st = this.inbound.get(conversationId);
     if (!st) {
       st = { timer: null, ctx, latestText: inboundText, generating: false, pending: false };
@@ -106,16 +76,15 @@ class AiBotService {
     }
     st.ctx = ctx;
     st.latestText = inboundText;
-
-    // A reply is already being written — don't start a competing one. Mark the
-    // conversation dirty so the in-flight reply reschedules a follow-up pass.
     if (st.generating) {
       st.pending = true;
-      return;
+    } else {
+      if (st.timer) clearTimeout(st.timer);
+      st.timer = this.armFlushTimer(conversationId, inboundText);
     }
-
-    if (st.timer) clearTimeout(st.timer);
-    st.timer = this.armFlushTimer(conversationId, inboundText);
+    // The timer lives in memory; this is what lets the sweeper recover it after a restart.
+    await prisma.conversation.update({ where: { id: conversationId }, data: { botPendingAt: new Date() } })
+      .catch((err) => logger.warn('ai_bot.pending_mark_failed', { conversationId, error: String(err) }));
   }
 
   /** Create the quiet-period timer that flushes a conversation's pending reply. */
@@ -138,9 +107,7 @@ class AiBotService {
 
   /**
    * Fire the actual reply for a conversation once its quiet period elapses,
-   * guarding against overlapping generations. handleInboundMessage rebuilds the
-   * whole conversation context from the DB, so the single reply covers every
-   * message in the burst.
+   * guarding against overlapping generations.
    */
   private async flushInbound(conversationId: string): Promise<void> {
     const st = this.inbound.get(conversationId);
@@ -149,12 +116,12 @@ class AiBotService {
     if (st.generating) return; // safety: never run two generations at once
     st.generating = true;
     try {
-      await this.handleInboundMessage(conversationId, st.latestText, st.ctx);
+      await this.answer(conversationId, st.ctx);
     } catch (err) {
-      logger.warn('ai_bot.debounced_failed', {
-        conversationId,
-        error: err instanceof Error ? err.message : String(err),
-      });
+      const error = err instanceof Error ? err.message : String(err);
+      logger.error('ai_bot.turn_failed', { conversationId, error });
+      // botPendingAt is still set, so the sweeper tries this turn again.
+      await this.log(conversationId, { outcome: 'silent', reason: `error: ${error}`.slice(0, 300) });
     } finally {
       st.generating = false;
       if (st.pending) {
@@ -167,25 +134,57 @@ class AiBotService {
     }
   }
 
-  /** Returns the first registered provider, or undefined if none are registered. */
-  defaultProvider(): AiBotProvider | undefined {
-    return this.providers.values().next().value;
+  // ── Recovery ───────────────────────────────────────────────────────────────
+
+  /** Pick up customer messages whose timer was lost to a restart or a failed turn. */
+  startRecovery(): void {
+    const tick = () => void this.recoverPending().catch((err) => logger.warn('ai_bot.recovery_failed', { error: String(err) }));
+    tick();
+    setInterval(tick, SWEEP_EVERY_MS).unref();
   }
 
+  async recoverPending(now = new Date()): Promise<void> {
+    const stale = await runAsPlatform(async () => prisma.conversation.findMany({
+      where: { botPendingAt: { lt: new Date(now.getTime() - STALE_PENDING_MS) } },
+      select: { id: true, tenantId: true, teamId: true, botPendingAt: true, lastInboundAt: true, contact: { select: { phone: true } } },
+      take: 50,
+    }));
+    for (const c of stale) {
+      if (!c.tenantId || this.inbound.has(c.id)) continue;
+      await runWithTenant(c.tenantId, async () => {
+        const tooLate = !c.lastInboundAt || now.getTime() - c.lastInboundAt.getTime() > TOO_LATE_MS;
+        // Claiming by the exact old value means two processes never both answer.
+        const { count } = await prisma.conversation.updateMany({
+          where: { id: c.id, botPendingAt: c.botPendingAt },
+          data: { botPendingAt: tooLate ? null : now },
+        });
+        if (count === 0) return;
+        if (tooLate) {
+          logger.error('ai_bot.reply_missed', { conversationId: c.id });
+          await this.log(c.id, { outcome: 'silent', reason: 'missed: found too late to answer' });
+          return;
+        }
+        logger.warn('ai_bot.recovered', { conversationId: c.id });
+        this.inbound.set(c.id, { timer: null, ctx: { phone: c.contact.phone, teamId: c.teamId }, latestText: '', generating: false, pending: false });
+        await this.flushInbound(c.id);
+      });
+    }
+  }
+
+  // ── Gate ───────────────────────────────────────────────────────────────────
+
   /**
-   * Check whether the bot should handle inbound messages for this conversation.
+   * Whether the bot may answer in this conversation.
    *
    * Precedence (highest first):
-   *   1. Per-chat override (botOverride / legacy botEnabled) when targeting
-   *      respects it → forces the bot on or off for this one conversation.
-   *   2. Active pause (botPausedUntil) → never reply. This is now ONLY set by an
-   *      explicit customer-driven handoff (the bot handed the chat to a human),
-   *      NOT by a teammate simply replying (that auto-pause was removed).
-   *   3. Master switch off → never reply.
-   *   4. Targeting mode 'all' → reply.
-   *   5. Targeting mode 'rules' → reply only if the contact matches the rules.
+   *   1. Handed to a human (botPausedUntil) → silent, even when the chat is set
+   *      to always-on: otherwise the bot talks over the person it just promised.
+   *      Turning the bot on again by hand clears the pause.
+   *   2. Per-chat override, when targeting respects it → on or off for this chat.
+   *   3. Master switch off → silent.
+   *   4. Targeting: everyone, or only contacts matching the rules.
    */
-  async isBotActive(conversationId: string): Promise<boolean> {
+  async gate(conversationId: string): Promise<BotGate> {
     const conv = await prisma.conversation.findUnique({
       where: { id: conversationId },
       select: {
@@ -200,43 +199,27 @@ class AiBotService {
         },
       },
     });
-    if (!conv) return false;
+    if (!conv) return { active: false, reason: 'conversation_gone' };
+
+    if (conv.botPausedUntil) {
+      if (conv.botPausedUntil > new Date()) return { active: false, reason: 'handed_off' };
+      await this.resumeBot(conversationId);
+    }
 
     const cfg = await aiConfigService.load();
-
-    // (1) An explicit per-conversation override is STICKY: once a user sets a
-    // chat's bot to ON or OFF it stays exactly that way until they change it —
-    // it wins over the handoff pause AND the global master switch.
-    // botOverride is the tri-state source of truth (null = Auto, follow rules);
-    // legacy botEnabled=true maps to "force on".
     if (cfg.targeting.respectPerChatOverride) {
       const override = conv.botOverride ?? (conv.botEnabled ? true : null);
-      if (override === true) return true;
-      if (override === false) return false;
+      if (override === true) return { active: true };
+      if (override === false) return { active: false, reason: 'off_for_this_chat' };
     }
+    if (!cfg.enabled) return { active: false, reason: 'bot_off' };
+    if (cfg.targeting.mode === 'all') return { active: true };
 
-    // (2) Auto mode only: a customer-driven handoff pause suppresses the bot so
-    // the human who took over isn't talked over. Skipped above for explicit
-    // overrides. (A teammate simply replying no longer pauses the bot.)
-    if (conv.botPausedUntil) {
-      if (conv.botPausedUntil > new Date()) return false;
-      // Pause expired — clear it silently.
-      await prisma.conversation.update({
-        where: { id: conversationId },
-        data: { botPausedUntil: null },
-      }).catch(() => {});
-    }
-
-    // (3) Master switch.
-    if (!cfg.enabled) return false;
-
-    // (4) / (5) Audience targeting.
-    if (cfg.targeting.mode === 'all') return true;
-
-    return this.matchesTargeting(conversationId, cfg, {
+    const matches = await this.matchesTargeting(conversationId, cfg, {
       lifecycleStage: conv.contact?.lifecycleStage ?? null,
       tagNames: (conv.contact?.contactTags ?? []).map((ct) => ct.tag.name),
     });
+    return matches ? { active: true } : { active: false, reason: 'not_in_audience' };
   }
 
   /**
@@ -279,247 +262,157 @@ class AiBotService {
     return true;
   }
 
-  /**
-   * Pause the bot for this conversation.
-   * @param durationMs How long to pause. Defaults to the configured
-   *   gating.pauseDurationHours (falling back to 8 hours).
-   */
-  async pauseBot(conversationId: string, durationMs?: number): Promise<void> {
-    const ms = durationMs ?? ((await aiConfigService.load()).gating.pauseDurationHours || 8) * 60 * 60 * 1000;
-    await prisma.conversation.update({
-      where: { id: conversationId },
-      data: { botPausedUntil: new Date(Date.now() + ms) },
-    });
-    logger.info('ai_bot.paused', { conversationId, resumeAt: new Date(Date.now() + ms).toISOString() });
-  }
-
-  /**
-   * Manually resume the bot by clearing any active pause.
-   */
+  /** Let the bot answer again: clears the pause and the handoff it belonged to. */
   async resumeBot(conversationId: string): Promise<void> {
-    await prisma.conversation.update({
+    const conv = await prisma.conversation.update({
       where: { id: conversationId },
-      data: { botPausedUntil: null },
+      data: { botPausedUntil: null, handoffAt: null },
+      select: { teamId: true, contactId: true },
     });
+    emitRealtime('conversation:updated', { conversationId, botPausedUntil: null }, conv.teamId);
+    await removeNeedsHumanTag(conv.contactId).catch(() => {});
     logger.info('ai_bot.resumed', { conversationId });
   }
 
-  /**
-   * Make a handoff a REAL handoff: flag the conversation for a human, alert the
-   * right people, and give it an owner. Best-effort — never throws into the
-   * inbound flow (the customer has already been told a human is coming).
-   */
-  private async escalateToHuman(conversationId: string, ctx: { phone: string; teamId: string | null }): Promise<void> {
-    try {
-      const conv = await prisma.conversation.findUnique({
-        where: { id: conversationId },
-        select: { contactId: true, assignedTo: true, teamId: true, contact: { select: { name: true } } },
-      });
-      if (!conv) return;
-
-      // 1) Surface it: raise priority and mark unread so it jumps up the inbox.
-      await prisma.conversation
-        .update({ where: { id: conversationId }, data: { priority: 'HIGH', unreadCount: { increment: 1 } } })
-        .catch((err) => logger.warn('ai_bot.handoff_flag_failed', { error: String(err) }));
-
-      // 2) Alert a human. A handoff is "someone needs to grab this NOW", so we
-      //    notify the whole team (assignedTo: null) rather than a single agent —
-      //    this fires the popup + bell for everyone watching, not just one inbox.
-      if (conv.contactId) {
-        const who = conv.contact?.name || ctx.phone;
-        await notificationsService.create({
-          type: 'NEEDS_ATTENTION',
-          priority: 'HIGH',
-          titleEn: 'Customer requested a human',
-          titleAr: 'طلب العميل التحدث مع موظف',
-          bodyEn: `${who} asked to be transferred to a team member.`,
-          bodyAr: `طلب ${who} تحويله إلى أحد أعضاء الفريق.`,
-          contactId: conv.contactId,
-          conversationId,
-          teamId: conv.teamId ?? ctx.teamId,
-          assignedTo: null,
-        });
-      }
-
-      // 3) Give it an owner if it has none (no-op when already assigned or the
-      //    team has auto-assign off).
-      if (!conv.assignedTo) {
-        const { autoAssignConversation } = await import('../conversations/auto-assign.service');
-        await autoAssignConversation(conversationId).catch((err) => logger.warn('ai_bot.handoff_assign_failed', { error: String(err) }));
-      }
-    } catch (err) {
-      logger.warn('ai_bot.handoff_escalate_failed', { conversationId, error: err instanceof Error ? err.message : String(err) });
-    }
+  /** A team member replied from the CRM: the customer is no longer waiting for a human. */
+  async onHumanReply(conversationId: string): Promise<void> {
+    const conv = await prisma.conversation.findUnique({ where: { id: conversationId }, select: { handoffAt: true, contactId: true } });
+    if (!conv?.handoffAt) return;
+    if ((await aiConfigService.load()).handoff.resumeOnHumanReply) await this.resumeBot(conversationId);
+    else await removeNeedsHumanTag(conv.contactId);
   }
 
+  // ── Answering ──────────────────────────────────────────────────────────────
+
   /**
-   * Main inbound hook — called from inbound-workflow.ts after a message is persisted.
-   * Checks if the bot is active, then delegates to the registered provider.
-   * The provider reply is sent via sendMessage (imported lazily to avoid circular deps).
+   * Answer everything the customer sent since the bot last dealt with this chat.
+   * Every call ends in one BotReplyLog row: a reply, a handoff, or why not.
+   * `force` (the in-chat simulator) skips the on/off checks, nothing else.
    */
-  async handleInboundMessage(
-    conversationId: string,
-    inboundText: string,
-    ctx: { phone: string; sessionId: string; teamId: string | null },
-  ): Promise<void> {
-    if (!inboundText?.trim()) return;
+  async answer(conversationId: string, ctx: InboundCtx, opts: { force?: boolean } = {}): Promise<TurnOutcome> {
+    const startedAt = new Date();
+    const messages = await recentMessages(conversationId);
+    const newest = messages[messages.length - 1]?.seq ?? 0;
 
-    const provider = this.defaultProvider();
-    if (!provider) return;
+    const silent = async (reason: string, extra: LogExtra = {}): Promise<TurnOutcome> => {
+      await this.settle(conversationId, newest, startedAt);
+      await this.log(conversationId, { outcome: 'silent', reason, ...extra });
+      return { action: 'silent', text: null, reason, sent: false };
+    };
+    const blockedBy = async (): Promise<string | null> => {
+      const gate = await this.gate(conversationId);
+      if (gate.active || (opts.force && gate.reason !== 'handed_off')) return null;
+      return gate.reason;
+    };
 
-    const active = await this.isBotActive(conversationId);
-    if (!active) return;
+    const blocked = await blockedBy();
+    if (blocked) return silent(blocked);
 
-    // The unified AiConfig is the single source for gating + behavior. Provider
-    // + API key still come from chatbotSettings (shared credentials).
     const cfg = await aiConfigService.load();
-    const g = cfg.gating;
-
-    // ── Business hours ───────────────────────────────────────────────────────
-    if (g.businessHoursEnabled) {
-      const now = new Date();
-      const [startH = 9, startM = 0] = (g.businessHoursStart || '09:00').split(':').map(Number);
-      const [endH = 18, endM = 0]   = (g.businessHoursEnd   || '18:00').split(':').map(Number);
-      const nowMin   = now.getHours() * 60 + now.getMinutes();
-      const startMin = startH * 60 + startM;
-      const endMin   = endH   * 60 + endM;
-      if (nowMin < startMin || nowMin >= endMin) {
-        if (g.offHoursMessage?.trim()) {
-          const { providerManager } = await import('../providers/manager');
-          await providerManager.sendMessage({ phone: ctx.phone, text: g.offHoursMessage, conversationId });
-        }
-        logger.info('ai_bot.outside_business_hours', { conversationId });
-        return;
-      }
-    }
-
-    // ── Human handoff ────────────────────────────────────────────────────────
-    // Certain customer intents (complaint / refund / manager / human agent /
-    // technical support, plus any custom trigger words) stop the bot and hand
-    // the conversation to a human. Custom triggers also absorb what used to be
-    // the separate "escalation keywords" list.
-    if (cfg.handoff.enabled) {
-      const inboundLow = inboundText.toLowerCase();
-      const triggerWords: string[] = [];
-      for (const [trigger, words] of Object.entries(HANDOFF_KEYWORDS)) {
-        if ((cfg.handoff.triggers as unknown as Record<string, boolean>)[trigger]) {
-          triggerWords.push(...words);
-        }
-      }
-      for (const custom of cfg.handoff.customTriggers) {
-        if (custom.trim()) triggerWords.push(custom.trim().toLowerCase());
-      }
-      const matched = triggerWords.some((kw) => inboundLow.includes(kw.toLowerCase()));
-      if (matched) {
-        await this.pauseBot(conversationId);
-        await this.escalateToHuman(conversationId, ctx);
-
-        const transferMsg = cfg.handoff.transferMessage?.trim();
-        if (transferMsg) {
-          const { providerManager } = await import('../providers/manager');
-          await providerManager.sendMessage({ phone: ctx.phone, text: transferMsg, conversationId });
-        }
-        logger.info('ai_bot.handoff', { conversationId });
-        return;
-      }
-    }
-
-    // "First inbound" gates the ignore-first rule. The welcome instead keys off
-    // whether the bot has replied yet (no outbound message) — so a first-contact
-    // BURST of several messages still gets exactly one welcome, and debouncing
-    // never skips it.
-    const inboundCount = await prisma.message.count({
-      where: { conversationId, fromMe: false },
-    });
-    const isFirstInbound = inboundCount <= 1;
-    const outboundCount = await prisma.message.count({
-      where: { conversationId, fromMe: true },
-    });
-    const isFirstReply = outboundCount === 0;
-
-    // ── Ignore first message ─────────────────────────────────────────────────
-    if (g.ignoreFirstMessage && isFirstInbound) {
-      logger.info('ai_bot.skipped_first_message', { conversationId });
-      return;
-    }
-
-    // ── Rate limiting ────────────────────────────────────────────────────────
-    if (g.maxResponsesPerHour > 0) {
-      const oneHourAgo      = new Date(Date.now() - 60 * 60 * 1000);
-      const recentBotReplies = await prisma.message.count({
-        where: { conversationId, fromMe: true, timestamp: { gte: oneHourAgo } },
-      });
-      if (recentBotReplies >= g.maxResponsesPerHour) {
-        logger.info('ai_bot.rate_limited', { conversationId, recentBotReplies });
-        return;
-      }
-    }
-
-    // ── Build context window ─────────────────────────────────────────────────
-    const contextWindow = cfg.memory.contextLength || 10;
-    const recentMessages = await prisma.message.findMany({
-      where: { conversationId },
-      orderBy: { timestamp: 'desc' },
-      take: contextWindow,
-      select: { fromMe: true, body: true },
-    });
-
-    // Resolve the customer's name for {{customer_name}} substitution. Always
-    // fetched (it's cheap and the welcome may use it); only passed into the
-    // prompt when "remember name" is on.
-    const convForName = await prisma.conversation.findUnique({
+    const conv = await prisma.conversation.findUniqueOrThrow({
       where: { id: conversationId },
-      select: { botGoal: true, contact: { select: { name: true } } },
+      select: { botGoal: true, botHandledSeq: true, lastHumanReplyAt: true, contact: { select: { name: true, customFields: true } } },
     });
-    const contactName = convForName?.contact?.name ?? undefined;
+    const turn = selectTurn(messages, {
+      handledSeq: conv.botHandledSeq,
+      humanRepliedAt: conv.lastHumanReplyAt,
+      sessionGapHours: cfg.memory.sessionGapHours,
+      contextLength: cfg.memory.contextLength || 10,
+    });
+    if (turn.batch.length === 0) return silent('already_answered');
 
-    // ── Typing simulation delay ──────────────────────────────────────────────
-    if (g.typingDelayMs > 0) {
-      await new Promise<void>((r) => setTimeout(r, Math.min(g.typingDelayMs, 5000)));
+    const { inboundText, images, unheardVoice } = await readBatch(turn.batch);
+
+    const decision = await decideBotReply({
+      cfg,
+      history: toHistory(turn.history),
+      inboundText,
+      images,
+      unheardVoice,
+      isFirstReply: turn.isFirstReply,
+      isFirstInbound: cfg.gating.ignoreFirstMessage
+        ? (await prisma.message.count({ where: { conversationId, fromMe: false } })) <= 1
+        : false,
+      repliesLastHour: cfg.gating.maxResponsesPerHour > 0
+        ? await prisma.message.count({ where: { conversationId, fromMe: true, timestamp: { gte: new Date(Date.now() - 3_600_000) } } })
+        : 0,
+      customerName: cfg.memory.rememberName ? conv.contact?.name ?? undefined : undefined,
+      leadInfo: leadInfoText(conv.contact?.customFields, { includeName: cfg.memory.rememberName }),
+      goal: conv.botGoal ?? undefined,
+    });
+    const meta: LogExtra = {
+      provider: decision.route?.provider,
+      model: decision.route?.model,
+      finishReason: decision.route?.finishReason,
+      usedFallback: decision.route?.usedFallback,
+      latencyMs: decision.latencyMs,
+      retries: decision.retries,
+    };
+    if (decision.action === 'silent' || !decision.text) return silent(decision.reason, meta);
+
+    if (cfg.gating.typingDelayMs > 0) {
+      await new Promise<void>((r) => setTimeout(r, Math.min(cfg.gating.typingDelayMs, 5000)));
     }
 
-    // ── Generate reply ───────────────────────────────────────────────────────
-    let reply: string | null = null;
+    // The model took seconds. A person may have answered or switched the bot off meanwhile.
+    const blockedNow = await blockedBy();
+    if (blockedNow) return silent(blockedNow, meta);
+    const now = await prisma.conversation.findUnique({ where: { id: conversationId }, select: { lastHumanReplyAt: true } });
+    if (now?.lastHumanReplyAt && now.lastHumanReplyAt > startedAt) return silent('human_replied_first', meta);
+
+    const handoff = decision.action === 'handoff';
+    if (handoff && !(await this.claimHandoff(conversationId, cfg, ctx.teamId))) return silent('already_handed_off', meta);
+
+    // Settled before sending: if the process dies mid-send, the customer must not get the reply twice.
+    await this.settle(conversationId, newest, startedAt);
+
+    let messageExternalId: string | undefined;
+    let sendError = '';
     try {
-      reply = await provider.generateReply({
-        conversationId,
-        phone: ctx.phone,
-        teamId: ctx.teamId,
-        inboundText,
-        recentMessages: recentMessages.reverse(),
-        contactName: cfg.memory.rememberName ? contactName : undefined,
-        // First reply: the provider adds the welcome (see bot-turn.ts).
-        isFirstMessage: isFirstReply,
-        goal: convForName?.botGoal ?? undefined,
-      });
+      // Lazy import breaks the circular dep: ai-bot → sender → getOrCreate → ...
+      const { providerManager } = await import('../providers/manager');
+      messageExternalId = (await providerManager.sendMessage({ phone: ctx.phone, text: decision.text, conversationId })).messageId;
+      await markBotReplied(conversationId);
     } catch (err) {
-      logger.warn('ai_bot.provider_error', {
-        provider: provider.name,
-        conversationId,
-        error: err instanceof Error ? err.message : String(err),
-      });
-      if (g.fallbackMessage?.trim()) {
-        const { providerManager } = await import('../providers/manager');
-        await providerManager.sendMessage({ phone: ctx.phone, text: g.fallbackMessage, conversationId });
-        await markBotReplied(conversationId);
-      }
-      return;
+      sendError = err instanceof Error ? err.message : String(err);
+      logger.error('ai_bot.send_failed', { conversationId, error: sendError });
     }
+    await this.log(conversationId, {
+      ...meta,
+      outcome: sendError ? 'send_failed' : decision.action,
+      reason: (sendError ? `${decision.reason}; ${sendError}` : decision.reason).slice(0, 300),
+      messageExternalId,
+      handoff,
+    });
+    // Still hand over when the message failed to send: the customer needs the human even more.
+    if (handoff) await prepareForHuman(conversationId, cfg, decision.reason);
+    return { action: decision.action, text: decision.text, reason: decision.reason, sent: !sendError };
+  }
 
-    if (!reply) {
-      if (g.fallbackMessage?.trim()) {
-        const { providerManager } = await import('../providers/manager');
-        await providerManager.sendMessage({ phone: ctx.phone, text: g.fallbackMessage, conversationId });
-        await markBotReplied(conversationId);
-      }
-      return;
-    }
+  /** Start a handoff exactly once: whoever flips handoffAt from null sends the transfer message. */
+  private async claimHandoff(conversationId: string, cfg: AiConfig, teamId: string | null): Promise<boolean> {
+    const until = new Date(Date.now() + (cfg.gating.pauseDurationHours || 8) * 3_600_000);
+    const { count } = await prisma.conversation.updateMany({
+      where: { id: conversationId, handoffAt: null },
+      data: { handoffAt: new Date(), botPausedUntil: until },
+    });
+    if (count === 1) emitRealtime('conversation:updated', { conversationId, botPausedUntil: until.toISOString() }, teamId);
+    return count === 1;
+  }
 
-    // Lazy import breaks the circular dep: ai-bot → sender → getOrCreate → ...
-    const { providerManager } = await import('../providers/manager');
-    await providerManager.sendMessage({ phone: ctx.phone, text: reply, conversationId });
-    await markBotReplied(conversationId);
-    logger.info('ai_bot.replied', { conversationId, provider: provider.name });
+  /** Record that messages up to `seq` are dealt with. Anything that arrived since stays pending. */
+  private async settle(conversationId: string, seq: number, startedAt: Date): Promise<void> {
+    await prisma.conversation.updateMany({ where: { id: conversationId }, data: { botHandledSeq: seq } });
+    await prisma.conversation.updateMany({ where: { id: conversationId, botPendingAt: { lte: startedAt } }, data: { botPendingAt: null } });
+  }
+
+  private async log(
+    conversationId: string,
+    row: LogExtra & { outcome: string; reason: string; messageExternalId?: string; handoff?: boolean },
+  ): Promise<void> {
+    logger.info('ai_bot.turn', { conversationId, ...row });
+    await prisma.botReplyLog.create({ data: { conversationId, ...row } })
+      .catch((err) => logger.warn('ai_bot.log_failed', { conversationId, error: String(err) }));
   }
 }
 

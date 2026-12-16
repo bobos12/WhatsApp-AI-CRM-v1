@@ -18,3 +18,20 @@ export function stripThoughts(text: string | null | undefined): string {
     .replace(ORPHAN_CLOSE, '')
     .trim();
 }
+
+// Never something a business would write to its own customer, in any language.
+const REASONING = [
+  /\b(the|this) user('s)?\b/i,
+  /\bthe customer('s message)? (is asking|is greeting|asked|said|says|wants|greeted|wrote)\b/i,
+  /\bI (should|need to|must) (reply|respond|answer|greet|follow)\b/i,
+  /\b(my|the) (system prompt|instructions)\b/i,
+  /^\s*(\*+\s*)?(draft|constraints?|reasoning|persona|final answer)(\s*\d+)?\s*\**\s*:/im,
+];
+// Eight English words in a row are not a product name inside an Arabic reply.
+const ENGLISH_RUN = /(?:\b[A-Za-z][A-Za-z'’-]*\b[ ,;:]+){7,}[A-Za-z]+/;
+
+/** True when a reply reads like the model thinking out loud, untagged, instead of talking to the customer. */
+export function looksLikeReasoning(text: string, expectArabic: boolean): boolean {
+  const clean = text.replace(/https?:\/\/\S+/g, '');
+  return REASONING.some((re) => re.test(clean)) || (expectArabic && ENGLISH_RUN.test(clean));
+}

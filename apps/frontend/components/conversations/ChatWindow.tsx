@@ -75,6 +75,7 @@ import { useSession } from 'next-auth/react';
 import { useDirection } from '../../hooks/useDirection';
 import { useGlobalBot } from '../../hooks/useGlobalBot';
 import { isManager } from '../../lib/roles';
+import { modelLabel } from '../../lib/model-label';
 import { prepareUpload } from '../../lib/prepare-upload';
 
 /** Where a chat's last-seen state is kept between opens (lib/api-cache). */
@@ -82,6 +83,7 @@ const chatCacheKey = (id: string) => `chat:${id}`;
 
 interface Message {
   id: string;
+  externalId?: string;
   fromMe: boolean;
   senderType?: 'agent' | 'user' | string;
   direction?: 'INBOUND' | 'OUTBOUND';
@@ -507,6 +509,23 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
   // Global AI-bot master switch (synced live with the AI settings page).
   const { enabled: globalBotEnabled, saving: globalBotSaving, toggle: toggleGlobalBot } = useGlobalBot();
   const canToggleGlobalBot = isManager((session?.user as any)?.role);
+
+  // Which model wrote each bot message, by WhatsApp message id (managers only).
+  const [botModels, setBotModels] = useState<Record<string, string>>({});
+  const botReplyCount = conversation?.botReplyCount ?? 0;
+  useEffect(() => {
+    if (!conversationId || !canToggleGlobalBot || !botReplyCount) return;
+    let live = true;
+    // The log row is saved just after the message goes out.
+    const timer = setTimeout(() => {
+      api.get(`/api/conversations/${conversationId}/bot/log`)
+        .then((rows: Array<{ messageExternalId: string | null; model: string | null }>) => {
+          if (live && Array.isArray(rows)) setBotModels(Object.fromEntries(rows.flatMap((r) => (r.messageExternalId && r.model ? [[r.messageExternalId, r.model]] : []))));
+        })
+        .catch(() => { /* a missing label is not worth an error */ });
+    }, 800);
+    return () => { live = false; clearTimeout(timer); };
+  }, [conversationId, canToggleGlobalBot, botReplyCount]);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1567,7 +1586,7 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
 
   // ── AI control, shared by the header pill and the details panel ──────────
   const botOverride: boolean | null = conversation.botOverride ?? (conversation.botEnabled ? true : null);
-  const botPaused = botOverride === null && !!conversation.botPausedUntil && new Date(conversation.botPausedUntil) > new Date();
+  const botPaused = botOverride !== false && !!conversation.botPausedUntil && new Date(conversation.botPausedUntil) > new Date();
   const headerBot = (() => {
     if (globalBotEnabled === null) return null;
     if (canToggleGlobalBot) {
@@ -1874,6 +1893,9 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
                           selected={selectedMsgIds.has(msg.id)}
                           onToggleSelect={() => toggleMsgSelected(msg.id)}
                         />
+                        {msg.externalId && botModels[msg.externalId] && (
+                          <p dir="ltr" className={`px-2 pt-0.5 text-2xs text-ink-3 ${isRTL ? 'text-left' : 'text-right'}`}>{modelLabel(botModels[msg.externalId])}</p>
+                        )}
                       </div>
                     </div>
                   );

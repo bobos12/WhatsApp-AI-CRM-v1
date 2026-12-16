@@ -325,7 +325,7 @@ function handoffSection(cfg: AiConfig): string {
   } else if (cfg.safety.humanEscalation) {
     lines.push('If you cannot safely or accurately help, hand off to a human agent instead of guessing.');
   }
-  if (h.transferMessage?.trim()) lines.push(`When handing off, say: "${h.transferMessage.trim()}"`);
+  if (lines.length) lines.push('The system sends the customer the transfer message itself; never write it yourself.');
   if (lines.length === 0) return '';
   return `# Human Handoff\n${lines.join('\n')}`;
 }

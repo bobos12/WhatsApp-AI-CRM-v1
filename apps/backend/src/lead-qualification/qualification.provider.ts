@@ -14,7 +14,7 @@ function buildTranscript(ctx: QualificationContext): string {
 }
 
 /** Strip code fences / surrounding prose and extract the first JSON object. */
-function extractJson(raw: string): unknown {
+export function extractJson(raw: string): unknown {
   if (!raw) throw new Error('empty response');
   let text = raw.trim();
   // Remove ```json ... ``` or ``` ... ``` fences.

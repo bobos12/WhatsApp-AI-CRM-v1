@@ -21,6 +21,7 @@ const TENANT_SCOPED_MODELS = new Set<string>([
   'Message',
   'MessageReaction',
   'InternalNote',
+  'BotReplyLog',
   'AutomationRule',
   'AutomationFlow',
   'AutomationFlowExecution',

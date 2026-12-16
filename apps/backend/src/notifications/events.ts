@@ -168,7 +168,7 @@ export function notifyNoteAdded(args: { conversationId: string; noteId: string; 
     };
 
     const mentioned = mentionedUserIds(args.body, teammates);
-    const repliedTo = new Set(earlier.map((n) => n.authorId).filter((id) => !mentioned.has(id)));
+    const repliedTo = new Set(earlier.map((n) => n.authorId).filter((id): id is string => id !== null && !mentioned.has(id)));
     const owner = conv.assignedTo && !mentioned.has(conv.assignedTo) && !repliedTo.has(conv.assignedTo) ? conv.assignedTo : null;
 
     await Promise.all([

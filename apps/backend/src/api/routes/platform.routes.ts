@@ -224,6 +224,7 @@ router.delete('/tenants/:id', async (req, res) => {
     await prismaUnscoped.leadQualification.deleteMany({ where });
     await prismaUnscoped.notification.deleteMany({ where });
     await prismaUnscoped.internalNote.deleteMany({ where });
+    await prismaUnscoped.botReplyLog.deleteMany({ where });
     await prismaUnscoped.message.deleteMany({ where });
     await prismaUnscoped.task.deleteMany({ where });
     await prismaUnscoped.deal.deleteMany({ where });

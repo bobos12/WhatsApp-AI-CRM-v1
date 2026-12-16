@@ -142,6 +142,18 @@ export interface AiHandoffConfig {
   triggers: AiHandoffTriggers;
   customTriggers: string[];
   transferMessage: string;
+  /** When on, a handoff outside these hours tells the customer when the team is back. */
+  teamHoursEnabled: boolean;
+  teamHoursStart: string;
+  teamHoursEnd: string;
+  /** Working days, 0 = Sunday. */
+  teamDays: number[];
+  /** Optional wording; {{reply_time}} is the next opening. Blank = built-in text. */
+  offHoursTransferMessage: string;
+  /** 'auto' = least busy agent, 'none' = leave unassigned, otherwise a user id. */
+  assignTo: string;
+  /** Let the bot answer again once a team member has replied. */
+  resumeOnHumanReply: boolean;
 }
 
 export interface AiMemoryConfig {
@@ -150,6 +162,8 @@ export interface AiMemoryConfig {
   rememberOrders: boolean;
   rememberPreferences: boolean;
   persistent: boolean;
+  /** A customer silent for this long starts a new session. 0 = never. */
+  sessionGapHours: number;
 }
 
 export interface AiCustomVariable {
@@ -160,8 +174,8 @@ export interface AiCustomVariable {
 // ── Gating: WHEN the bot is allowed to answer ────────────────────────────────
 export interface AiGatingConfig {
   businessHoursEnabled: boolean;
-  businessHoursStart: string;     // "HH:MM" local server time
-  businessHoursEnd: string;       // "HH:MM" local server time
+  businessHoursStart: string;     // "HH:MM" in `timezone`
+  businessHoursEnd: string;       // "HH:MM" in `timezone`
   offHoursMessage: string;        // sent when a message arrives outside hours (blank = stay silent)
   maxResponsesPerHour: number;    // 0 = unlimited; rate-limit bot replies per conversation
   batchWindowSeconds: number;     // wait this long after the customer's last message before replying (groups a multi-message question into one answer)
@@ -169,6 +183,7 @@ export interface AiGatingConfig {
   typingDelayMs: number;          // ms to wait before sending (0-5000)
   fallbackMessage: string;        // sent when the AI returns null or errors (blank = stay silent)
   pauseDurationHours: number;     // how long a customer-driven handoff pause lasts
+  timezone: string;               // IANA zone for business and team hours
 }
 
 export type TargetingMode = 'all' | 'rules';
@@ -311,6 +326,13 @@ export const DEFAULT_AI_CONFIG: AiConfig = {
     },
     customTriggers: [],
     transferMessage: '',
+    teamHoursEnabled: false,
+    teamHoursStart: '09:00',
+    teamHoursEnd: '18:00',
+    teamDays: [0, 1, 2, 3, 4],
+    offHoursTransferMessage: '',
+    assignTo: 'auto',
+    resumeOnHumanReply: true,
   },
   memory: {
     contextLength: 6,
@@ -318,6 +340,7 @@ export const DEFAULT_AI_CONFIG: AiConfig = {
     rememberOrders: false,
     rememberPreferences: false,
     persistent: false,
+    sessionGapHours: 24,
   },
   gating: {
     businessHoursEnabled: false,
@@ -330,6 +353,7 @@ export const DEFAULT_AI_CONFIG: AiConfig = {
     typingDelayMs: 0,
     fallbackMessage: '',
     pauseDurationHours: 8,
+    timezone: 'Asia/Riyadh',
   },
   targeting: {
     mode: 'all',
@@ -402,7 +426,8 @@ class AiConfigService {
    */
   async init(): Promise<void> {
     try {
-      const rows = await runAsPlatform(() =>
+      // `async` matters: a Prisma query runs when awaited, which must happen inside the scope.
+      const rows = await runAsPlatform(async () =>
         prisma.setting.findMany({ where: { key: SETTING_KEY }, select: { tenantId: true, value: true } }),
       );
       for (const row of rows) {
@@ -420,10 +445,12 @@ class AiConfigService {
         const m = name.match(/^ai-config\.([a-zA-Z0-9_-]+)\.json$/);
         if (!m || this.cache.has(m[1])) continue;
         const tenantId = m[1];
-        const exists = await runAsPlatform(() => prisma.tenant.findUnique({ where: { id: tenantId }, select: { id: true } }));
+        const exists = await runAsPlatform(async () => prisma.tenant.findUnique({ where: { id: tenantId }, select: { id: true } }));
         if (!exists) continue;
         const cfg = mergeAiConfig(DEFAULT_AI_CONFIG, JSON.parse(fs.readFileSync(path.join(CONFIG_DIR, name), 'utf-8')));
-        await this.saveToDb(tenantId, cfg);
+        // Create only: a file must never replace settings saved in the database.
+        const created = await this.createIfMissing(tenantId, cfg);
+        if (!created) continue;
         this.cache.set(tenantId, cfg);
         logger.info('ai_config.imported_from_file', { tenantId });
       }
@@ -449,7 +476,7 @@ class AiConfigService {
     const key = this.key();
     const cached = this.cache.get(key);
     if (cached) return cached;
-    const row = await runAsPlatform(() =>
+    const row = await runAsPlatform(async () =>
       prisma.setting.findFirst({ where: { key: SETTING_KEY, tenantId: this.dbTenantId(key) }, select: { value: true } }),
     );
     if (!row) return DEFAULT_AI_CONFIG;
@@ -466,6 +493,16 @@ class AiConfigService {
     this.cache.set(key, next);
     logger.info('ai_config.updated', { key });
     return next;
+  }
+
+  private async createIfMissing(tenantId: string, cfg: AiConfig): Promise<boolean> {
+    return runAsPlatform(async () => {
+      const { count } = await prisma.setting.createMany({
+        data: [{ key: SETTING_KEY, tenantId, value: cfg as any }],
+        skipDuplicates: true,
+      });
+      return count === 1;
+    });
   }
 
   private async saveToDb(tenantId: string | null, cfg: AiConfig): Promise<void> {

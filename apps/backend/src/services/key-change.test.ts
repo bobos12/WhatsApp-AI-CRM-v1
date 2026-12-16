@@ -5,7 +5,7 @@ import { getModelStatus, groqChatWithFallback } from '../lib/groq-fallback';
 import { chatbotSettingsService } from './chatbot-settings.service';
 
 // No database in unit tests.
-(chatbotSettingsService as unknown as { saveToDb: () => Promise<void> }).saveToDb = async () => {};
+Object.assign(chatbotSettingsService as object, { loaded: true, saveToDb: async () => {} });
 
 const MODEL = 'gemini-3.8-flash';
 const GROQ = 'llama-3.1-8b-instant';
