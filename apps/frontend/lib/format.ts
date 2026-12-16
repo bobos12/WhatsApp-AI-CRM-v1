@@ -23,6 +23,15 @@ export function formatMoney(n: number, locale: string, compact = false): string 
   return `$${compact ? formatCompact(n, locale) : n.toLocaleString(locale)}`;
 }
 
+const dateFormats = new Map<string, Intl.DateTimeFormat>();
+/** A shared formatter: building one takes longer than formatting a whole list. */
+export function dateFormat(locale: string | undefined, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = `${locale ?? ''}|${JSON.stringify(options)}`;
+  let f = dateFormats.get(key);
+  if (!f) dateFormats.set(key, (f = new Intl.DateTimeFormat(locale, options)));
+  return f;
+}
+
 /**
  * WhatsApp-style timestamp for lists: time today, "Yesterday", weekday within
  * the week, then a short date.
@@ -32,10 +41,11 @@ export function formatListTime(input: string | number | Date, locale: string, ye
   const now = new Date();
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const t = d.getTime();
-  if (t >= startOfToday) return d.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
+  if (Number.isNaN(t)) return '';
+  if (t >= startOfToday) return dateFormat(locale, { hour: 'numeric', minute: '2-digit' }).format(d);
   if (t >= startOfToday - 86_400_000) return yesterday;
-  if (t >= startOfToday - 6 * 86_400_000) return d.toLocaleDateString(locale, { weekday: 'short' });
-  return d.toLocaleDateString(locale, { day: 'numeric', month: 'short' });
+  if (t >= startOfToday - 6 * 86_400_000) return dateFormat(locale, { weekday: 'short' }).format(d);
+  return dateFormat(locale, { day: 'numeric', month: 'short' }).format(d);
 }
 
 /** Compact elapsed time: "now", "4m", "2h", "3d". */

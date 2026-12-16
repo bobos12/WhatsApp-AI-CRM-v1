@@ -71,6 +71,8 @@ export default function SwipeRow({
   // Follow the controlled state (another row opened, an action ran, …).
   useEffect(() => {
     if (drag.current.mode === 'swipe') return;
+    // A closed row is already drawn closed: nothing to write when a list mounts.
+    if (!open && drag.current.reveal === 0) return;
     drag.current.armed = false;
     drag.current.reveal = open ? width : 0;
     paint(drag.current.reveal, true);
@@ -156,7 +158,7 @@ export default function SwipeRow({
       </div>
       <div
         ref={contentRef}
-        className="relative bg-surface will-change-transform"
+        className="relative isolate bg-surface"
         style={{ touchAction: 'pan-y' }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}

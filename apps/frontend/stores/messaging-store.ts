@@ -61,6 +61,9 @@ interface MessagingState {
   /** Seed from API response (initial page load). */
   seedConversations(list: ConversationSummary[]): void;
 
+  /** Rows another screen already fetched, for an inbox that has not loaded yet. Never replaces loaded rows. */
+  primeConversations(list: ConversationSummary[]): void;
+
   /** Seed messages for a specific conversation (from paginated fetch). */
   seedMessages(conversationId: string, messages: MessageDTO[]): void;
 
@@ -136,6 +139,15 @@ export const useMessagingStore = create<MessagingState>((set, get) => ({
     const convs = new Map<string, ConversationSummary>();
     for (const c of list) convs.set(c.id, c);
     set({ conversations: convs, conversationOrder: sortedConvOrder(convs) });
+  },
+
+  primeConversations(list) {
+    set(s => {
+      const convs = new Map(s.conversations);
+      for (const c of convs.values()) if ((c as { contact?: unknown }).contact) return s;
+      for (const c of list) convs.set(c.id, { ...c, ...convs.get(c.id) });
+      return { conversations: convs, conversationOrder: sortedConvOrder(convs) };
+    });
   },
 
   clearAllUnread() {

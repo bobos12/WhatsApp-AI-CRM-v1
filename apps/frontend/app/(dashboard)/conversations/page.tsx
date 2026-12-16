@@ -1,11 +1,12 @@
 'use client';
 
-import { Suspense, useCallback, useEffect, useState, useRef } from 'react';
+import { Suspense, startTransition, useCallback, useEffect, useState, useRef } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import ConversationList from '../../../components/conversations/ConversationList';
 import ChatWindow from '../../../components/conversations/ChatWindow';
 import { api } from '../../../lib/api';
 import { useTranslation } from 'react-i18next';
+import { usePhone } from '../../../components/neon/NeonShell';
 import { useChatOpen } from '../../../stores/chat-open-store';
 
 interface Contact {
@@ -29,6 +30,16 @@ function ConversationsPageContent() {
   // entry we can safely pop). Stays false when the user deep-linked straight
   // into a chat, so closing then reveals the list instead of leaving the app.
   const pushedFromListRef = useRef(false);
+
+  // On a phone the chat pane is hidden behind the list, so it is built once the
+  // list is up (or the moment a chat is opened) instead of holding the list back.
+  const phone = usePhone();
+  const [chatReady, setChatReady] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => startTransition(() => setChatReady(true)), 600);
+    return () => clearTimeout(timer);
+  }, []);
+  const showChat = phone !== true || chatReady || !!selectedConversationId;
 
   useEffect(() => {
     setChatOpen(!!selectedConversationId);
@@ -161,7 +172,7 @@ function ConversationsPageContent() {
 
       {/* Chat — full-width on mobile, shown only when a chat is selected */}
       <div className={`${selectedConversationId ? 'flex' : 'hidden md:flex'} min-w-0 flex-1`}>
-        <ChatWindow
+        {showChat && <ChatWindow
           conversationId={selectedConversationId}
           recipientContacts={contacts}
           onContactSaved={handleContactSaved}
@@ -171,7 +182,7 @@ function ConversationsPageContent() {
             closeConversation();
             conversationListRef.current?.refetch?.();
           }}
-        />
+        />}
       </div>
     </div>
   );

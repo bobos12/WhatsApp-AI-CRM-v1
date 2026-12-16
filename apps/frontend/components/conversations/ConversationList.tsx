@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef, forwardRef, useImperativeHandle } from 'react';
+import { useState, useEffect, useCallback, useRef, forwardRef, useImperativeHandle, startTransition } from 'react';
 import {
   Bot, Pin, PinOff, Clock, BellOff, Bookmark, X as XIcon, MoreHorizontal, ChevronDown, Inbox, SearchX, Trash2, Phone, CheckCheck, Loader2, Check, ListChecks,
 } from 'lucide-react';
@@ -467,6 +467,13 @@ const ConversationList = forwardRef<ConversationListHandle, ConversationListProp
         return true;
       });
 
+    // The first screenful paints at once; the rest of the list follows right after.
+    const [firstRows, setFirstRows] = useState(() => (typeof window === 'undefined' ? 20 : Math.ceil(window.innerHeight / 72) + 2));
+    useEffect(() => {
+      const timer = setTimeout(() => startTransition(() => setFirstRows(Infinity)), 250);
+      return () => clearTimeout(timer);
+    }, []);
+
     const activeChip: Chip = unreadOnly ? 'unread' : activeView;
     const chips: { key: Chip; label: string }[] = [
       { key: 'all', label: t('list.all') },
@@ -683,7 +690,7 @@ const ConversationList = forwardRef<ConversationListHandle, ConversationListProp
           )}
 
           <ul>
-            {sorted.map((conv) => {
+            {sorted.slice(0, firstRows).map((conv) => {
               const contact = (conv as any).contact ?? {};
               const displayName = contact.name || formatPhone(contact.phone || '');
               const isAssignedToMe = conv.assignedTo === currentUserId;

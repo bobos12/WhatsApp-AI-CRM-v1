@@ -6,6 +6,7 @@ import { formatPhone } from '@/lib/phone';
 import { useSocket } from '@/hooks/useSocket';
 import { useScreenState } from '@/hooks/useScreenState';
 import { isLite } from '@/lib/lite-motion';
+import { useMessagingStore, type ConversationSummary } from '@/stores/messaging-store';
 import type { MessagePoint } from '@/stores/stats-store';
 
 /**
@@ -53,7 +54,10 @@ export function useOpenConversations() {
 
 /** The most recent chats of any status, pinned ones first as in the inbox. */
 export function useRecentConversations() {
-  return useConversations('limit=40');
+  const rows = useConversations('limit=40');
+  // The same rows the inbox shows, so it opens already filled.
+  useEffect(() => { if (rows?.length) useMessagingStore.getState().primeConversations(rows as unknown as ConversationSummary[]); }, [rows]);
+  return rows;
 }
 
 function useConversations(query: string) {

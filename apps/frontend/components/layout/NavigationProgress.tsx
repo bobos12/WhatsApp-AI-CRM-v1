@@ -50,10 +50,11 @@ export default function NavigationProgress() {
     };
   }, [pathname, searchParams]);
 
-  if (state === 'idle') return null;
-
+  // The wrapper always stays: adding an element straight into the app frame makes
+  // the browser restyle every element in it, right when a tap needs an answer.
   return (
-    <div
+    <div className="contents">
+      {state !== 'idle' && <div
       aria-hidden="true"
       className="pointer-events-none fixed inset-x-0 z-[100] h-[2px]"
       style={{ top: 'env(safe-area-inset-top)' }}
@@ -71,6 +72,7 @@ export default function NavigationProgress() {
                 : 'transform 8s cubic-bezier(0.1, 0.7, 0.2, 1)',
         }}
       />
+      </div>}
     </div>
   );
 }
