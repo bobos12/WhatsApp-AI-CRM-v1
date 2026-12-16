@@ -3,6 +3,8 @@ import fs from 'fs';
 import { prisma } from '../lib/prisma';
 import { runAsPlatform } from '../lib/tenant-context';
 import { logger } from '../lib/logger';
+import { resetGeminiLimits } from '../lib/gemini-provider';
+import { resetGroqLimits } from '../lib/groq-fallback';
 
 export interface ChatbotSettings {
   // ── Customer-facing WhatsApp bot — DEPRECATED ────────────────────────────
@@ -260,8 +262,12 @@ class ChatbotSettingsService {
   }
 
   async update(partial: Partial<ChatbotSettings>): Promise<ChatbotSettings> {
-    const next = { ...this.get(), ...partial };
+    const prev = this.get();
+    const next = { ...prev, ...partial };
     this.cache = next;
+    // Rate limits belong to the key, so a new key starts fresh.
+    if (next.geminiApiKey !== prev.geminiApiKey) resetGeminiLimits();
+    if (next.apiKey !== prev.apiKey) resetGroqLimits();
     try {
       await this.saveToDb(next);
     } catch (err) {

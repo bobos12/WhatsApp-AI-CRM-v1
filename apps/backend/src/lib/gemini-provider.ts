@@ -14,6 +14,15 @@ const GEMINI_OPENAI_URL = 'https://generativelanguage.googleapis.com/v1beta/open
 
 // model → epoch ms until which it's considered rate-limited (after a 429).
 const cooldownUntil = new Map<string, number>();
+// Bumped on reset, so a late 429 from the old key can't block the new one.
+let keyGeneration = 0;
+
+/** Forget cooldowns and usage. Call when the API key changes: both belong to the old key. */
+export function resetGeminiLimits(): void {
+  keyGeneration += 1;
+  cooldownUntil.clear();
+  usage.clear();
+}
 
 // Lightweight per-model usage tracking for the quota meter (Gemini's free tier
 // is request-per-day limited; it doesn't return quota headers, so we count).
@@ -101,6 +110,7 @@ export async function callGeminiSingle(opts: GeminiCallOpts): Promise<GeminiCall
     : [{ role: 'system', content: opts.systemPrompt }, ...opts.messages];
 
   const effort = geminiReasoningEffort(opts.model);
+  const generation = keyGeneration;
   const resp = await fetch(GEMINI_OPENAI_URL, {
     method: 'POST',
     signal: AbortSignal.timeout(opts.timeoutMs ?? 15_000),
@@ -123,13 +133,13 @@ export async function callGeminiSingle(opts: GeminiCallOpts): Promise<GeminiCall
     // Daily quota spent → skip this model until Google's reset instead of
     // re-trying (and wasting a round-trip) on every customer message.
     const daily = /per ?day|PerDay|daily/i.test(body);
-    cooldownUntil.set(opts.model, daily ? nextPacificMidnight() : Date.now() + 60_000);
+    if (generation === keyGeneration) cooldownUntil.set(opts.model, daily ? nextPacificMidnight() : Date.now() + 60_000);
     logger.warn('gemini.rate_limited', { model: opts.model, daily });
     throw new ModelHttpError(`gemini 429 on ${opts.model}`, 429);
   }
   if (resp.status === 404) {
     // Model retired or not available to this key — stop trying it for a day.
-    cooldownUntil.set(opts.model, Date.now() + 24 * 60 * 60 * 1000);
+    if (generation === keyGeneration) cooldownUntil.set(opts.model, Date.now() + 24 * 60 * 60 * 1000);
     logger.warn('gemini.model_not_found', { model: opts.model });
     throw new ModelHttpError(`gemini 404 on ${opts.model}`, 404);
   }

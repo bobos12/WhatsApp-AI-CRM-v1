@@ -47,6 +47,12 @@ export interface ModelQuota {
 }
 const quota = new Map<string, ModelQuota>();
 
+/** Forget cooldowns and quota. Call when the API key changes: both belong to the old key. */
+export function resetGroqLimits(): void {
+  cooldownUntil.clear();
+  quota.clear();
+}
+
 function headerNum(h: Headers, key: string): number | null {
   const v = h.get(key);
   if (v == null || v.trim() === '') return null;
