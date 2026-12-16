@@ -125,7 +125,7 @@ export function StatCards({ items, ready }: { items: Stat[]; ready: boolean }) {
           as="article"
           key={k.label}
           glass={`pk${n}`}
-          className={`neo-card neo-rise neo-sweep${k.onClick ? ' neo-hit' : ''}`}
+          className={`neo-card neo-rise${k.onClick ? ' neo-hit' : ''}`}
           {...(k.onClick ? {
             role: 'button', tabIndex: 0, 'aria-pressed': k.active, onClick: k.onClick,
             onKeyDown: (ev: React.KeyboardEvent) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); k.onClick!(); } },

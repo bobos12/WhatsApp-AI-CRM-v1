@@ -13,8 +13,8 @@ const load = (v: Variant): Promise<Markup> =>
   v === 'desktop' ? import('./storm-desktop') : import('./storm-mobile');
 
 /**
- * The animated storm behind the whole app. The only thing on screen that moves
- * continuously; nothing in it is interactive.
+ * The storm behind the whole app. It moves on desktop; on touch screens
+ * neon.css holds it still. Nothing in it is interactive.
  */
 function StormBackground({ variant, dark }: { variant: Variant; dark: boolean }) {
   const [markup, setMarkup] = useState<Markup | null>(cache[variant] ?? null);
@@ -33,6 +33,7 @@ function StormBackground({ variant, dark }: { variant: Variant; dark: boolean })
   return (
     <div
       aria-hidden="true"
+      className="neo-sky"
       style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none', opacity: 1 }}
       // Static, generated at build time from our own design files.
       dangerouslySetInnerHTML={markup ? { __html: dark ? markup.DARK : markup.LIGHT } : undefined}

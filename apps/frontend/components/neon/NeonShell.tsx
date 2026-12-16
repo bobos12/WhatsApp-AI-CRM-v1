@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useSyncExternalStore, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { useTheme } from '@/components/providers/ThemeProvider';
@@ -8,17 +8,19 @@ import StormBackground from './StormBackground';
 import { neonNum, neonText } from './fonts';
 import './neon.css';
 
-/** Phone layout (below `sm`); null until mounted, so nothing renders for the wrong size. */
+const PHONE = '(max-width: 639.98px)';
+const watchPhone = (onChange: () => void) => {
+  const mq = window.matchMedia(PHONE);
+  mq.addEventListener('change', onChange);
+  return () => mq.removeEventListener('change', onChange);
+};
+
+/**
+ * Phone layout (below `sm`). Null only while the server HTML hydrates; a page
+ * opened later knows its size on the first render, so it never paints blank.
+ */
 export function usePhone(): boolean | null {
-  const [phone, setPhone] = useState<boolean | null>(null);
-  useEffect(() => {
-    const mq = window.matchMedia('(max-width: 639.98px)');
-    const sync = () => setPhone(mq.matches);
-    sync();
-    mq.addEventListener('change', sync);
-    return () => mq.removeEventListener('change', sync);
-  }, []);
-  return phone;
+  return useSyncExternalStore<boolean | null>(watchPhone, () => window.matchMedia(PHONE).matches, () => null);
 }
 
 /**

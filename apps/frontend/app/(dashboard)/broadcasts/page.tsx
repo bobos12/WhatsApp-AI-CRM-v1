@@ -22,6 +22,7 @@ import { Glass } from '../../../components/neon/glass';
 import { SpeedGauge, gaugeTone } from '../../../components/broadcasts/SpeedGauge';
 import { Icon, fmt } from '../../../components/neon/primitives';
 import { usePhone } from '../../../components/neon/NeonShell';
+import { useScreenState } from '../../../hooks/useScreenState';
 import {
   PageFrame, PageHeader, PillButton, RoundButton, StatCards, Panel, SegmentedTabs, SearchField, FilterButton,
   DensityToggle, useDensity, SortHeader, DateCell, BulkBar, BulkConfirm, Pager, Empty, RowMenu, useSelection, SelectAll,
@@ -127,11 +128,11 @@ function LimitGauge({ limit, used, remaining, scheduledSoon, excess }: { limit: 
 /** Meta's rolling-24h limit on new conversations, as a glass card. */
 function DailyLimitCard({ refreshKey }: { refreshKey: unknown }) {
   const { t } = useTranslation('broadcasts');
-  const [daily, setDaily] = useState<DailyUsage | null>(null);
+  const [daily, setDaily] = useScreenState<DailyUsage>('broadcasts:daily');
   const phone = usePhone();
   useEffect(() => {
-    api.get<{ daily?: DailyUsage }>('/api/broadcasts/health').then((h) => setDaily(h?.daily ?? null)).catch(() => {});
-  }, [refreshKey]);
+    api.get<{ daily?: DailyUsage }>('/api/broadcasts/health').then((h) => { if (h?.daily) setDaily(h.daily); }).catch(() => {});
+  }, [refreshKey, setDaily]);
   if (!daily) return null;
   const { limit, used, scheduledSoon } = daily;
   const remaining = daily.remaining ?? 0;

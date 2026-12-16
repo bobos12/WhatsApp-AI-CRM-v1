@@ -69,9 +69,14 @@ const NW_CSS = `/* Shared styles for <WhatsAppFees> and <NumberHealth>.
 .nw-spin { display: inline-block; animation: nw-spin 0.9s linear infinite; }
 @keyframes nw-spin { to { rotate: 360deg; } }
 
-/* heartbeat signal line */
-.nw-ekg { stroke-dasharray: 70 300; animation: nw-ekg 2.6s linear infinite; }
-@keyframes nw-ekg { from { stroke-dashoffset: 370; } to { stroke-dashoffset: 0; } }
+/* heartbeat signal line: a window slides over the lit line while the line
+   slides back by the same amount, so only transforms move */
+.nw-ekg { position: relative; direction: ltr; height: 22px; overflow: hidden; }
+.nw-ekg svg { display: block; width: 100%; height: 22px; }
+.nw-ekg-win { position: absolute; top: 0; left: 0; width: 25%; height: 100%; overflow: hidden; will-change: transform; animation: nw-ekg-win 2.6s linear infinite; }
+.nw-ekg-win > span { display: block; width: 400%; will-change: transform; animation: nw-ekg-line 2.6s linear infinite; }
+@keyframes nw-ekg-win { from { transform: translateX(-100%); } to { transform: translateX(400%); } }
+@keyframes nw-ekg-line { from { transform: translateX(25%); } to { transform: translateX(-100%); } }
 
 /* shine on the green quality segment */
 .nw-qshim {
@@ -87,7 +92,7 @@ const NW_CSS = `/* Shared styles for <WhatsAppFees> and <NumberHealth>.
 .nw-btn:hover { filter: brightness(1.08); }
 
 @media (prefers-reduced-motion: reduce) {
-  .nw-live::after, .nw-spin, .nw-ekg, .nw-qshim { animation: none !important; }
+  .nw-live::after, .nw-spin, .nw-ekg-win, .nw-ekg-win > span, .nw-qshim { animation: none !important; }
 }
 `;
 const NeonWidgetStyles = () => <style dangerouslySetInnerHTML={{ __html: NW_CSS }} />;
@@ -293,6 +298,7 @@ export type NumberHealthProps = {
 const QUALITY_INDEX: Record<Quality, number> = { RED: 0, YELLOW: 1, GREEN: 2 };
 const QUALITY_COLOR = ['#FF7A6B', '#FFB547', '#3DF5A6'];
 const RING = 56.5; // circumference of r=9
+const EKG = 'M0 11H70L78 5L86 17L94 2L102 20L110 11H240';
 
 /** Read-only, self-refreshing WhatsApp number health panel. */
 export function NumberHealth({ phone, verifiedName, quality, dailyLimit, checks: initial, runChecks, intervalSec = 30, style }: NumberHealthProps) {
@@ -361,10 +367,17 @@ export function NumberHealth({ phone, verifiedName, quality, dailyLimit, checks:
       </div>
 
       {/* live signal */}
-      <svg aria-hidden viewBox="0 0 240 22" preserveAspectRatio="none" style={{ width: '100%', height: 22, display: 'block' }}>
-        <path d="M0 11H70L78 5L86 17L94 2L102 20L110 11H240" fill="none" style={{ stroke: 'var(--line2)' }} strokeWidth={1.5} />
-        <path className="nw-ekg" d="M0 11H70L78 5L86 17L94 2L102 20L110 11H240" fill="none" stroke="#3DF5A6" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" style={{ filter: 'drop-shadow(0 0 4px rgba(61,245,166,.7))' }} />
-      </svg>
+      <div aria-hidden className="nw-ekg">
+        <svg viewBox="0 0 240 22" preserveAspectRatio="none"><path d={EKG} fill="none" style={{ stroke: 'var(--line2)' }} strokeWidth={1.5} /></svg>
+        <div className="nw-ekg-win">
+          <span>
+            <svg viewBox="0 0 240 22" preserveAspectRatio="none">
+              <path d={EKG} fill="none" stroke="#3DF5A6" strokeOpacity={0.25} strokeWidth={6} strokeLinejoin="round" />
+              <path d={EKG} fill="none" stroke="#3DF5A6" strokeWidth={2} strokeLinejoin="round" />
+            </svg>
+          </span>
+        </div>
+      </div>
 
       {/* quality + limit */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', borderRadius: 12, background: 'var(--card2)', fontSize: 12 }}>
@@ -406,7 +419,7 @@ export function NumberHealth({ phone, verifiedName, quality, dailyLimit, checks:
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingTop: 10, borderTop: '1px solid var(--line)' }}>
         <svg aria-hidden width="18" height="18" viewBox="0 0 22 22" style={{ flex: 'none', transform: 'rotate(-90deg)' }}>
           <circle cx="11" cy="11" r="9" fill="none" style={{ stroke: 'var(--card3)' }} strokeWidth={3} />
-          <circle cx="11" cy="11" r="9" fill="none" stroke="#3DF5A6" strokeWidth={3} strokeLinecap="round" strokeDasharray={RING} style={{ strokeDashoffset: ringOffset as unknown as number, transition: 'stroke-dashoffset 1s linear' }} />
+          <circle className="nw-tick" cx="11" cy="11" r="9" fill="none" stroke="#3DF5A6" strokeWidth={3} strokeLinecap="round" strokeDasharray={RING} style={{ strokeDashoffset: ringOffset as unknown as number, transition: 'stroke-dashoffset 1s linear' }} />
         </svg>
         <span style={{ fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} aria-live="polite">{status}</span>
       </div>

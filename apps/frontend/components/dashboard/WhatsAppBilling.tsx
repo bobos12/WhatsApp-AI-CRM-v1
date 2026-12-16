@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { api } from '@/lib/api';
@@ -8,6 +8,7 @@ import { formatPhone } from '@/lib/phone';
 import { billingAccountsUrl, paymentMethodsUrl, type SendingStatus } from '@/lib/meta-billing';
 import { useWhatsAppConnection } from '@/components/whatsapp/WhatsAppConnectProvider';
 import { BRAND } from '@/components/neon/primitives';
+import { useScreenState } from '@/hooks/useScreenState';
 import { useRefreshNonce } from './data';
 import { WhatsAppFees, NumberHealth, type FeeLine, type HealthCheck, type Quality } from './NeonWidgets';
 
@@ -46,9 +47,9 @@ const toChecks = (r: Report, t: TFunction): HealthCheck[] =>
 export function useBillingPanels({ phone = false, enabled = true }: { phone?: boolean; enabled?: boolean } = {}): { fees: ReactNode; health: ReactNode } | null {
   const { t } = useTranslation('whatsapp');
   const { configured, connectedPhone, verifiedName, health } = useWhatsAppConnection();
-  const [status, setStatus] = useState<SendingStatus | null>(null);
-  const [usage, setUsage] = useState<Usage | null>(null);
-  const [report, setReport] = useState<Report | null>(null);
+  const [status, setStatus] = useScreenState<SendingStatus>('dash:sending');
+  const [usage, setUsage] = useScreenState<Usage>('dash:usage');
+  const [report, setReport] = useScreenState<Report>('dash:health');
 
   const load = useCallback(async (fresh = false) => {
     const q = fresh ? '?fresh=1' : '';
@@ -57,7 +58,7 @@ export function useBillingPanels({ phone = false, enabled = true }: { phone?: bo
       api.get<Usage>(`/api/channel/usage?days=${DAYS}`).then(setUsage).catch(() => {}),
       api.get<Report>(`/api/channel/health${q}`).then(setReport).catch(() => {}),
     ]);
-  }, []);
+  }, [setStatus, setUsage, setReport]);
   const nonce = useRefreshNonce();
   useEffect(() => { if (configured && enabled) void load(); }, [configured, enabled, load, nonce]);
 

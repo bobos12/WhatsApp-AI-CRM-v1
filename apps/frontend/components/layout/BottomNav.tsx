@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useSession } from 'next-auth/react';
@@ -19,6 +19,36 @@ import { navBadge } from './Sidebar';
 
 type Tab = { key: string; label: string; href?: string; d: string };
 
+/**
+ * Glides the green pill and the icons from where they were to where they are.
+ * The bar takes its new layout at once and only transforms are animated, so it
+ * stays smooth while the next page is still being built.
+ */
+function useGlide(current: number) {
+  const nav = useRef<HTMLElement>(null);
+  const last = useRef<{ pill: number; icons: number[] } | null>(null);
+  useLayoutEffect(() => {
+    const el = nav.current;
+    if (!el) { last.current = null; return; }
+    const tabs = Array.from(el.querySelectorAll<HTMLElement>('[data-tab]'));
+    const icons = tabs.map((x) => x.querySelector<HTMLElement>('[data-tab-icon]'));
+    const now = {
+      pill: tabs[current]?.offsetLeft ?? 0,
+      icons: tabs.map((x, i) => x.offsetLeft + (icons[i]?.offsetLeft ?? 0)),
+    };
+    const was = last.current;
+    last.current = now;
+    if (!was || was.icons.length !== now.icons.length || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const glide = (node: HTMLElement | null | undefined, dx: number) => {
+      if (node && Math.abs(dx) > 0.5) {
+        node.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.16,1,.3,1)' });
+      }
+    };
+    glide(tabs[current]?.querySelector<HTMLElement>('[data-tab-pill]'), was.pill - now.pill);
+    icons.forEach((icon, i) => glide(icon, was.icons[i] - now.icons[i]));
+  }, [current]);
+  return nav;
+}
 
 /**
  * The phone tab bar: a floating glass pill with five tabs. The current tab is
@@ -42,7 +72,11 @@ export default function BottomNav() {
     { key: 'more', label: t('neon.mobile.more'), d: 'apps' },
   ];
   const onTab = tabs.findIndex((x) => x.href && (pathname === x.href || pathname?.startsWith(`${x.href}/`)));
-  const current = more ? 4 : onTab >= 0 ? onTab : 4;
+  // Light the tapped tab straight away; the page itself follows when it's ready.
+  const [tapped, setTapped] = useState<number | null>(null);
+  useEffect(() => setTapped(null), [pathname]);
+  const current = more ? 4 : tapped ?? (onTab >= 0 ? onTab : 4);
+  const nav = useGlide(current);
 
   // A chat owns the whole screen on a phone; selection mode has its own bar.
   if (chatWindowOpen || selectingChats) return null;
@@ -53,28 +87,31 @@ export default function BottomNav() {
     <>
       <Glass
         as="nav"
+        ref={nav}
         glass="nav"
         aria-label={t('common:a11y.primaryNav')}
         className="flex sm:hidden"
         style={{
           zIndex: 30, lineHeight: 'normal', position: 'fixed', left: 16, right: 16, bottom: 'var(--island-bottom)', gap: 4, padding: 6, borderRadius: 999,
-          background: 'var(--glass2)', border: '1px solid var(--line)', boxShadow: '0 20px 44px -14px rgba(0,0,0,.8), inset 0 1px 0 var(--line)',
+          background: 'var(--solid2, var(--glass2))', border: '1px solid var(--line)', boxShadow: '0 20px 44px -14px rgba(0,0,0,.8), inset 0 1px 0 var(--line)',
         }}
       >
         {tabs.map((tab, i) => {
           const on = current === i;
           const style: React.CSSProperties = {
             position: 'relative', flex: on ? '2.4' : '1', height: 52, border: 0, borderRadius: 999,
-            background: on ? '#3DF5A6' : 'transparent', color: on ? '#062417' : 'var(--muted)',
-            boxShadow: on ? '0 6px 22px -4px rgba(61,245,166,.6)' : 'none',
+            background: 'transparent', color: on ? '#062417' : 'var(--muted)',
             display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, font: 'inherit', fontSize: 13, fontWeight: 600,
-            cursor: 'pointer', whiteSpace: 'nowrap', overflow: 'hidden', textDecoration: 'none', minWidth: 0,
+            cursor: 'pointer', whiteSpace: 'nowrap', textDecoration: 'none', minWidth: 0,
           };
           const body = (
             <>
-              <Icon name={tab.d} size={24} fv={on ? FILL_ON : FILL_OFF} />
-              {on && <span>{tab.label}</span>}
-              {tab.key === 'chats' && !on && unread && <Badge value={unread} edge={-22} />}
+              {on && <span data-tab-pill aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: -1, borderRadius: 999, background: '#3DF5A6', boxShadow: '0 6px 22px -4px rgba(61,245,166,.6)' }} />}
+              <span data-tab-icon style={{ position: 'relative', flex: 'none', height: '100%', display: 'flex', alignItems: 'center' }}>
+                <Icon name={tab.d} size={24} fv={on ? FILL_ON : FILL_OFF} />
+                {tab.key === 'chats' && !on && unread && <Badge value={unread} edge={-22} />}
+              </span>
+              {on && <span className="neo-fade" style={{ minWidth: 0, overflow: 'hidden' }}>{tab.label}</span>}
             </>
           );
           return tab.href ? (
@@ -83,9 +120,10 @@ export default function BottomNav() {
               href={tab.href}
               aria-label={tab.label}
               aria-current={on ? 'page' : undefined}
+              data-tab
               className="neo-tab"
               style={style}
-              onClick={() => { setMore(false); if (!on) haptic('selection'); }}
+              onClick={() => { setMore(false); if (!on) haptic('selection'); if (pathname !== tab.href) setTapped(i); }}
             >
               {body}
             </Link>
@@ -96,6 +134,7 @@ export default function BottomNav() {
               aria-label={tab.label}
               aria-expanded={more}
               aria-haspopup="dialog"
+              data-tab
               className="neo-tab"
               style={style}
               onClick={() => { haptic('selection'); setMore(true); }}
@@ -146,12 +185,12 @@ function MoreSheet({ onClose }: { onClose: () => void }) {
 
   return (
     <div role="dialog" aria-modal="true" aria-label={t('neon.mobile.allPages')} className="sm:hidden" style={{ position: 'fixed', inset: 0, zIndex: 50 }}>
-      <button type="button" onClick={onClose} aria-label={t('neon.mobile.close')} className="neo-fade" style={{ position: 'absolute', inset: 0, border: 0, background: 'rgba(0,0,0,.55)', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)', cursor: 'pointer' }} />
+      <button type="button" onClick={onClose} aria-label={t('neon.mobile.close')} className="neo-fade" style={{ position: 'absolute', inset: 0, border: 0, background: 'rgba(0,0,0,.6)', cursor: 'pointer' }} />
       <div
         className="neo-sheetup"
         style={{
           position: 'absolute', left: 0, right: 0, bottom: 0, lineHeight: 'normal', overscrollBehavior: 'contain', padding: '12px 16px max(34px, calc(env(safe-area-inset-bottom) + 12px))', borderRadius: '30px 30px 0 0',
-          background: 'var(--card)', backdropFilter: 'blur(30px) saturate(1.6)', WebkitBackdropFilter: 'blur(30px) saturate(1.6)', borderTop: '1px solid var(--line)',
+          background: 'var(--solid, var(--card2))', borderTop: '1px solid var(--line)',
           display: 'flex', flexDirection: 'column', gap: 14, maxHeight: 'calc(100dvh - env(safe-area-inset-top) - 24px)', overflowY: 'auto', color: 'var(--text)',
         }}
       >

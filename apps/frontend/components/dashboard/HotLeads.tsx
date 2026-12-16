@@ -11,13 +11,20 @@ import { leadHref, type HotLead } from './data';
 function Ring({ size, score }: { size: number; score: number }) {
   const off = 302 - (302 * Math.max(0, Math.min(100, score))) / 100;
   return (
-    <svg width={size} height={size} viewBox="0 0 120 120" aria-hidden="true" style={{ overflow: 'visible' }}>
-      <circle className="neo-orbit" cx="60" cy="60" r="58" fill="none" stroke="rgba(61,245,166,.35)" strokeWidth="1" strokeDasharray="2 7" />
-      <circle cx="60" cy="60" r="48" fill="none" style={{ stroke: 'var(--card3)' }} strokeWidth="14" />
-      {score > 0 && (
-        <circle className="neo-ring" cx="60" cy="60" r="48" fill="none" stroke="#3DF5A6" strokeWidth="14" strokeLinecap="round" strokeDashoffset={off.toFixed(1)} transform="rotate(-90 60 60)" style={{ filter: 'drop-shadow(0 0 6px rgba(61,245,166,.6))' }} />
-      )}
-    </svg>
+    <span aria-hidden="true" style={{ position: 'relative', display: 'block', width: size, height: size }}>
+      {/* The orbit spins as its own layer, so the arc is never redrawn with it. */}
+      <span className="neo-orbit" style={{ position: 'absolute', inset: 0 }}>
+        <svg width={size} height={size} viewBox="0 0 120 120" style={{ display: 'block', overflow: 'visible' }}>
+          <circle cx="60" cy="60" r="58" fill="none" stroke="rgba(61,245,166,.35)" strokeWidth="1" strokeDasharray="2 7" />
+        </svg>
+      </span>
+      <svg width={size} height={size} viewBox="0 0 120 120" style={{ position: 'absolute', inset: 0, overflow: 'visible' }}>
+        <circle cx="60" cy="60" r="48" fill="none" style={{ stroke: 'var(--card3)' }} strokeWidth="14" />
+        {score > 0 && (
+          <circle className="neo-ring" cx="60" cy="60" r="48" fill="none" stroke="#3DF5A6" strokeWidth="14" strokeLinecap="round" strokeDashoffset={off.toFixed(1)} transform="rotate(-90 60 60)" style={{ filter: 'drop-shadow(0 0 6px rgba(61,245,166,.6))' }} />
+        )}
+      </svg>
+    </span>
   );
 }
 

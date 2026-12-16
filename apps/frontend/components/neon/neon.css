@@ -48,8 +48,7 @@
 /* ─── Status ─── */
 .neo-live{position:relative}.neo-live::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:2px solid currentColor;animation:neo-ping 2s ease-out infinite}@keyframes neo-ping{to{transform:scale(2.4);opacity:0}}
 .neo-blink{animation:neo-blink 1.6s ease-in-out infinite}@keyframes neo-blink{50%{opacity:.3}}
-.neo-sweep{position:relative;overflow:hidden}.neo-sweep::before{content:"";position:absolute;top:0;right:-40%;width:40%;height:1px;background:linear-gradient(90deg,transparent,#3DF5A6,transparent);animation:neo-sweep 4.5s linear infinite}@keyframes neo-sweep{to{right:110%}}
-.neo-orbit{transform-origin:60px 60px;animation:neo-spin 14s linear infinite}@keyframes neo-spin{to{transform:rotate(360deg)}}
+.neo-orbit{animation:neo-spin 14s linear infinite}@keyframes neo-spin{to{transform:rotate(360deg)}}
 @property --a{syntax:'<angle>';inherits:false;initial-value:0deg}
 .neo-glow-b{position:relative}.neo-glow-b::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;background:conic-gradient(from var(--a),transparent 0deg 240deg,#3DF5A6 300deg,transparent 360deg);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:neo-spinA 6s linear infinite;pointer-events:none}@keyframes neo-spinA{to{--a:360deg}}
 
@@ -58,7 +57,7 @@
 .neo-nav{transition:background .2s,color .2s}.neo-nav:hover{background:var(--line);color:var(--text)}
 .neo-pill{transition:background .2s,color .2s,transform .15s}.neo-pill:active{transform:scale(.96)}
 .neo-thm{transition:background .3s,color .3s}
-.neo-tab{transition:background .3s,color .3s,box-shadow .3s,flex .45s cubic-bezier(.16,1,.3,1)}
+.neo-tab{transition:color .2s;-webkit-tap-highlight-color:transparent}
 .neo-tile{transition:transform .2s,background .2s}.neo-tile:active{transform:scale(.94)}.neo-tile:hover{background:var(--line)}
 :is(.nd,.nl) :is(a,button,input):focus-visible{outline:2px solid #3DF5A6;outline-offset:2px}
 
@@ -96,4 +95,39 @@
 .neo-shell :where(.panel,.border-line.bg-surface,.border-line.sm\:bg-surface):not(.wa *){background:var(--glass);-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);border-color:var(--line2);box-shadow:inset 0 1px 0 var(--line2)}
 .neo-shell .shadow-pop:not(.wa *){box-shadow:0 0 0 1px var(--line2),0 12px 32px -8px rgba(0,0,0,.35)}
 .neo-shell :where(.hover\:bg-line\/60,.hover\:bg-line):not(.wa *):hover{background-color:var(--line)}
-.neo-hit{cursor:pointer;transition:border-color .3s,transform .35s cubic-bezier(.16,1,.3,1)}.neo-hit:hover{transform:translateY(-2px);border-color:var(--line2)}.neo-hit:active{transform:translateY(0) scale(.985)}.neo-hit:focus-visible{outline:2px solid #3DF5A6;outline-offset:2px}
+.neo-hit{cursor:pointer;transition:border-color .3s,transform .35s cubic-bezier(.16,1,.3,1)}@media (hover:hover){.neo-hit:hover{transform:translateY(-2px);border-color:var(--line2)}}.neo-hit:active{transform:translateY(0) scale(.985)}.neo-hit:focus-visible{outline:2px solid #3DF5A6;outline-offset:2px}
+
+/* A page settling in after a tab switch (app/(dashboard)/template.tsx). */
+.page-enter{animation:page-enter .2s cubic-bezier(.16,1,.3,1)}@keyframes page-enter{from{transform:translateY(4px)}}
+
+/* ─── Touch screens: the same look, drawn the cheap way ───
+   A blur is redrawn whenever anything behind it moves, and the sky moved all
+   the time, so every panel re-blurred on every frame. Here the sky holds still,
+   glass has no blur (the sky is already soft), and what still moves uses only
+   transform and opacity. Query mirrored in lib/lite-motion.ts. */
+@media (max-width:639.98px),(hover:none) and (pointer:coarse){
+  .nd,html.dark .neo-shell{--solid:#141819;--solid2:#111516}
+  .nl,html:not(.dark) .neo-shell{--solid:#fff;--solid2:#fff}
+  .neo-sky{contain:strict;transform:translateZ(0)}
+  .neo-sky :is(.neo-aur,.neo-cloud){animation:none}
+  .neo-sky :is(.neo-strike,.neo-skylit,.neo-sheet){display:none}
+
+  .neo-shell *:not(.wa,.wa *,.ui-legacy,.ui-legacy *){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  .neo-shell :where(.panel,.border-line.bg-surface,.border-line.sm\:bg-surface):not(.wa *){background:var(--solid)}
+  .neo-shell .app-bar[data-scrolled='true']{background-color:var(--solid2)}
+  /* The glass rim as a plain shadow, painted once. */
+  html.dark .neo-shell [data-glass]{box-shadow:inset 0 1.5px 2px -.5px rgba(255,255,255,.3),inset 0 -1.5px 2px -.5px rgba(255,255,255,.2),inset 0 0 9px rgba(255,255,255,.1)}
+  html.dark .neo-shell [data-glass=nav]{box-shadow:0 16px 32px -14px rgba(0,0,0,.8),inset 0 1.5px 2px -.5px rgba(255,255,255,.3),inset 0 0 9px rgba(255,255,255,.08)!important}
+
+  /* The page comes in as one layer, not card by card. Opacity only, so fixed
+     bars inside a page keep their place. */
+  .page-enter{animation:page-fade .18s ease-out}
+  .neo-rise{animation:none}
+  .neo-grow,.neo-growm{animation-duration:.5s;animation-delay:0s!important}
+  .neo-ring{animation:none;filter:none!important}
+  .neo-sheetup{animation-duration:.32s}
+  .neo-glow-b::before{animation:none;--a:150deg}
+  .neo-logoglyph{animation:none}
+  .nw-tick{transition:none!important}
+}
+@keyframes page-fade{from{opacity:.4}}

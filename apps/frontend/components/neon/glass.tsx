@@ -1,6 +1,7 @@
 'use client';
 
 import { forwardRef, useCallback, useEffect, useState, type CSSProperties, type HTMLAttributes, type ReactNode } from 'react';
+import { isLite } from '@/lib/lite-motion';
 
 /**
  * Frosted glass with a specular rim. The rim is a per-panel PNG painted from a
@@ -92,7 +93,8 @@ export function useGlassSpecular<T extends HTMLElement>() {
   const ref = useCallback((n: T | null) => setNode(n), []);
 
   useEffect(() => {
-    if (!node || typeof ResizeObserver === 'undefined') return;
+    // Touch screens get a plain CSS rim: painting these maps stalls a phone.
+    if (!node || typeof ResizeObserver === 'undefined' || isLite()) return;
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let size = '';

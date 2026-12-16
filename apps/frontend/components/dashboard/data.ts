@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { formatPhone } from '@/lib/phone';
 import { useSocket } from '@/hooks/useSocket';
+import { useScreenState } from '@/hooks/useScreenState';
+import { isLite } from '@/lib/lite-motion';
 import type { MessagePoint } from '@/stores/stats-store';
 
 /**
@@ -55,16 +57,16 @@ export function useRecentConversations() {
 }
 
 function useConversations(query: string) {
-  const [rows, setRows] = useState<QueueRow[] | null>(null);
+  const [rows, setRows, fallbackRows] = useScreenState<QueueRow[]>(`dash:conversations:${query}`);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const load = useCallback(async () => {
     try {
       const data = await api.get(`/api/conversations?${query}`);
       setRows(Array.isArray(data) ? data : []);
     } catch {
-      setRows((prev) => prev ?? []);
+      fallbackRows([]);
     }
-  }, [query]);
+  }, [query, setRows, fallbackRows]);
   const nonce = useRefreshNonce();
   useEffect(() => { void load(); }, [load, nonce]);
   const soon = useCallback(() => {
@@ -100,7 +102,7 @@ export interface HotLead {
  * score of all of them.
  */
 export function useHotLeads(limit = 3) {
-  const [leads, setLeads] = useState<{ top: HotLead[]; avg: number } | null>(null);
+  const [leads, setLeads, fallbackLeads] = useScreenState<{ top: HotLead[]; avg: number }>(`dash:hot:${limit}`);
   const load = useCallback(async () => {
     try {
       const data = await api.get('/api/leads?status=HOT');
@@ -108,9 +110,9 @@ export function useHotLeads(limit = 3) {
       const avg = list.length ? Math.round(list.reduce((n, l) => n + (l.score || 0), 0) / list.length) : 0;
       setLeads({ top: list.slice(0, limit), avg });
     } catch {
-      setLeads((prev) => prev ?? { top: [], avg: 0 });
+      fallbackLeads({ top: [], avg: 0 });
     }
-  }, [limit]);
+  }, [limit, setLeads, fallbackLeads]);
   const nonce = useRefreshNonce();
   useEffect(() => { void load(); }, [load, nonce]);
   useSocket('lead:updated', load);
@@ -172,7 +174,7 @@ export interface TemplateRow { id: string; name: string; category?: string | nul
 
 /** WhatsApp templates, newest first. */
 export function useTemplates(enabled: boolean) {
-  const [list, setList] = useState<TemplateRow[] | null>(null);
+  const [list, setList, fallbackList] = useScreenState<TemplateRow[]>('dash:templates');
   const nonce = useRefreshNonce();
   useEffect(() => {
     if (!enabled) return;
@@ -183,15 +185,15 @@ export function useTemplates(enabled: boolean) {
         const rows: TemplateRow[] = Array.isArray(data) ? data : [];
         setList(rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
       })
-      .catch(() => { if (alive) setList([]); });
+      .catch(() => { if (alive) fallbackList([]); });
     return () => { alive = false; };
-  }, [enabled, nonce]);
+  }, [enabled, nonce, setList, fallbackList]);
   return list;
 }
 
 /** How many contacts a campaign can reach: everyone who hasn't opted out. */
 export function useAudience(enabled: boolean) {
-  const [count, setCount] = useState<number | null>(null);
+  const [count, setCount] = useScreenState<number>('dash:audience');
   const nonce = useRefreshNonce();
   useEffect(() => {
     if (!enabled) return;
@@ -202,9 +204,9 @@ export function useAudience(enabled: boolean) {
         const rows: { marketingOptOut?: boolean }[] = Array.isArray(data) ? data : [];
         setCount(rows.filter((c) => !c.marketingOptOut).length);
       })
-      .catch(() => { if (alive) setCount(null); });
+      .catch(() => {});
     return () => { alive = false; };
-  }, [enabled, nonce]);
+  }, [enabled, nonce, setCount]);
   return count;
 }
 
@@ -233,12 +235,12 @@ export function dayOf(date: string): Date {
   return new Date(y, (m || 1) - 1, d || 1);
 }
 
-/** Eases 0 → 1 over 1.5s (ease-out cubic), starting when `ready` turns true. */
+/** Eases 0 → 1 over 1.5s (ease-out cubic), starting when `ready` turns true. Phones start at 1: each step re-renders the page. */
 export function useCountUp(ready: boolean) {
-  const [t, setT] = useState(0);
+  const [t, setT] = useState(() => (isLite() ? 1 : 0));
   const startedAt = useRef<number | null>(null);
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || isLite()) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setT(1); return; }
     if (startedAt.current === null) startedAt.current = Date.now();
     const s = startedAt.current;

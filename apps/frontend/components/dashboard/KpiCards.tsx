@@ -46,7 +46,7 @@ export function KpiCards({ kpis }: { kpis: Kpi[] }) {
           as="article"
           glass={`kpi${n}`}
           {...go(k.href)}
-          className="neo-card neo-rise neo-sweep neo-hit"
+          className="neo-card neo-rise neo-hit"
           style={{ position: 'relative', animationDelay: DELAYS[n], padding: '18px 20px', borderRadius: 18, background: 'var(--card)', border: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 8 }}
         >
           <span style={{ fontSize: 12, color: 'var(--muted)' }}>{k.label}</span>
@@ -71,7 +71,7 @@ export function KpiStrip({ kpis }: { kpis: Kpi[] }) {
           as="article"
           glass={`kpi${n}`}
           {...go(k.href)}
-          className="neo-rise neo-sweep neo-hit"
+          className="neo-rise neo-hit"
           style={{ position: 'relative', animationDelay: DELAYS[n], minWidth: 0, padding: 14, borderRadius: 18, background: 'var(--card)', border: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 6 }}
         >
           <span style={{ fontSize: 11, color: 'var(--muted)' }}>{k.label}</span>
