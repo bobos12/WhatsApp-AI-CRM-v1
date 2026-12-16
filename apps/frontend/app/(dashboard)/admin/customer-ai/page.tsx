@@ -24,7 +24,7 @@ import { TemplatesModal } from '@/components/ai-config/TemplatesModal';
 import { PageHeader, Switch } from '@/components/ui/page';
 import { Skeleton } from '@/components/ui/Skeleton';
 import {
-  AiConfig, AiConfigTemplate, BUILTIN_VARIABLES,
+  AiConfig, AiConfigTemplate, BUILTIN_VARIABLES, LEAD_FIELDS,
   Tone, EmojiUsage, ConfigLanguage, ArabicDialect, ResponseLength, SalesMode,
   TargetingMode, TargetingAudience,
 } from '../ai-config/types';
@@ -281,15 +281,10 @@ export default function CustomerAiPage() {
   const hasGeminiKey = Boolean(savedConn?.geminiApiKey);
   const teamDays = c.handoff.teamDays ?? [];
   // 2023-01-01 was a Sunday.
-  const weekdays = Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(i18n.language, { weekday: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2023, 0, 1 + i))));
+  const dayName = Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(i18n.language, { weekday: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2023, 0, 1 + i))));
+  const weekdays = [6, 0, 1, 2, 3, 4, 5].map((i) => dayName[i]); // the week starts on Saturday here
+  const leadLabels = LEAD_FIELDS.map((k) => t(`handoff.leadFields.${k}`));
   const timezone = c.gating.timezone ?? 'Asia/Riyadh';
-  const timezoneField = (
-    <Field label={t('whenToAnswer.timezone')}>
-      <select value={timezone} onChange={(e) => setGating({ timezone: e.target.value })} className="field max-w-[260px]" dir="ltr">
-        {[...new Set([timezone, ...TIMEZONES])].map((z) => <option key={z} value={z}>{z}</option>)}
-      </select>
-    </Field>
-  );
   const sec = t('bot.sections', { returnObjects: true }) as Record<SectionId, { title: string; subtitle: string; emoji: string }>;
 
   const SALES_MODES: Array<{ value: SalesMode; icon: LucideIcon; label: string; desc: string }> = [
@@ -718,38 +713,62 @@ export default function CustomerAiPage() {
           {/* When to Answer */}
           <div id="sec-schedule" className="scroll-mt-6">
             <SectionCard icon={SECTION_ICON.schedule} title={sec.schedule.title} subtitle={sec.schedule.subtitle}>
+              <Field label={t('whenToAnswer.schedule')} hint={t('whenToAnswer.scheduleHint')}>
+                <SegmentedControl<'always' | 'team_hours'>
+                  value={c.gating.replySchedule}
+                  onChange={(v) => setGating({ replySchedule: v })}
+                  options={[{ value: 'always', label: t('whenToAnswer.always') }, { value: 'team_hours', label: t('whenToAnswer.teamHoursOnly') }]}
+                />
+              </Field>
+              {c.gating.replySchedule === 'team_hours' && (
+                <Field label={t('whenToAnswer.offHoursMessage')} hint={t('whenToAnswer.offHoursHint')}>
+                  <TextArea value={c.gating.offHoursMessage} rows={2} placeholder={t('whenToAnswer.offHoursPlaceholder')} onChange={(v) => setGating({ offHoursMessage: v })} />
+                </Field>
+              )}
+              <div className="space-y-2">
+                <div>
+                  <p className="text-[13px] font-medium text-ink">{t('handoff.teamHours')}</p>
+                  <p className="mt-0.5 text-xs leading-5 text-ink-3">{t('handoff.teamHoursDesc')}</p>
+                </div>
+                <Card>
+                  <Field label={t('handoff.teamDays')} hint={t('handoff.teamDaysHint')}>
+                    <ChipMultiSelect
+                      options={weekdays}
+                      selected={teamDays.map((i) => dayName[i])}
+                      onChange={(v) => { if (v.length) setHandoff({ teamDays: v.map((x) => dayName.indexOf(x)).sort((x, y) => x - y) }); }}
+                    />
+                  </Field>
+                  <div className="grid gap-4 sm:grid-cols-3">
+                    <Field label={t('whenToAnswer.start')} hint={t('whenToAnswer.startHint')}>
+                      <input type="time" value={c.handoff.teamHoursStart} onChange={(e) => { if (e.target.value) setHandoff({ teamHoursStart: e.target.value }); }} className="field tabular-nums" />
+                    </Field>
+                    <Field label={t('whenToAnswer.end')} hint={t('whenToAnswer.endHint')}>
+                      <input type="time" value={c.handoff.teamHoursEnd} onChange={(e) => { if (e.target.value) setHandoff({ teamHoursEnd: e.target.value }); }} className="field tabular-nums" />
+                    </Field>
+                    <Field label={t('whenToAnswer.timezone')} hint={t('whenToAnswer.timezoneHint')}>
+                      <select value={timezone} onChange={(e) => setGating({ timezone: e.target.value })} className="field" dir="ltr">
+                        {[...new Set([timezone, ...TIMEZONES])].map((z) => <option key={z} value={z}>{z}</option>)}
+                      </select>
+                    </Field>
+                  </div>
+                </Card>
+              </div>
+              <div className="grid gap-5 sm:grid-cols-2">
+                <Field label={t('whenToAnswer.batchWindow')} hint={t('whenToAnswer.batchWindowHint')}>
+                  <NumberField value={c.gating.batchWindowSeconds} min={1} max={30} onChange={(v) => setGating({ batchWindowSeconds: v })} />
+                </Field>
+                <Field label={t('memory.sessionGap')} hint={t('memory.sessionGapHint')}>
+                  <NumberField value={c.memory.sessionGapHours} min={0} max={8760} onChange={(v) => setMemory({ sessionGapHours: v })} />
+                </Field>
+                <Field label={t('whenToAnswer.maxReplies')} hint={t('whenToAnswer.maxRepliesHint')}>
+                  <NumberField value={c.gating.maxResponsesPerHour} min={0} max={1000} onChange={(v) => setGating({ maxResponsesPerHour: v })} />
+                </Field>
+              </div>
               <SettingsGroup>
-                <SettingRow label={t('whenToAnswer.onlyDuringHours')} description={t('whenToAnswer.onlyDuringHoursDesc')}>
-                  <Toggle checked={c.gating.businessHoursEnabled} onChange={() => setGating({ businessHoursEnabled: !c.gating.businessHoursEnabled })} />
-                </SettingRow>
                 <SettingRow label={t('whenToAnswer.ignoreFirst')} description={t('whenToAnswer.ignoreFirstDesc')}>
                   <Toggle checked={c.gating.ignoreFirstMessage} onChange={() => setGating({ ignoreFirstMessage: !c.gating.ignoreFirstMessage })} />
                 </SettingRow>
               </SettingsGroup>
-              {c.gating.businessHoursEnabled && (
-                <Card>
-                  <div className="grid grid-cols-2 gap-3">
-                    <Field label={t('whenToAnswer.start')}>
-                      <input type="time" value={c.gating.businessHoursStart} onChange={(e) => setGating({ businessHoursStart: e.target.value })} className="field tabular-nums" />
-                    </Field>
-                    <Field label={t('whenToAnswer.end')}>
-                      <input type="time" value={c.gating.businessHoursEnd} onChange={(e) => setGating({ businessHoursEnd: e.target.value })} className="field tabular-nums" />
-                    </Field>
-                  </div>
-                  {timezoneField}
-                  <Field label={t('whenToAnswer.offHoursMessage')} hint={t('whenToAnswer.offHoursHint')}>
-                    <TextArea value={c.gating.offHoursMessage} rows={2} placeholder={t('whenToAnswer.offHoursPlaceholder')} onChange={(v) => setGating({ offHoursMessage: v })} />
-                  </Field>
-                </Card>
-              )}
-              <div className="grid gap-5 sm:grid-cols-2">
-                <Field label={t('whenToAnswer.batchWindow')} hint={t('whenToAnswer.batchWindowHint')}>
-                  <TextInput type="number" value={c.gating.batchWindowSeconds} className="max-w-[140px]" onChange={(v) => setGating({ batchWindowSeconds: Math.max(0, parseInt(v) || 0) })} />
-                </Field>
-                <Field label={t('whenToAnswer.maxReplies')} hint={t('whenToAnswer.maxRepliesHint')}>
-                  <TextInput type="number" value={c.gating.maxResponsesPerHour} className="max-w-[140px]" onChange={(v) => setGating({ maxResponsesPerHour: parseInt(v) || 0 })} />
-                </Field>
-              </div>
               <Field label={t('whenToAnswer.fallback')} hint={t('whenToAnswer.fallbackHint')}>
                 <TextArea value={c.gating.fallbackMessage} rows={2} onChange={(v) => setGating({ fallbackMessage: v })} />
               </Field>
@@ -784,53 +803,66 @@ export default function CustomerAiPage() {
                 <Field label={t('handoff.customTriggers')}>
                   <TagListEditor items={c.handoff.customTriggers} onChange={(v) => setHandoff({ customTriggers: v })} placeholder={t('handoff.customTriggersPlaceholder')} numbered={false} />
                 </Field>
+              </div>
+              {/* From here on it also applies when the AI itself fails and the chat goes to the team. */}
+              <div className="h-px bg-line" />
+              <div className="space-y-4">
+                <div>
+                  <p className="text-[13px] font-medium text-ink">{t('handoff.messages')}</p>
+                  <p className="mt-0.5 text-xs leading-5 text-ink-3">{t('handoff.messagesHint')}</p>
+                </div>
                 <Field label={t('handoff.transferMessage')} hint={t('handoff.transferMessageHint')}>
-                  <TextArea value={c.handoff.transferMessage} rows={2} placeholder={t('handoff.transferMessagePlaceholder')} onChange={(v) => setHandoff({ transferMessage: v })} />
+                  <TextArea value={c.handoff.transferMessage} rows={2} placeholder={t('handoff.builtIn')} onChange={(v) => setHandoff({ transferMessage: v })} />
+                </Field>
+                <Field label={t('handoff.offHoursTransfer')} hint={t('handoff.offHoursTransferHint')}>
+                  <TextArea value={c.handoff.offHoursTransferMessage} rows={2} placeholder={t('handoff.builtIn')} onChange={(v) => setHandoff({ offHoursTransferMessage: v })} />
+                </Field>
+                <Field label={t('handoff.dayOffTransfer')} hint={t('handoff.dayOffTransferHint')}>
+                  <TextArea value={c.handoff.dayOffTransferMessage} rows={2} placeholder={t('handoff.sameAsAbove')} onChange={(v) => setHandoff({ dayOffTransferMessage: v })} />
                 </Field>
               </div>
-              {/* These also apply when the AI itself fails and the chat goes to the team. */}
-              <SettingsGroup>
-                <SettingRow label={t('handoff.teamHours')} description={t('handoff.teamHoursDesc')}>
-                  <Toggle checked={Boolean(c.handoff.teamHoursEnabled)} onChange={() => setHandoff({ teamHoursEnabled: !c.handoff.teamHoursEnabled })} />
-                </SettingRow>
-                <SettingRow label={t('handoff.resumeOnReply')} description={t('handoff.resumeOnReplyDesc')}>
-                  <Toggle checked={c.handoff.resumeOnHumanReply ?? true} onChange={() => setHandoff({ resumeOnHumanReply: !(c.handoff.resumeOnHumanReply ?? true) })} />
-                </SettingRow>
-              </SettingsGroup>
-              {c.handoff.teamHoursEnabled && (
-                <Card>
-                  <div className="grid grid-cols-2 gap-3">
-                    <Field label={t('whenToAnswer.start')}>
-                      <input type="time" value={c.handoff.teamHoursStart} onChange={(e) => setHandoff({ teamHoursStart: e.target.value })} className="field tabular-nums" />
-                    </Field>
-                    <Field label={t('whenToAnswer.end')}>
-                      <input type="time" value={c.handoff.teamHoursEnd} onChange={(e) => setHandoff({ teamHoursEnd: e.target.value })} className="field tabular-nums" />
-                    </Field>
-                  </div>
-                  <Field label={t('handoff.teamDays')}>
-                    <ChipMultiSelect
-                      options={weekdays}
-                      selected={teamDays.map((i) => weekdays[i])}
-                      onChange={(v) => setHandoff({ teamDays: v.map((x) => weekdays.indexOf(x)).sort((x, y) => x - y) })}
-                    />
+
+              <div className="h-px bg-line" />
+              <div className="space-y-4">
+                <p className="text-[13px] font-medium text-ink">{t('handoff.afterHuman')}</p>
+                <SettingsGroup>
+                  <SettingRow label={t('handoff.resumeOnReply')} description={t('handoff.resumeOnReplyDesc')}>
+                    <Toggle checked={c.handoff.resumeOnHumanReply} onChange={() => setHandoff({ resumeOnHumanReply: !c.handoff.resumeOnHumanReply })} />
+                  </SettingRow>
+                  {!c.handoff.resumeOnHumanReply && (
+                    <SettingRow label={t('handoff.resetPause')} description={t('handoff.resetPauseDesc')}>
+                      <Toggle checked={c.handoff.resetPauseOnHumanMessage} onChange={() => setHandoff({ resetPauseOnHumanMessage: !c.handoff.resetPauseOnHumanMessage })} />
+                    </SettingRow>
+                  )}
+                </SettingsGroup>
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <Field label={t('whenToAnswer.pauseDuration')} hint={t('whenToAnswer.pauseDurationHint')}>
+                    <NumberField value={c.gating.pauseDurationHours} min={1} max={8760} onChange={(v) => setGating({ pauseDurationHours: v })} />
                   </Field>
-                  {timezoneField}
-                  <Field label={t('handoff.offHoursTransfer')} hint={t('handoff.offHoursTransferHint', { token: '{{reply_time}}' })}>
-                    <TextArea value={c.handoff.offHoursTransferMessage ?? ''} rows={2} placeholder={t('handoff.offHoursTransferPlaceholder', { token: '{{reply_time}}' })} onChange={(v) => setHandoff({ offHoursTransferMessage: v })} />
+                  <Field label={t('handoff.assignTo')} hint={t('handoff.assignToHint')}>
+                    <select value={c.handoff.assignTo ?? 'auto'} onChange={(e) => setHandoff({ assignTo: e.target.value })} className="field">
+                      <option value="auto">{t('handoff.assignAuto')}</option>
+                      <option value="none">{t('handoff.assignNone')}</option>
+                      {agents.map((a) => <option key={a.id} value={a.id}>{a.name || a.email}</option>)}
+                    </select>
                   </Field>
-                </Card>
-              )}
-              <div className="grid gap-5 sm:grid-cols-2">
-                <Field label={t('handoff.assignTo')} hint={t('handoff.assignToHint')}>
-                  <select value={c.handoff.assignTo ?? 'auto'} onChange={(e) => setHandoff({ assignTo: e.target.value })} className="field">
-                    <option value="auto">{t('handoff.assignAuto')}</option>
-                    <option value="none">{t('handoff.assignNone')}</option>
-                    {agents.map((a) => <option key={a.id} value={a.id}>{a.name || a.email}</option>)}
-                  </select>
+                </div>
+              </div>
+
+              <div className="h-px bg-line" />
+              <div className="space-y-4">
+                <Field label={t('handoff.leadTitle')} hint={t('handoff.leadHint')}>
+                  <ChipMultiSelect
+                    options={leadLabels}
+                    selected={LEAD_FIELDS.filter((k) => c.handoff.leadFields.includes(k)).map((k) => leadLabels[LEAD_FIELDS.indexOf(k)])}
+                    onChange={(v) => setHandoff({ leadFields: LEAD_FIELDS.filter((_, i) => v.includes(leadLabels[i])) })}
+                  />
                 </Field>
-                <Field label={t('whenToAnswer.pauseDuration')} hint={t('whenToAnswer.pauseDurationHint')}>
-                  <TextInput type="number" value={c.gating.pauseDurationHours} className="max-w-[140px]" onChange={(v) => setGating({ pauseDurationHours: parseInt(v) || 8 })} />
-                </Field>
+                <SettingsGroup>
+                  <SettingRow label={t('handoff.overwrite')} description={t('handoff.overwriteDesc')}>
+                    <Toggle checked={c.handoff.overwriteLeadFields} onChange={() => setHandoff({ overwriteLeadFields: !c.handoff.overwriteLeadFields })} />
+                  </SettingRow>
+                </SettingsGroup>
               </div>
             </SectionCard>
           </div>
@@ -906,9 +938,6 @@ export default function CustomerAiPage() {
                 <Slider label={t('memory.contextLength')} value={c.memory.contextLength} min={3} max={30} step={1}
                   display={`${c.memory.contextLength}`} icon={<Hash className="h-4 w-4 text-ink-4" />}
                   onChange={(v) => setMemory({ contextLength: Math.round(v) })} />
-                <Field label={t('memory.sessionGap')} hint={t('memory.sessionGapHint')}>
-                  <TextInput type="number" value={c.memory.sessionGapHours ?? 24} className="max-w-[140px]" onChange={(v) => setMemory({ sessionGapHours: Math.max(0, parseInt(v) || 0) })} />
-                </Field>
                 <SettingsGroup>
                   <SettingRow label={t('memory.rememberName')}><Toggle checked={c.memory.rememberName} onChange={() => setMemory({ rememberName: !c.memory.rememberName })} /></SettingRow>
                   <SettingRow label={t('memory.rememberOrders')}><Toggle checked={c.memory.rememberOrders} onChange={() => setMemory({ rememberOrders: !c.memory.rememberOrders })} /></SettingRow>
@@ -1015,6 +1044,27 @@ export default function CustomerAiPage() {
 
       {showTemplates && <TemplatesModal onApply={applyTemplate} onClose={() => setShowTemplates(false)} isRTL={isRTL} />}
     </div>
+  );
+}
+
+/** A number box that can be emptied while typing; only a number inside the range is kept. */
+function NumberField({ value, min, max, onChange }: { value: number; min: number; max: number; onChange: (v: number) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <input
+      type="number"
+      inputMode="numeric"
+      min={min}
+      max={max}
+      value={draft ?? value}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        const n = Number(e.target.value);
+        if (e.target.value !== '' && Number.isInteger(n) && n >= min && n <= max) onChange(n);
+      }}
+      onBlur={() => setDraft(null)}
+      className="field max-w-[140px] tabular-nums"
+    />
   );
 }
 

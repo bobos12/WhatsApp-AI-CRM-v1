@@ -112,15 +112,19 @@ export interface AiConfig {
     };
     customTriggers: string[];
     transferMessage: string;
-    teamHoursEnabled: boolean;
     teamHoursStart: string;
     teamHoursEnd: string;
     /** 0 = Sunday. */
     teamDays: number[];
     offHoursTransferMessage: string;
+    dayOffTransferMessage: string;
     /** 'auto' (least busy), 'none', or a user id. */
     assignTo: string;
     resumeOnHumanReply: boolean;
+    resetPauseOnHumanMessage: boolean;
+    /** LEAD_FIELDS keys. */
+    leadFields: string[];
+    overwriteLeadFields: boolean;
   };
   memory: {
     contextLength: number;
@@ -132,9 +136,7 @@ export interface AiConfig {
     sessionGapHours: number;
   };
   gating: {
-    businessHoursEnabled: boolean;
-    businessHoursStart: string;
-    businessHoursEnd: string;
+    replySchedule: 'always' | 'team_hours';
     offHoursMessage: string;
     maxResponsesPerHour: number;
     batchWindowSeconds: number;
@@ -183,6 +185,9 @@ export const MODEL_OPTIONS: Record<Provider, Array<{ value: string; label: strin
     { value: 'claude-opus-4-7', label: 'Claude Opus 4.7', badge: 'Powerful' },
   ],
 };
+
+/** What the bot can extract for the team on a handoff. Mirrors LEAD_FIELDS in the backend. */
+export const LEAD_FIELDS = ['name', 'business', 'service', 'situation', 'goal', 'timeline', 'city', 'price_questions', 'mood'];
 
 export const BUILTIN_VARIABLES = [
   '{{customer_name}}',

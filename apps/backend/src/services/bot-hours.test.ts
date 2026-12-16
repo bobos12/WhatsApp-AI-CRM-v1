@@ -22,11 +22,12 @@ test('hours that run past midnight', () => {
 });
 
 test('when the team is back, in words', () => {
-  assert.equal(nextOpening(team, at('2026-12-16T19:00:00Z'), 'ar'), 'بكرة من الساعة 9 الصبح');
-  assert.equal(nextOpening(team, at('2026-12-16T03:00:00Z'), 'ar'), 'اليوم من الساعة 9 الصبح');
-  assert.equal(nextOpening(team, at('2026-12-17T19:00:00Z'), 'ar'), 'يوم الأحد من الساعة 9 الصبح');
-  assert.equal(nextOpening(team, at('2026-12-17T19:00:00Z'), 'en'), 'on Sunday from 9 AM');
-  assert.equal(nextOpening({ ...team, days: [] }, at('2026-12-17T19:00:00Z'), 'en'), null);
+  const when = (h: typeof team, iso: string, lang: 'ar' | 'en') => nextOpening(h, at(iso), lang)?.when ?? null;
+  assert.equal(when(team, '2026-12-16T19:00:00Z', 'ar'), 'بكرة من الساعة 9 الصبح');
+  assert.equal(when(team, '2026-12-16T03:00:00Z', 'ar'), 'اليوم من الساعة 9 الصبح');
+  assert.equal(when(team, '2026-12-17T19:00:00Z', 'ar'), 'الأحد من الساعة 9 الصبح');
+  assert.equal(when(team, '2026-12-17T19:00:00Z', 'en'), 'on Sunday from 9 AM');
+  assert.equal(when({ ...team, days: [] }, '2026-12-17T19:00:00Z', 'en'), null);
 });
 
 test('trigger words match whatever the spelling', () => {

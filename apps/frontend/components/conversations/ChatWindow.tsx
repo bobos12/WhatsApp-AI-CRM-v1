@@ -2454,7 +2454,7 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
                         {botPaused && (
                           <div className="flex items-center justify-between gap-2 rounded-lg bg-amber-500/10 px-2.5 py-2">
                             <p className="text-2xs font-medium text-amber-800 dark:text-amber-300">
-                              {t('details.aiBotPaused', { time: new Date(conversation.botPausedUntil!).toLocaleTimeString(chatLocale, { hour: 'numeric', minute: '2-digit' }) })}
+                              {t('details.aiBotPaused', { time: new Date(conversation.botPausedUntil!).toLocaleString(chatLocale, { weekday: 'long', hour: 'numeric', minute: '2-digit' }) })}
                             </p>
                             <button type="button" onClick={handleBotResume} disabled={isBotToggling} className="btn btn-secondary btn-sm h-7 shrink-0">
                               {t('details.aiBotResumeNow')}

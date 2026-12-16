@@ -141,19 +141,27 @@ export interface AiHandoffConfig {
   enabled: boolean;
   triggers: AiHandoffTriggers;
   customTriggers: string[];
+  /** Sent on a handoff while the team is working. */
   transferMessage: string;
-  /** When on, a handoff outside these hours tells the customer when the team is back. */
-  teamHoursEnabled: boolean;
+  /** Team working hours, in gating.timezone. */
   teamHoursStart: string;
   teamHoursEnd: string;
   /** Working days, 0 = Sunday. */
   teamDays: number[];
-  /** Optional wording; {{reply_time}} is the next opening. Blank = built-in text. */
+  /** Sent when the team is closed and back today or tomorrow. {next_time} is the next opening. */
   offHoursTransferMessage: string;
+  /** Sent when the team is back later than tomorrow. Blank = same as offHoursTransferMessage. */
+  dayOffTransferMessage: string;
   /** 'auto' = least busy agent, 'none' = leave unassigned, otherwise a user id. */
   assignTo: string;
-  /** Let the bot answer again once a team member has replied. */
+  /** On: the bot answers again right after a team member replies. Off: a reply pauses it for gating.pauseDurationHours. */
   resumeOnHumanReply: boolean;
+  /** Every team message restarts the pause, so it ends only after the team has been silent for all of it. */
+  resetPauseOnHumanMessage: boolean;
+  /** Which details the bot extracts for the team on a handoff (LEAD_FIELDS keys). */
+  leadFields: string[];
+  /** Off: only empty contact fields are filled. */
+  overwriteLeadFields: boolean;
 }
 
 export interface AiMemoryConfig {
@@ -173,17 +181,15 @@ export interface AiCustomVariable {
 
 // ── Gating: WHEN the bot is allowed to answer ────────────────────────────────
 export interface AiGatingConfig {
-  businessHoursEnabled: boolean;
-  businessHoursStart: string;     // "HH:MM" in `timezone`
-  businessHoursEnd: string;       // "HH:MM" in `timezone`
-  offHoursMessage: string;        // sent when a message arrives outside hours (blank = stay silent)
+  replySchedule: 'always' | 'team_hours'; // team hours are handoff.teamDays / teamHoursStart / teamHoursEnd
+  offHoursMessage: string;        // with 'team_hours': sent when a message arrives outside them (blank = stay silent)
   maxResponsesPerHour: number;    // 0 = unlimited; rate-limit bot replies per conversation
   batchWindowSeconds: number;     // wait this long after the customer's last message before replying (groups a multi-message question into one answer)
   ignoreFirstMessage: boolean;    // skip the very first inbound message in a conversation
   typingDelayMs: number;          // ms to wait before sending (0-5000)
   fallbackMessage: string;        // sent when the AI returns null or errors (blank = stay silent)
-  pauseDurationHours: number;     // how long a customer-driven handoff pause lasts
-  timezone: string;               // IANA zone for business and team hours
+  pauseDurationHours: number;     // how long the bot stays silent after a handoff or a team reply
+  timezone: string;               // IANA zone for team hours
 }
 
 export type TargetingMode = 'all' | 'rules';
@@ -228,6 +234,8 @@ export interface AiConfig {
   rawPromptOverride: string;
   /** Internal: set once the one-time migration from legacy ChatbotSettings has run. */
   _migratedV2?: boolean;
+  /** Internal: see upgradeStoredConfig. */
+  _settingsRev?: number;
 }
 
 // Pre-database storage: per-tenant JSON files on local disk. Read once at boot
@@ -236,6 +244,12 @@ const CONFIG_DIR = path.resolve(process.cwd(), 'config');
 const SETTING_KEY = 'ai_config';
 /** Cache/DB key for config saved with no tenant in scope. */
 const NO_TENANT = '__default__';
+const SETTINGS_REV = 1;
+/** Copy of each record as it was before upgradeStoredConfig rewrote it. */
+const BACKUP_KEY = `ai_config_before_rev${SETTINGS_REV}`;
+
+/** Details the bot can extract for the team on a handoff. */
+export const LEAD_FIELDS = ['name', 'business', 'service', 'situation', 'goal', 'timeline', 'city', 'price_questions', 'mood'] as const;
 
 export const DEFAULT_AI_CONFIG: AiConfig = {
   enabled: false,
@@ -325,14 +339,17 @@ export const DEFAULT_AI_CONFIG: AiConfig = {
       technicalSupport: false,
     },
     customTriggers: [],
-    transferMessage: '',
-    teamHoursEnabled: false,
+    transferMessage: 'أبشر، بنرد عليك هنا بعد شوي بالتفاصيل 🙏',
     teamHoursStart: '09:00',
     teamHoursEnd: '18:00',
-    teamDays: [0, 1, 2, 3, 4],
-    offHoursTransferMessage: '',
+    teamDays: [0, 1, 2, 3, 4, 6],
+    offHoursTransferMessage: 'أبشر، فريقنا يرد عليك {next_time} 🙏',
+    dayOffTransferMessage: 'أبشر، فريقنا يرد عليك {next_time} 🙏',
     assignTo: 'auto',
-    resumeOnHumanReply: true,
+    resumeOnHumanReply: false,
+    resetPauseOnHumanMessage: true,
+    leadFields: [...LEAD_FIELDS],
+    overwriteLeadFields: false,
   },
   memory: {
     contextLength: 6,
@@ -343,16 +360,14 @@ export const DEFAULT_AI_CONFIG: AiConfig = {
     sessionGapHours: 24,
   },
   gating: {
-    businessHoursEnabled: false,
-    businessHoursStart: '09:00',
-    businessHoursEnd: '18:00',
+    replySchedule: 'always',
     offHoursMessage: '',
     maxResponsesPerHour: 0,
     batchWindowSeconds: 8,
     ignoreFirstMessage: false,
     typingDelayMs: 0,
     fallbackMessage: '',
-    pauseDurationHours: 8,
+    pauseDurationHours: 24,
     timezone: 'Asia/Riyadh',
   },
   targeting: {
@@ -366,6 +381,7 @@ export const DEFAULT_AI_CONFIG: AiConfig = {
   customVariables: [],
   rawPromptOverride: '',
   _migratedV2: false,
+  _settingsRev: SETTINGS_REV,
 };
 
 /** Deep-merge a partial config onto a base, preserving nested defaults. */
@@ -407,7 +423,53 @@ export function mergeAiConfig(base: AiConfig, partial: Partial<AiConfig> | null 
   };
 }
 
+type Json = Record<string, any>;
+
+/** Paths in `before` whose value is different (or gone) in `after`. */
+export function changedPaths(before: unknown, after: unknown, path = ''): string[] {
+  if (before && typeof before === 'object' && !Array.isArray(before)) {
+    return Object.entries(before).flatMap(([k, v]) => changedPaths(v, (after as Json | null | undefined)?.[k], path ? `${path}.${k}` : k));
+  }
+  return JSON.stringify(before) === JSON.stringify(after) ? [] : [path];
+}
+
+/**
+ * Bring a saved record to the current settings: new fields get their defaults,
+ * and values that were only ever the old default move to the new one. Anything
+ * else the admin saved stays exactly as it was. Runs once per record.
+ */
+export function upgradeStoredConfig(stored: Partial<AiConfig>): { config: AiConfig; upgraded: boolean; adjusted: string[] } {
+  if ((stored._settingsRev ?? 0) >= SETTINGS_REV) return { config: mergeAiConfig(DEFAULT_AI_CONFIG, stored), upgraded: false, adjusted: [] };
+  const next = structuredClone(stored) as Json;
+  const h: Json = (next.handoff ??= {});
+  const g: Json = (next.gating ??= {});
+  delete h.resumeOnHumanReply;
+  if (g.pauseDurationHours === 8) delete g.pauseDurationHours;
+  if (JSON.stringify(h.teamDays) === '[0,1,2,3,4]') delete h.teamDays;
+  for (const k of ['transferMessage', 'offHoursTransferMessage']) if (!h[k]?.trim()) delete h[k];
+  // The bot used to have hours of its own, every day of the week.
+  if (g.businessHoursEnabled) {
+    g.replySchedule = 'team_hours';
+    Object.assign(h, { teamHoursStart: g.businessHoursStart ?? '09:00', teamHoursEnd: g.businessHoursEnd ?? '18:00', teamDays: [0, 1, 2, 3, 4, 5, 6] });
+  }
+  next._settingsRev = SETTINGS_REV;
+  const config = mergeAiConfig(DEFAULT_AI_CONFIG, next as Partial<AiConfig>);
+  const adjusted = changedPaths(stored, config);
+  if (g.businessHoursEnabled) adjusted.push('gating.replySchedule');
+  return { config, upgraded: true, adjusted };
+}
+
+/** What the upgrade may touch. Any other difference means a bug, and the record is left alone. */
+const MAY_ADJUST = new Set([
+  'handoff.resumeOnHumanReply', 'gating.pauseDurationHours', 'handoff.teamDays', 'handoff.transferMessage', 'handoff.offHoursTransferMessage',
+  'handoff.teamHoursStart', 'handoff.teamHoursEnd', 'gating.replySchedule', '_settingsRev',
+]);
+
 class AiConfigService {
+  /** State of the saved records since boot. Setting names only, never their values: /health shows it. */
+  storage: { state: 'not_loaded' | 'ok' | 'failed'; upgradedNow: boolean; adjusted: string[]; intact: boolean } =
+    { state: 'not_loaded', upgradedNow: false, adjusted: [], intact: true };
+
   // One config per tenant. The bot persona/behavior differs per business.
   private cache = new Map<string, AiConfig>();
 
@@ -428,13 +490,34 @@ class AiConfigService {
     try {
       // `async` matters: a Prisma query runs when awaited, which must happen inside the scope.
       const rows = await runAsPlatform(async () =>
-        prisma.setting.findMany({ where: { key: SETTING_KEY }, select: { tenantId: true, value: true } }),
+        prisma.setting.findMany({ where: { key: SETTING_KEY }, select: { id: true, tenantId: true, value: true } }),
       );
+      const adjusted = new Set<string>();
       for (const row of rows) {
-        this.cache.set(row.tenantId ?? NO_TENANT, mergeAiConfig(DEFAULT_AI_CONFIG, row.value as Partial<AiConfig>));
+        const up = upgradeStoredConfig(row.value as Partial<AiConfig>);
+        this.cache.set(row.tenantId ?? NO_TENANT, up.config);
+        if (!up.upgraded) continue;
+        up.adjusted.forEach((p) => adjusted.add(p));
+        const unexpected = up.adjusted.filter((p) => !MAY_ADJUST.has(p));
+        if (unexpected.length) {
+          this.storage.intact = false;
+          logger.error('ai_config.upgrade_refused', { tenantId: row.tenantId, unexpected });
+          continue;
+        }
+        await runAsPlatform(async () => {
+          await prisma.$transaction([
+            prisma.setting.create({ data: { key: BACKUP_KEY, tenantId: row.tenantId, value: row.value as any } }),
+            prisma.setting.update({ where: { id: row.id }, data: { value: up.config as any } }),
+          ]);
+        });
+        this.storage.upgradedNow = true;
+        logger.info('ai_config.upgraded', { tenantId: row.tenantId, adjusted: up.adjusted });
       }
+      this.storage.state = 'ok';
+      this.storage.adjusted = [...adjusted];
       logger.info('ai_config.loaded', { tenants: rows.length });
     } catch (err) {
+      this.storage.state = 'failed';
       logger.error('ai_config.init_failed', { error: String(err) });
       return;
     }
@@ -447,7 +530,7 @@ class AiConfigService {
         const tenantId = m[1];
         const exists = await runAsPlatform(async () => prisma.tenant.findUnique({ where: { id: tenantId }, select: { id: true } }));
         if (!exists) continue;
-        const cfg = mergeAiConfig(DEFAULT_AI_CONFIG, JSON.parse(fs.readFileSync(path.join(CONFIG_DIR, name), 'utf-8')));
+        const cfg = upgradeStoredConfig(JSON.parse(fs.readFileSync(path.join(CONFIG_DIR, name), 'utf-8'))).config;
         // Create only: a file must never replace settings saved in the database.
         const created = await this.createIfMissing(tenantId, cfg);
         if (!created) continue;
@@ -480,9 +563,9 @@ class AiConfigService {
       prisma.setting.findFirst({ where: { key: SETTING_KEY, tenantId: this.dbTenantId(key) }, select: { value: true } }),
     );
     if (!row) return DEFAULT_AI_CONFIG;
-    const cfg = mergeAiConfig(DEFAULT_AI_CONFIG, row.value as Partial<AiConfig>);
-    this.cache.set(key, cfg);
-    return cfg;
+    const { config } = upgradeStoredConfig(row.value as Partial<AiConfig>);
+    this.cache.set(key, config);
+    return config;
   }
 
   /** The admin's Save action — the only path that writes a tenant's config. */

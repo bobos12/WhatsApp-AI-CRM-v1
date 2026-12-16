@@ -6,7 +6,7 @@ import { cleanSummary } from './handoff.service';
 const H = 3_600_000;
 const T0 = Date.parse('2026-12-10T09:00:00Z');
 const msg = (seq: number, fromMe: boolean, body: string, atHours = seq / 60, extra: Partial<StoredMessage> = {}): StoredMessage => ({
-  id: `m${seq}`, seq, fromMe, body, type: 'TEXT', mediaUrl: null, mediaMimeType: null, mediaFileName: null, metadata: null,
+  id: `m${seq}`, externalId: `x${seq}`, seq, fromMe, body, type: 'TEXT', mediaUrl: null, mediaMimeType: null, mediaFileName: null, metadata: null,
   timestamp: new Date(T0 + atHours * H), ...extra,
 });
 const opts = { handledSeq: null, sessionGapHours: 24, contextLength: 10 };
@@ -40,6 +40,16 @@ test('back after 24 hours: new session, greeted again, short context', () => {
   const same = selectTurn([...old, msg(20, false, 'رجعت', 10)], { ...opts, handledSeq: 11 });
   assert.equal(same.isFirstReply, false);
   assert.equal(same.history.length, 10);
+});
+
+test('taking a chat back from a person: no new welcome, and their conversation is read', () => {
+  const old = Array.from({ length: 12 }, (_, i) => msg(i + 1, i % 2 === 1, `old${i + 1}`));
+  const all = [...old, msg(20, false, 'رجعت', 30)];
+  const t = selectTurn(all, { ...opts, handledSeq: 11, teamMessageIds: new Set(['m10', 'm12']) });
+  assert.deepEqual([t.afterTeam, t.isFirstReply, t.history.length], [true, false, 12]);
+  // The bot wrote last: an ordinary new session.
+  const bot = selectTurn(all, { ...opts, handledSeq: 11, teamMessageIds: new Set(['m10']) });
+  assert.deepEqual([bot.afterTeam, bot.isFirstReply, bot.history.length], [false, true, 4]);
 });
 
 test('what a person already answered is left alone', () => {

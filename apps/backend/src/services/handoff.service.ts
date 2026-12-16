@@ -5,7 +5,7 @@ import { notificationsService } from '../notifications/notifications.service';
 import { ConversationsService } from '../conversations/conversations.service';
 import { extractJson } from '../lead-qualification/qualification.provider';
 import { createDefinition, listDefinitions } from '../contacts/custom-fields.service';
-import type { AiConfig } from './ai-config.service';
+import type { AiConfig, LEAD_FIELDS } from './ai-config.service';
 import { messageText, recentMessages, transcribeVoiceNotes } from './bot-context';
 import { routeBot, routeChat } from './model-router';
 
@@ -24,14 +24,16 @@ const FIELDS = [
   { key: 'city', label: 'المدينة', ask: 'their city' },
   { key: 'price_questions', label: 'أسئلة السعر', ask: 'what they asked about prices' },
   { key: 'mood', label: 'الاعتراضات والانطباع', ask: 'objections raised and their mood' },
-] as const;
+] as const satisfies ReadonlyArray<{ key: (typeof LEAD_FIELDS)[number]; label: string; ask: string }>;
 
-export type LeadSummary = Partial<Record<(typeof FIELDS)[number]['key'], string>>;
+type Field = (typeof FIELDS)[number];
+export type LeadSummary = Partial<Record<Field['key'], string>>;
+const chosenFields = (cfg: AiConfig): readonly Field[] => FIELDS.filter((f) => cfg.handoff.leadFields.includes(f.key));
 const fieldKey = (key: string) => `lead_${key}`;
 
-const EXTRACT_PROMPT = `You extract lead details from a WhatsApp chat between a business and a customer, for the salesperson taking over.
+const extractPrompt = (fields: readonly Field[]) => `You extract lead details from a WhatsApp chat between a business and a customer, for the salesperson taking over.
 Return one JSON object with exactly these keys:
-${FIELDS.map((f) => `- "${f.key}": ${f.ask}`).join('\n')}
+${fields.map((f) => `- "${f.key}": ${f.ask}`).join('\n')}
 Rules:
 - Use only what the CUSTOMER said. Never guess, infer, or use what the business said about itself.
 - If the customer did not say it, use "".
@@ -40,10 +42,10 @@ Rules:
 
 const BLANK = /^(null|none|n\/?a|unknown|not (mentioned|specified|provided|given)|غير (مذكور|محدد|معروف)ة?|لم يذكر.*|لا يوجد|-+)\.?$/i;
 
-export function cleanSummary(raw: unknown): LeadSummary {
+export function cleanSummary(raw: unknown, fields: readonly Field[] = FIELDS): LeadSummary {
   const out: LeadSummary = {};
   if (!raw || typeof raw !== 'object') return out;
-  for (const { key } of FIELDS) {
+  for (const { key } of fields) {
     const v = (raw as Record<string, unknown>)[key];
     const text = (Array.isArray(v) ? v.filter((x) => typeof x === 'string').join('، ') : typeof v === 'string' ? v : '').trim();
     if (text && !BLANK.test(text)) out[key] = text.slice(0, 500);
@@ -51,15 +53,15 @@ export function cleanSummary(raw: unknown): LeadSummary {
   return out;
 }
 
-async function summarize(conversationId: string): Promise<LeadSummary | null> {
+async function summarize(conversationId: string, fields: readonly Field[]): Promise<LeadSummary | null> {
   const messages = await recentMessages(conversationId);
   await transcribeVoiceNotes(messages.filter((m) => !m.fromMe));
   const transcript = messages.map((m) => `${m.fromMe ? 'BUSINESS' : 'CUSTOMER'}: ${messageText(m)}`).join('\n');
-  const request = { systemPrompt: EXTRACT_PROMPT, messages: [{ role: 'user' as const, content: transcript }], maxTokens: 900, temperature: 0 };
+  const request = { systemPrompt: extractPrompt(fields), messages: [{ role: 'user' as const, content: transcript }], maxTokens: 900, temperature: 0 };
   // Best model first. The team reads this, not the customer, so a cheaper model is better than no summary.
   for (const ask of [() => routeBot(request), () => routeChat('qualification', { ...request, jsonMode: true })]) {
     try {
-      return cleanSummary(extractJson((await ask()).content ?? ''));
+      return cleanSummary(extractJson((await ask()).content ?? ''), fields);
     } catch (err) {
       logger.warn('handoff.summary_attempt_failed', { conversationId, error: err instanceof Error ? err.message : String(err) });
     }
@@ -78,7 +80,7 @@ export function leadInfoText(customFields: unknown, opts: { includeName: boolean
     .join('\n');
 }
 
-async function saveToContact(contactId: string, summary: LeadSummary): Promise<void> {
+async function saveToContact(contactId: string, summary: LeadSummary, overwrite: boolean): Promise<void> {
   const defined = new Set((await listDefinitions(null, { includeInactive: true })).map((d) => d.key));
   for (const f of FIELDS) {
     if (!summary[f.key] || defined.has(fieldKey(f.key))) continue;
@@ -88,14 +90,14 @@ async function saveToContact(contactId: string, summary: LeadSummary): Promise<v
   const contact = await prisma.contact.findUnique({ where: { id: contactId }, select: { name: true, phone: true, customFields: true } });
   if (!contact) return;
   const stored = (contact.customFields as Record<string, unknown> | null) ?? {};
-  // Fill gaps only: a value already there may have been corrected by the team.
+  // Unless told to overwrite, fill gaps only: a value already there may be the team's own.
   const added = Object.fromEntries(
-    Object.entries(summary).map(([k, v]) => [fieldKey(k), v] as const).filter(([k]) => stored[k] == null || stored[k] === ''),
+    Object.entries(summary).map(([k, v]) => [fieldKey(k), v] as const).filter(([k]) => overwrite || stored[k] == null || stored[k] === ''),
   );
   const nameless = !contact.name?.trim() || contact.name === contact.phone;
   await prisma.contact.update({
     where: { id: contactId },
-    data: { customFields: { ...stored, ...added } as object, ...(nameless && summary.name ? { name: summary.name } : {}) },
+    data: { customFields: { ...stored, ...added } as object, ...((nameless || overwrite) && summary.name ? { name: summary.name } : {}) },
   });
   emitDataChanged('contacts', contactId);
 }
@@ -106,14 +108,14 @@ const REASON_AR: Array<[string, string]> = [
   ['ai_failed', 'تعذّر على الذكاء الاصطناعي الرد'],
 ];
 
-async function pinNote(conversationId: string, teamId: string | null, summary: LeadSummary | null, reason: string): Promise<void> {
+async function pinNote(conversationId: string, teamId: string | null, summary: LeadSummary | null, reason: string, wanted: boolean): Promise<void> {
   const why = REASON_AR.find(([prefix]) => reason.startsWith(prefix))?.[1] ?? reason;
   const hit = reason.startsWith('trigger:') ? ` (${reason.slice('trigger:'.length).trim()})` : '';
   const lines = summary ? FIELDS.filter((f) => summary[f.key]).map((f) => `${f.label}: ${summary[f.key]}`) : [];
   const body = [
     '🤖 ملخص التحويل',
     `سبب التحويل: ${why}${hit}`,
-    ...(lines.length ? lines : [summary ? 'لم يذكر العميل تفاصيل بعد.' : 'تعذّر تجهيز الملخص، راجع المحادثة.']),
+    ...(lines.length || !wanted ? lines : [summary ? 'لم يذكر العميل تفاصيل بعد.' : 'تعذّر تجهيز الملخص، راجع المحادثة.']),
   ].join('\n');
   // One pinned summary per chat: the latest.
   await prisma.internalNote.updateMany({ where: { conversationId, authorId: null, isPinned: true }, data: { isPinned: false } });
@@ -192,7 +194,8 @@ export async function prepareForHuman(conversationId: string, cfg: AiConfig, rea
     });
   });
   let summary = null as LeadSummary | null;
-  await step('summarize', async () => { summary = await summarize(conversationId); });
-  await step('save', async () => { if (summary && Object.keys(summary).length) await saveToContact(conv.contactId, summary); });
-  await step('note', () => pinNote(conversationId, conv.teamId, summary, reason));
+  const fields = chosenFields(cfg);
+  if (fields.length) await step('summarize', async () => { summary = await summarize(conversationId, fields); });
+  await step('save', async () => { if (summary && Object.keys(summary).length) await saveToContact(conv.contactId, summary, cfg.handoff.overwriteLeadFields); });
+  await step('note', () => pinNote(conversationId, conv.teamId, summary, reason, fields.length > 0));
 }

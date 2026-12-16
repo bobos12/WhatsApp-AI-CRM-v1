@@ -11,6 +11,7 @@ import type { Msg } from './bot-turn';
 
 export interface StoredMessage {
   id: string;
+  externalId: string;
   fromMe: boolean;
   body: string;
   type: string;
@@ -25,6 +26,8 @@ export interface StoredMessage {
 const LOOKBACK = 60;
 /** Messages carried over from before a long silence, so "as you said yesterday" still makes sense. */
 const CARRY_OVER = 4;
+/** When the bot takes a chat back from a person it reads at least this much of it. */
+const TAKEOVER_CONTEXT = 20;
 const MAX_IMAGES = 3;
 const MAX_INLINE_BYTES = 14 * 1024 * 1024;
 
@@ -34,7 +37,7 @@ export async function recentMessages(conversationId: string): Promise<StoredMess
     orderBy: { sequenceNumber: 'desc' },
     take: LOOKBACK,
     select: {
-      id: true, fromMe: true, body: true, type: true, mediaUrl: true, mediaMimeType: true,
+      id: true, externalId: true, fromMe: true, body: true, type: true, mediaUrl: true, mediaMimeType: true,
       mediaFileName: true, metadata: true, timestamp: true, sequenceNumber: true,
     },
   });
@@ -61,6 +64,8 @@ export interface TurnMessages {
   history: StoredMessage[];
   /** No one has written to the customer in this session yet. */
   isFirstReply: boolean;
+  /** Our side's last message came from a person: the bot is taking the chat back, not starting it. */
+  afterTeam: boolean;
 }
 
 /**
@@ -70,7 +75,7 @@ export interface TurnMessages {
  */
 export function selectTurn(
   messages: StoredMessage[],
-  opts: { handledSeq: number | null; humanRepliedAt?: Date | null; sessionGapHours: number; contextLength: number },
+  opts: { handledSeq: number | null; humanRepliedAt?: Date | null; sessionGapHours: number; contextLength: number; teamMessageIds?: ReadonlySet<string> },
 ): TurnMessages {
   const gapMs = opts.sessionGapHours * 3_600_000;
   let sessionStart = 0;
@@ -79,8 +84,9 @@ export function selectTurn(
       if (messages[i].timestamp.getTime() - messages[i - 1].timestamp.getTime() >= gapMs) { sessionStart = messages[i].seq; break; }
     }
   }
-  const lastOut = [...messages].reverse().find((m) => m.fromMe)?.seq ?? -1;
-  const after = opts.handledSeq ?? lastOut;
+  const lastOut = [...messages].reverse().find((m) => m.fromMe);
+  const afterTeam = Boolean(lastOut && opts.teamMessageIds?.has(lastOut.id));
+  const after = opts.handledSeq ?? lastOut?.seq ?? -1;
   // WhatsApp times are whole seconds, so one message can look up to a second older than it is.
   const batch = messages.filter((m) => !m.fromMe && m.seq > after && m.seq >= sessionStart && !(opts.humanRepliedAt && m.timestamp.getTime() + 1000 <= opts.humanRepliedAt.getTime()));
   const ids = new Set(batch.map((m) => m.id));
@@ -90,9 +96,25 @@ export function selectTurn(
   const older = before.filter((m) => m.seq < sessionStart);
   return {
     batch,
-    history: [...older.slice(-CARRY_OVER), ...session].slice(-Math.max(opts.contextLength, 1)),
-    isFirstReply: !session.some((m) => m.fromMe),
+    history: afterTeam
+      ? before.slice(-Math.max(opts.contextLength, TAKEOVER_CONTEXT))
+      : [...older.slice(-CARRY_OVER), ...session].slice(-Math.max(opts.contextLength, 1)),
+    isFirstReply: !afterTeam && !session.some((m) => m.fromMe),
+    afterTeam,
   };
+}
+
+/** Which of our messages a person wrote: not in the bot's log, and no later than the last human reply. */
+export async function teamMessageIds(conversationId: string, messages: StoredMessage[], humanRepliedAt: Date | null): Promise<Set<string>> {
+  // The reply is recorded just after WhatsApp accepts the message.
+  const ours = humanRepliedAt ? messages.filter((m) => m.fromMe && m.timestamp <= humanRepliedAt) : [];
+  if (ours.length === 0) return new Set();
+  const logged = await prisma.botReplyLog.findMany({
+    where: { conversationId, messageExternalId: { in: ours.map((m) => m.externalId) } },
+    select: { messageExternalId: true },
+  });
+  const byBot = new Set(logged.map((r) => r.messageExternalId));
+  return new Set(ours.filter((m) => !byBot.has(m.externalId)).map((m) => m.id));
 }
 
 export const toHistory = (messages: StoredMessage[]): Msg[] =>

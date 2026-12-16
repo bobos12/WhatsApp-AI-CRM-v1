@@ -4,7 +4,7 @@ import { runWithTenant, runAsPlatform } from '../lib/tenant-context';
 import { emitRealtime } from '../realtime/socket';
 import { aiConfigService, type AiConfig } from './ai-config.service';
 import { markBotReplied } from '../conversations/reply-tracking';
-import { readBatch, recentMessages, selectTurn, toHistory, transcribeVoiceNotes } from './bot-context';
+import { messageText, readBatch, recentMessages, selectTurn, teamMessageIds, toHistory } from './bot-context';
 import { decideBotReply, type BotDecision } from './bot-turn';
 import { leadInfoText, prepareForHuman, removeNeedsHumanTag } from './handoff.service';
 
@@ -53,6 +53,8 @@ interface LogExtra {
 export type BotGate = { active: true } | { active: false; reason: string };
 
 export interface TurnOutcome { action: BotDecision['action']; text: string | null; reason: string; sent: boolean }
+
+const pauseEnd = (cfg: AiConfig) => new Date(Date.now() + (cfg.gating.pauseDurationHours || 24) * 3_600_000);
 
 class AiBotService {
   // Per-conversation burst-coalescing state (debounce timer + in-flight guard).
@@ -177,7 +179,7 @@ class AiBotService {
    * Whether the bot may answer in this conversation.
    *
    * Precedence (highest first):
-   *   1. Handed to a human (botPausedUntil) → silent, even when the chat is set
+   *   1. With a human (botPausedUntil) → silent, even when the chat is set
    *      to always-on: otherwise the bot talks over the person it just promised.
    *      Turning the bot on again by hand clears the pause.
    *   2. Per-chat override, when targeting respects it → on or off for this chat.
@@ -274,12 +276,29 @@ class AiBotService {
     logger.info('ai_bot.resumed', { conversationId });
   }
 
-  /** A team member replied from the CRM: the customer is no longer waiting for a human. */
+  /**
+   * A team member replied from the CRM. Depending on the settings the bot either
+   * picks the chat up again, or stays out of it until the person goes quiet.
+   */
   async onHumanReply(conversationId: string): Promise<void> {
-    const conv = await prisma.conversation.findUnique({ where: { id: conversationId }, select: { handoffAt: true, contactId: true } });
-    if (!conv?.handoffAt) return;
-    if ((await aiConfigService.load()).handoff.resumeOnHumanReply) await this.resumeBot(conversationId);
-    else await removeNeedsHumanTag(conv.contactId);
+    const conv = await prisma.conversation.findUnique({
+      where: { id: conversationId },
+      select: { handoffAt: true, botPausedUntil: true, botOverride: true, contactId: true, teamId: true },
+    });
+    if (!conv) return;
+    const cfg = await aiConfigService.load();
+    const paused = Boolean(conv.botPausedUntil && conv.botPausedUntil > new Date());
+    if (cfg.handoff.resumeOnHumanReply) {
+      if (conv.handoffAt || paused) await this.resumeBot(conversationId);
+      return;
+    }
+    if (conv.handoffAt) await removeNeedsHumanTag(conv.contactId);
+    const botRuns = conv.botOverride ?? cfg.enabled;
+    if (!paused && !botRuns) return;
+    if (paused && !cfg.handoff.resetPauseOnHumanMessage) return;
+    const until = pauseEnd(cfg);
+    await prisma.conversation.update({ where: { id: conversationId }, data: { botPausedUntil: until } });
+    emitRealtime('conversation:updated', { conversationId, botPausedUntil: until.toISOString() }, conv.teamId);
   }
 
   // ── Answering ──────────────────────────────────────────────────────────────
@@ -313,7 +332,9 @@ class AiBotService {
       where: { id: conversationId },
       select: { botGoal: true, botHandledSeq: true, lastHumanReplyAt: true, contact: { select: { name: true, customFields: true } } },
     });
+    const byTeam = await teamMessageIds(conversationId, messages, conv.lastHumanReplyAt);
     const turn = selectTurn(messages, {
+      teamMessageIds: byTeam,
       handledSeq: conv.botHandledSeq,
       humanRepliedAt: conv.lastHumanReplyAt,
       sessionGapHours: cfg.memory.sessionGapHours,
@@ -339,6 +360,7 @@ class AiBotService {
       customerName: cfg.memory.rememberName ? conv.contact?.name ?? undefined : undefined,
       leadInfo: leadInfoText(conv.contact?.customFields, { includeName: cfg.memory.rememberName }),
       goal: conv.botGoal ?? undefined,
+      teamMessages: turn.history.filter((m) => byTeam.has(m.id)).slice(-8).map(messageText),
     });
     const meta: LogExtra = {
       provider: decision.route?.provider,
@@ -391,7 +413,7 @@ class AiBotService {
 
   /** Start a handoff exactly once: whoever flips handoffAt from null sends the transfer message. */
   private async claimHandoff(conversationId: string, cfg: AiConfig, teamId: string | null): Promise<boolean> {
-    const until = new Date(Date.now() + (cfg.gating.pauseDurationHours || 8) * 3_600_000);
+    const until = pauseEnd(cfg);
     const { count } = await prisma.conversation.updateMany({
       where: { id: conversationId, handoffAt: null },
       data: { handoffAt: new Date(), botPausedUntil: until },

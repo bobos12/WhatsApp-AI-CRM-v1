@@ -161,7 +161,7 @@ if (storageMode === 'local') {
 // Liveness/readiness probe for load balancers and monitoring. Unauthenticated
 // by design; exposes no sensitive data.
 app.get('/health', (_req, res) => {
-  res.json({ status: 'ok', uptime: process.uptime(), timestamp: new Date().toISOString() });
+  res.json({ status: 'ok', uptime: process.uptime(), timestamp: new Date().toISOString(), botSettings: aiConfigService.storage });
 });
 
 // Global API rate limit. A per-IP ceiling that protects every endpoint from

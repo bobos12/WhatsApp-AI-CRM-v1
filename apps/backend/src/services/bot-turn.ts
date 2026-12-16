@@ -4,8 +4,8 @@
 // decideBotReply, so they always behave the same. Nothing here touches the
 // database or sends anything; the live path acts on the decision.
 //
-//   • Order: paused → voice note that can't be read → business hours → handoff
-//     trigger → ignore-first → rate limit → AI reply.
+//   • Order: paused → team hours (if the bot keeps them) → handoff
+//     trigger → ignore-first → rate limit → unreadable voice note → AI reply.
 //   • First reply + welcome set:
 //       toggle ON  → the welcome only.
 //       toggle OFF → one message: welcome, then the AI's answer to what the
@@ -24,7 +24,7 @@ import type { AiConfig } from './ai-config.service';
 import { buildSystemPrompt, substituteVariables } from './ai-prompt-builder';
 import { NoBotReplyError, routeBot, type BotRouteResult } from './model-router';
 import { findTrigger, normalizeArabic } from '../lib/arabic';
-import { isOpen, nextOpening } from './bot-hours';
+import { isOpen, nextOpening, type Hours } from './bot-hours';
 import type { InlineMedia } from '../lib/gemini-provider';
 
 export type Script = 'ar' | 'latin';
@@ -96,6 +96,8 @@ export interface BotTurnInput {
   images?: InlineMedia[];
   /** What the CRM already knows about this customer. */
   leadInfo?: string;
+  /** A person from the team spoke with this customer: their latest messages, oldest first. */
+  teamMessages?: string[];
 }
 
 /** The model writes this alone to hand the chat to a human. Never reaches a customer. */
@@ -113,6 +115,10 @@ function customerScript(inboundText: string, history: Msg[]): Script | null {
   }
   return null;
 }
+
+/** {next_time} in the admin's messages. {{reply_time}} is its earlier name. */
+const NEXT_TIME = /\{\{?\s*(?:next_time|reply_time)\s*\}?\}/g;
+const comparable = (text: string) => normalizeArabic(text).replace(/\p{Extended_Pictographic}/gu, '').trim();
 
 export interface BotTurnResult {
   /** The single message to send, or null when nothing usable was produced (caller sends the fallback or stays silent). */
@@ -163,9 +169,13 @@ export async function runBotTurn(input: BotTurnInput): Promise<BotTurnResult> {
 
   const base = buildSystemPrompt(cfg, { customerName: input.customerName, isFirstMessage: input.isFirstReply && !welcome });
   const goal = input.goal?.trim().slice(0, 600);
+  const team = input.teamMessages?.length
+    ? `## A team member already talked with this customer\nTheir latest messages, which are also in the chat below:\n${input.teamMessages.map((m) => `- ${m.replace(/\s+/g, ' ').slice(0, 300)}`).join('\n')}\nContinue from where that conversation stopped. Do not start over, do not repeat the qualification questions, and do not ask for anything the customer already said. Never contradict what the team member told them.${canHandOff ? ' If only the team can answer or confirm, hand off.' : ''}`
+    : '';
   const systemPrompt = [
     base,
     input.leadInfo ? `## What we already know about this customer\nRecorded earlier. Do not ask for it again.\n${input.leadInfo}` : '',
+    team,
     goal ? `## Goal for this conversation\nWork toward this goal while following every rule above. If a rule conflicts with it, the rule wins.\n${goal}` : '',
     `## This reply\n${turn.join('\n')}`,
   ].filter(Boolean).join('\n\n');
@@ -192,8 +202,11 @@ export async function runBotTurn(input: BotTurnInput): Promise<BotTurnResult> {
     const answer = content.split(HANDOFF_MARK).join('').trim();
     // Some prompts still make the model write the transfer message itself. That
     // promises a human, so it has to be a real handoff.
-    const transfer = normalizeArabic(cfg.handoff.transferMessage ?? '');
-    const promised = transfer.length >= 10 && normalizeArabic(answer).includes(transfer);
+    const said = comparable(answer);
+    const promised = [cfg.handoff.transferMessage, cfg.handoff.offHoursTransferMessage, cfg.handoff.dayOffTransferMessage]
+      .flatMap((m) => (m ?? '').split(NEXT_TIME))
+      .map(comparable)
+      .some((part) => part.length >= 15 && said.includes(part));
     if (content.includes(HANDOFF_MARK) || promised) return { text: prefix || null, handoff: true, route, systemPrompt };
     return { text: join(prefix, answer) || null, route, systemPrompt };
   } catch (err) {
@@ -220,8 +233,8 @@ const SAY = {
     en: "Sure, I'm passing you to a member of our team. They'll reply to you here shortly.",
   },
   offHours: {
-    ar: 'وصلتنا رسالتك، وفريقنا يرد عليك {{reply_time}}.',
-    en: 'We got your message. Our team will reply {{reply_time}}.',
+    ar: 'وصلتنا رسالتك، وفريقنا يرد عليك {next_time}.',
+    en: 'We got your message. Our team will reply {next_time}.',
   },
   unheardVoice: {
     ar: 'اعذرني، ما قدرت أسمع الرسالة الصوتية بوضوح. ممكن تكتب لي طلبك؟',
@@ -234,15 +247,27 @@ function replyLanguage(cfg: AiConfig, script: Script | null): 'ar' | 'en' {
   return script === 'latin' ? 'en' : 'ar';
 }
 
+const teamHours = (cfg: AiConfig): Hours => {
+  const h = cfg.handoff;
+  return { start: h.teamHoursStart, end: h.teamHoursEnd, days: h.teamDays?.length ? h.teamDays : undefined, timezone: cfg.gating.timezone };
+};
+
+/** The admin's wording with {next_time} filled, or the built-in one when it is blank or Arabic for a customer who isn't. */
+function say(custom: string | undefined, builtIn: Record<'ar' | 'en', string>, lang: 'ar' | 'en', when: string): string {
+  const own = custom?.trim() ?? '';
+  const usable = own && !(lang === 'en' && detectScript(own.replace(NEXT_TIME, '')) === 'ar');
+  return (usable ? own : builtIn[lang]).replace(NEXT_TIME, when);
+}
+
+const SOON = { ar: 'بعد شوي', en: 'shortly' };
+
 /** What the customer is told on a handoff, including when the team is back if it is closed now. */
 export function transferText(cfg: AiConfig, lang: 'ar' | 'en', now: Date): string {
   const h = cfg.handoff;
-  const hours = { start: h.teamHoursStart, end: h.teamHoursEnd, days: h.teamDays, timezone: cfg.gating.timezone };
-  if (h.teamHoursEnabled && !isOpen(hours, now)) {
-    const when = nextOpening(hours, now, lang);
-    if (when) return (h.offHoursTransferMessage?.trim() || SAY.offHours[lang]).replace(/\{\{\s*reply_time\s*\}\}/g, when);
-  }
-  return h.transferMessage?.trim() || SAY.transfer[lang];
+  const next = isOpen(teamHours(cfg), now) ? null : nextOpening(teamHours(cfg), now, lang);
+  if (!next) return say(h.transferMessage, SAY.transfer, lang, SOON[lang]);
+  const own = (next.daysAhead > 1 && h.dayOffTransferMessage?.trim()) || h.offHoursTransferMessage;
+  return say(own, SAY.offHours, lang, next.when);
 }
 
 export interface BotDecisionInput extends BotTurnInput {
@@ -277,9 +302,11 @@ export async function decideBotReply(input: BotDecisionInput): Promise<BotDecisi
   if (!inboundText.trim() && !input.images?.length && !input.unheardVoice) return silent('empty_message');
 
   const g = cfg.gating;
-  if (g.businessHoursEnabled && !isOpen({ start: g.businessHoursStart, end: g.businessHoursEnd, timezone: g.timezone }, now)) {
-    const text = g.offHoursMessage?.trim();
-    return text ? { action: 'reply', text, reason: 'outside_business_hours' } : silent('outside_business_hours');
+  const closed = !isOpen(teamHours(cfg), now);
+  if (g.replySchedule === 'team_hours' && closed) {
+    if (!g.offHoursMessage?.trim()) return silent('outside_business_hours');
+    const text = say(g.offHoursMessage, SAY.offHours, lang, nextOpening(teamHours(cfg), now, lang)?.when ?? SOON[lang]);
+    return { action: 'reply', text, reason: 'outside_business_hours' };
   }
 
   if (cfg.handoff.enabled) {
@@ -304,8 +331,6 @@ export async function decideBotReply(input: BotDecisionInput): Promise<BotDecisi
     return { action: 'handoff', text: [r.text, transferText(cfg, lang, now)].filter(Boolean).join('\n\n'), reason: 'model_handoff', ...meta };
   }
   if (r.failed || !r.text) {
-    const h = cfg.handoff;
-    const closed = h.teamHoursEnabled && !isOpen({ start: h.teamHoursStart, end: h.teamHoursEnd, days: h.teamDays, timezone: g.timezone }, now);
     const tail = (!closed && g.fallbackMessage?.trim()) || transferText(cfg, lang, now);
     return { action: 'handoff', text: [r.text, tail].filter(Boolean).join('\n\n'), reason: `ai_failed: ${r.error ?? 'empty reply'}`.slice(0, 300), ...meta };
   }

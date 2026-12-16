@@ -7,7 +7,7 @@ process.env.GROQ_API_KEY = 'test-groq';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { decideBotReply, runBotTurn, detectScript, isGreetingOnly, salamReturn } = require('./bot-turn') as typeof import('./bot-turn');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { DEFAULT_AI_CONFIG, mergeAiConfig } = require('./ai-config.service') as typeof import('./ai-config.service');
+const { DEFAULT_AI_CONFIG, mergeAiConfig, upgradeStoredConfig } = require('./ai-config.service') as typeof import('./ai-config.service');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { botTiming } = require('./model-router') as typeof import('./model-router');
 
@@ -107,7 +107,7 @@ const decideCfg = (over: Record<string, unknown> = {}) => mergeAiConfig(DEFAULT_
   gating: { ...DEFAULT_AI_CONFIG.gating, ...(over.gating as object) } as never,
 });
 const ask = (inboundText: string, extra: Record<string, unknown> = {}) =>
-  decideBotReply({ cfg: decideCfg(), history: [], inboundText, isFirstReply: false, ...extra });
+  decideBotReply({ cfg: decideCfg(), history: [], inboundText, isFirstReply: false, now: new Date('2026-12-16T09:00:00Z'), ...extra });
 
 test('after a handoff the bot stays silent', async () => {
   const d = await ask('وينكم؟', { paused: true });
@@ -136,11 +136,48 @@ test('the model writes the transfer message itself: a real handoff, sent once', 
 });
 
 test('handoff outside team hours says when the team replies', async () => {
-  const cfg = decideCfg({ handoff: { teamHoursEnabled: true, teamHoursStart: '09:00', teamHoursEnd: '18:00', teamDays: [0, 1, 2, 3, 4] } });
-  const night = await ask('الأسعار', { cfg, now: new Date('2026-12-16T19:00:00Z') });
-  assert.equal(night.text, 'وصلتنا رسالتك، وفريقنا يرد عليك بكرة من الساعة 9 الصبح.');
-  const day = await ask('الأسعار', { cfg, now: new Date('2026-12-16T09:00:00Z') });
-  assert.match(day.text!, /بعد شوي/);
+  const cfg = decideCfg({ handoff: { dayOffTransferMessage: 'إجازة، نرجع {next_time}' } });
+  const at = async (iso: string, text = 'الأسعار') => (await ask(text, { cfg, now: new Date(iso) })).text;
+  assert.equal(await at('2026-12-16T09:00:00Z'), 'بحوّلك لفريقنا الآن، بيردون عليك بعد شوي'); // Wednesday noon
+  assert.equal(await at('2026-12-16T19:00:00Z'), 'أبشر، فريقنا يرد عليك بكرة من الساعة 9 الصبح 🙏');
+  assert.equal(await at('2026-12-17T19:00:00Z'), 'إجازة، نرجع السبت من الساعة 9 الصبح'); // Thursday night, Friday off
+  assert.equal(await at('2026-12-18T09:00:00Z'), 'أبشر، فريقنا يرد عليك بكرة من الساعة 9 الصبح 🙏'); // Friday
+  // An Arabic message is no use to someone writing in English.
+  assert.equal(await at('2026-12-17T19:00:00Z', 'I want a refund'), 'We got your message. Our team will reply on Saturday from 9 AM.');
+});
+
+test('the bot answers day and night unless it is set to team hours', async () => {
+  const friday = new Date('2026-12-18T22:00:00Z');
+  assert.equal((await ask('كم المدة؟', { now: friday })).action, 'reply');
+  const keeps = (offHoursMessage: string) => decideCfg({ gating: { replySchedule: 'team_hours', offHoursMessage } });
+  assert.deepEqual([(await ask('كم المدة؟', { now: friday, cfg: keeps('') })).action, sent.length], ['silent', 1]);
+  assert.equal((await ask('كم المدة؟', { now: friday, cfg: keeps('نرجع {next_time}') })).text, 'نرجع اليوم من الساعة 9 الصبح');
+});
+
+test('after a person, the bot is told to continue and not to qualify again', async () => {
+  await ask('تمام', { teamMessages: ['السعر 900 ريال'] });
+  assert.match(sent[0].system, /already talked with this customer[\s\S]*السعر 900 ريال[\s\S]*do not repeat the qualification questions/);
+});
+
+test('upgrading saved settings adds the new ones and keeps everything else', () => {
+  const stored = {
+    enabled: true,
+    businessRules: ['قاعدة'],
+    personality: { persona: 'سارة' },
+    handoff: { customTriggers: ['الأسعار'], transferMessage: 'نصي', offHoursTransferMessage: '', teamDays: [0, 1, 2, 3, 4], resumeOnHumanReply: true },
+    gating: { batchWindowSeconds: 6, pauseDurationHours: 8 },
+  } as never;
+  const { config, upgraded, adjusted } = upgradeStoredConfig(stored);
+  assert.ok(upgraded);
+  assert.deepEqual(adjusted.sort(), ['gating.pauseDurationHours', 'handoff.offHoursTransferMessage', 'handoff.resumeOnHumanReply', 'handoff.teamDays']);
+  assert.deepEqual([config.enabled, config.businessRules, config.personality.persona, config.handoff.transferMessage, config.gating.batchWindowSeconds], [true, ['قاعدة'], 'سارة', 'نصي', 6]);
+  assert.deepEqual([config.handoff.teamDays, config.handoff.resumeOnHumanReply, config.gating.pauseDurationHours, config.gating.replySchedule, config.handoff.overwriteLeadFields], [[0, 1, 2, 3, 4, 6], false, 24, 'always', false]);
+  // Once only: what the admin chooses from here on is never touched.
+  const chosen = { ...config, handoff: { ...config.handoff, resumeOnHumanReply: true }, gating: { ...config.gating, pauseDurationHours: 8 } };
+  assert.deepEqual(upgradeStoredConfig(chosen), { config: chosen, upgraded: false, adjusted: [] });
+  // A bot that kept its own hours keeps them.
+  const hours = upgradeStoredConfig({ gating: { businessHoursEnabled: true, businessHoursStart: '10:00', businessHoursEnd: '22:00' } } as never).config;
+  assert.deepEqual([hours.gating.replySchedule, hours.handoff.teamHoursStart, hours.handoff.teamHoursEnd, hours.handoff.teamDays.length], ['team_hours', '10:00', '22:00', 7]);
 });
 
 test('no usable AI reply → fallback message and a handoff', async () => {

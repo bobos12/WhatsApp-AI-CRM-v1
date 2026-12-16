@@ -58,7 +58,7 @@ const configure = (over: Partial<Record<keyof AiConfig, object>> = {}) => {
   const cfg = mergeAiConfig(base, {
     conversation: { ...base.conversation, welcomeMessage: WELCOME, welcomeMessageExact: false, ...over.conversation },
     gating: { ...base.gating, batchWindowSeconds: 1, typingDelayMs: 0, pauseDurationHours: 8, ...over.gating },
-    handoff: { ...base.handoff, enabled: true, customTriggers: ['الأسعار'], transferMessage: TRANSFER, ...over.handoff },
+    handoff: { ...base.handoff, enabled: true, customTriggers: ['الأسعار'], transferMessage: TRANSFER, teamHoursStart: '00:00', teamHoursEnd: '00:00', teamDays: [0, 1, 2, 3, 4, 5, 6], ...over.handoff },
   } as Partial<AiConfig>);
   (aiConfigService as unknown as { cache: Map<string, AiConfig> }).cache.set(TENANT, cfg);
 };
@@ -146,6 +146,7 @@ live('a message sent while the bot is writing gets its own reply', async () => {
 });
 
 live('handoff: one transfer message, then silence, and the lead is ready for the team', async () => {
+  configure({ handoff: { resumeOnHumanReply: true } });
   await receive('مرحبا كم الاسعار؟');
   await waitForLogs(1);
   const note = await until('the summary note', () => inTenant(async () => prisma.internalNote.findFirst()));
@@ -186,17 +187,95 @@ live('two turns racing to hand off send one transfer message', async () => {
   assert.equal(sentTexts.length, 1);
 });
 
-live('with "resume when a person replies" off, the bot waits out the pause', async () => {
-  configure({ handoff: { resumeOnHumanReply: false } });
-  await receive('كم الأسعار؟');
+const setConversation = (id: string, data: object) => inTenant(async () => prisma.conversation.update({ where: { id }, data }));
+const humanSays = async (id: string, body: string) => {
+  await inTenant(async () => prisma.message.create({ data: { externalId: `human-${n += 1}`, sessionId: 'test-channel', direction: 'OUTBOUND', from: 'x', to: PHONE, phone: PHONE, conversationId: id, fromMe: true, body, timestamp: new Date() } }));
+  await inTenant(() => markHumanReplied(id));
+};
+const hoursLeft = async () => ((await conversation()).botPausedUntil!.getTime() - Date.now()) / 3_600_000;
+
+live('a person replies: the bot waits for their silence, then continues and hands back to them', async () => {
+  configure({ gating: { pauseDurationHours: 24 } });
+  await inTenant(async () => prisma.user.create({ data: { id: 'agent-2', tenantId: TENANT, name: 'B', email: 'b@example.test', password: 'x', role: 'AGENT' } }));
+  await receive('مرحبا، كم الأسعار؟');
   await waitForLogs(1);
+  await until('the summary note', () => inTenant(async () => prisma.internalNote.findFirst()));
   const conv = await conversation();
-  await inTenant(() => markHumanReplied(conv.id));
-  assert.ok((await conversation()).botPausedUntil);
-  await inTenant(async () => prisma.conversation.update({ where: { id: conv.id }, data: { botPausedUntil: new Date(Date.now() - 1000) } }));
-  await receive('عندكم تصميم مواقع؟');
-  assert.equal((await waitForLogs(2))[1].outcome, 'reply');
-  assert.equal((await conversation()).handoffAt, null);
+  await setConversation(conv.id, { assignedTo: 'agent-2', botPausedUntil: new Date(Date.now() + 3_600_000) });
+
+  await humanSays(conv.id, 'السعر لك 900 ريال');
+  assert.ok(await hoursLeft() > 23.9, 'every team message restarts the pause');
+  assert.equal((await conversation()).contact.contactTags.length, 0);
+  await receive('تمام، أفكر وأرجع لك.');
+  assert.deepEqual((await waitForLogs(2)).map((l) => l.reason).slice(1), ['handed_off']);
+
+  // The pause runs out two days later, past the new-session gap.
+  await inTenant(async () => prisma.$executeRaw`UPDATE "Message" SET "timestamp" = "timestamp" - interval '2 days'`);
+  await setConversation(conv.id, { botPausedUntil: new Date(Date.now() - 1000), lastHumanReplyAt: new Date(Date.now() - 47 * 3_600_000) });
+  sentTexts = [];
+  await receive('طيب كيف نبدأ؟');
+  assert.equal((await waitForLogs(3))[2].outcome, 'reply');
+  assert.deepEqual(sentTexts, ['السيو يبدأ من 1000 ريال.']); // no second welcome
+  const system = String(chats.at(-1)!.messages[0].content);
+  assert.match(system, /already talked with this customer[\s\S]*- السعر لك 900 ريال/);
+  assert.doesNotMatch(system.split('already talked')[1].split('Continue from')[0], /بحوّلك/); // the bot's own words are not the team's
+  assert.match(system, /service: سيو/);
+  assert.match(JSON.stringify(chats.at(-1)!.messages), /أفكر وأرجع لك/);
+
+  await receive('أبغى الأسعار كاملة.');
+  assert.equal((await waitForLogs(4))[3].outcome, 'handoff');
+  assert.equal((await conversation()).assignedTo, 'agent-2');
+});
+
+live('the pause settings do what they say', async () => {
+  // Counted from the first team message only.
+  configure({ handoff: { resetPauseOnHumanMessage: false }, gating: { pauseDurationHours: 5 } });
+  await receive('كم مدة المشروع؟');
+  await waitForLogs(1);
+  const { id } = await conversation();
+  await humanSays(id, 'أهلا، أنا معك');
+  assert.ok(Math.abs(await hoursLeft() - 5) < 0.1, 'a team member stepping in pauses the bot');
+  await setConversation(id, { botPausedUntil: new Date(Date.now() + 3_600_000) });
+  await humanSays(id, 'دقيقة');
+  assert.ok(await hoursLeft() < 1.1);
+  // Back at once.
+  configure({ handoff: { resumeOnHumanReply: true } });
+  await humanSays(id, 'تفضل');
+  assert.equal((await conversation()).botPausedUntil, null);
+});
+
+live('lead details: only the chosen ones, and the team\'s own values stay unless overwriting is on', async () => {
+  const handOff = async (over: object, notes: number) => {
+    configure({ handoff: over });
+    await receive('كم الأسعار؟');
+    await until('the summary note', async () => (await inTenant(async () => prisma.internalNote.count())) === notes);
+    const c = await conversation();
+    await inTenant(() => aiBotService.resumeBot(c.id));
+    return c;
+  };
+  let c = await handOff({ leadFields: ['service'] }, 1);
+  assert.deepEqual([c.contact.customFields, c.contact.name === 'سارة'], [{ lead_service: 'سيو' }, false]);
+  await inTenant(async () => prisma.contact.update({ where: { id: c.contactId }, data: { name: 'أم خالد', customFields: { lead_service: 'كتبها الفريق' } } }));
+  c = await handOff({}, 2);
+  assert.deepEqual([c.contact.name, c.contact.customFields], ['أم خالد', { lead_service: 'كتبها الفريق', lead_name: 'سارة' }]);
+  c = await handOff({ overwriteLeadFields: true }, 3);
+  assert.deepEqual([c.contact.name, c.contact.customFields], ['سارة', { lead_service: 'سيو', lead_name: 'سارة' }]);
+  c = await handOff({ leadFields: [] }, 4);
+  assert.doesNotMatch((await inTenant(async () => prisma.internalNote.findFirstOrThrow({ where: { isPinned: true } }))).body, /تعذّر/);
+});
+
+live('deploying over settings saved by the previous version keeps them, and a copy', async () => {
+  const cache = (aiConfigService as unknown as { cache: Map<string, AiConfig> }).cache;
+  const before = { enabled: true, businessRules: ['لا تخترع أسعار'], company: { name: 'متجري' }, handoff: { transferMessage: 'نصي', resumeOnHumanReply: true }, gating: { pauseDurationHours: 8, batchWindowSeconds: 6 } };
+  await runAsPlatform(async () => prisma.setting.create({ data: { key: 'ai_config', tenantId: TENANT, value: before } }));
+  for (let boot = 1; boot <= 2; boot += 1) { cache.clear(); await aiConfigService.init(); }
+  assert.deepEqual([aiConfigService.storage.state, aiConfigService.storage.intact], ['ok', true]);
+  const rows = await runAsPlatform(async () => prisma.setting.findMany({ where: { tenantId: TENANT }, orderBy: { key: 'asc' } }));
+  assert.deepEqual(rows.map((r) => r.key), ['ai_config', 'ai_config_before_rev1']);
+  const now = rows[0].value as unknown as AiConfig;
+  assert.deepEqual([now.enabled, now.businessRules, now.company.name, now.handoff.transferMessage, now.gating.batchWindowSeconds], [true, ['لا تخترع أسعار'], 'متجري', 'نصي', 6]);
+  assert.deepEqual([now.gating.replySchedule, now.gating.pauseDurationHours, now.handoff.resetPauseOnHumanMessage, now.handoff.leadFields.length], ['always', 24, true, 9]);
+  assert.deepEqual(rows[1].value, before);
 });
 
 live('every strong model down: fallback message once and a handoff', async () => {

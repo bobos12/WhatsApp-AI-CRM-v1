@@ -29,8 +29,11 @@ export function isOpen(h: Hours, now: Date): boolean {
   return (works(day) && minutes >= start) || (works(day - 1) && minutes < end);
 }
 
-/** When the team next opens, in words: "بكرة من الساعة 9 الصبح" / "tomorrow from 9 AM". Null if no day is a working day. */
-export function nextOpening(h: Hours, now: Date, lang: 'ar' | 'en'): string | null {
+/**
+ * When the team next opens: in words ("بكرة من الساعة 9 الصبح", "السبت من الساعة 9 الصبح") and how
+ * many days ahead that is. Null if no day is a working day.
+ */
+export function nextOpening(h: Hours, now: Date, lang: 'ar' | 'en'): { when: string; daysAhead: number } | null {
   const { day, minutes } = local(now, h.timezone);
   const start = toMinutes(h.start, 540);
   for (let ahead = 0; ahead <= 7; ahead += 1) {
@@ -42,11 +45,11 @@ export function nextOpening(h: Hours, now: Date, lang: 'ar' | 'en'): string | nu
     const clock = `${hour % 12 || 12}${min}`;
     if (lang === 'en') {
       const when = ahead === 0 ? 'today' : ahead === 1 ? 'tomorrow' : `on ${DAYS_EN[d]}`;
-      return `${when} from ${clock} ${hour < 12 ? 'AM' : 'PM'}`;
+      return { when: `${when} from ${clock} ${hour < 12 ? 'AM' : 'PM'}`, daysAhead: ahead };
     }
-    const when = ahead === 0 ? 'اليوم' : ahead === 1 ? 'بكرة' : `يوم ${DAYS_AR[d]}`;
+    const when = ahead === 0 ? 'اليوم' : ahead === 1 ? 'بكرة' : DAYS_AR[d];
     const part = hour < 12 ? 'الصبح' : hour < 15 ? 'الظهر' : hour < 18 ? 'العصر' : 'المساء';
-    return `${when} من الساعة ${clock} ${part}`;
+    return { when: `${when} من الساعة ${clock} ${part}`, daysAhead: ahead };
   }
   return null;
 }
