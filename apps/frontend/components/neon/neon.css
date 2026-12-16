@@ -77,11 +77,6 @@
 .neo-logobolt{display:none!important}
 @keyframes neo-logoglow{0%,100%{opacity:.75}50%{opacity:1}}@keyframes neo-skylit{0%,79%{opacity:0}79.6%{opacity:.35}80.2%{opacity:.05}80.8%{opacity:1}82%{opacity:.4}82.6%{opacity:.85}84.5%{opacity:.25}85%{opacity:.55}90%{opacity:.05}94%,100%{opacity:0}}
 .neo-sheet{opacity:0;animation:neo-sheet ease-out infinite}@keyframes neo-sheet{0%,88%{opacity:0}89%{opacity:.6}90%{opacity:.15}91%{opacity:.45}95%,100%{opacity:0}}
-/* Dark mode: a still sky with the lightning held lit. */
-html.dark .neo-sky *{animation:none}
-html.dark .neo-sky .neo-strike{opacity:.5}
-html.dark .neo-sky .neo-skylit{opacity:.25}
-html.dark .neo-sky .neo-sheet{opacity:.2}
 
 .neo-noscroll{scrollbar-width:none}.neo-noscroll::-webkit-scrollbar{display:none}
 
@@ -115,8 +110,7 @@ html.dark .neo-sky .neo-sheet{opacity:.2}
   .nl,html:not(.dark) .neo-shell{--solid:#fff;--solid2:#fff}
   .neo-sky{contain:strict;transform:translateZ(0)}
   .neo-sky :is(.neo-aur,.neo-cloud){animation:none}
-  html:not(.dark) .neo-sky :is(.neo-strike,.neo-skylit,.neo-sheet){display:none}
-  html.dark .neo-sky .neo-strike{opacity:.36}
+  .neo-sky :is(.neo-strike,.neo-skylit,.neo-sheet){display:none}
 
   .neo-shell *:not(.wa,.wa *,.ui-legacy,.ui-legacy *){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
   .neo-shell :where(.panel,.border-line.bg-surface,.border-line.sm\:bg-surface):not(.wa *){background:var(--solid)}
