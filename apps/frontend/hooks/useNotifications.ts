@@ -90,7 +90,7 @@ export const useNotificationStore = create<NotificationsState>((set, get) => ({
     set({ loading: true });
     try {
       const [list, count] = await Promise.all([
-        api.get('/api/notifications?limit=30'),
+        api.get('/api/notifications?limit=60'),
         api.get('/api/notifications/unread-count'),
       ]);
       set({
@@ -116,7 +116,7 @@ export const useNotificationStore = create<NotificationsState>((set, get) => ({
     const existing = prev.find((x) => x.id === n.id);
     // A folded chat notification moves back to the top; it only adds to the
     // unread count if it had already been read.
-    const items = [n, ...prev.filter((x) => x.id !== n.id)].slice(0, 50);
+    const items = [n, ...prev.filter((x) => x.id !== n.id)].slice(0, 60);
     const bump = !n.isRead && (!existing || existing.isRead) ? 1 : 0;
     set({ items, unread: get().unread + bump });
   },

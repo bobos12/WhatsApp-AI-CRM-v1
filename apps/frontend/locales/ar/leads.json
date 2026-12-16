@@ -87,7 +87,18 @@
       "openChat": "فتح المحادثة",
       "dismiss": "إغلاق"
     },
-    "newCount": "{{count}} جديد"
+    "newCount": "{{count}} جديد",
+    "viewChats": "كل المحادثات",
+    "earlier": "أقدم",
+    "tabs": {
+      "all": "الكل",
+      "messages": "الرسائل",
+      "alerts": "التنبيهات",
+      "hot": "عملاء ساخنون"
+    },
+    "emptyMessages": "لا رسائل جديدة",
+    "emptyAlerts": "لا تنبيهات",
+    "emptyHot": "لا عملاء ساخنون الآن"
   },
   "refreshAlerts": "تحديث وإرسال تنبيهات",
   "refreshing": "جارٍ إرسال التنبيهات…",

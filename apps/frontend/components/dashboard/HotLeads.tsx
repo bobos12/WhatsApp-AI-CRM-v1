@@ -22,7 +22,7 @@ function Ring({ size, score }: { size: number; score: number }) {
 }
 
 /** The saved name, unless it has no letters or digits (".", emoji only). */
-const nameOf = (l: HotLead) => {
+export const nameOf = (l: HotLead) => {
   const n = (l.contact?.name || '').trim();
   return /[\p{L}\p{N}]/u.test(n) ? n : formatPhone(l.contact?.phone || '');
 };

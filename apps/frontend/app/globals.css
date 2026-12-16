@@ -1609,16 +1609,6 @@ input, textarea, select {
     transform-origin: var(--radix-dropdown-menu-content-transform-origin, var(--radix-select-content-transform-origin, var(--radix-popover-content-transform-origin, var(--menu-origin, top center))));
   }
   .menu[data-state='open'], .menu-enter { animation: menuIn var(--dur-base) var(--ease-out) backwards; }
-  /* A floating panel that holds reading matter (notifications): solid, so its
-     text is crisp whatever lies behind it. Short menus stay glass. */
-  .float-panel {
-    @apply overflow-hidden text-ink outline-none;
-    border-radius: var(--r-float);
-    background-color: rgb(var(--surface));
-    box-shadow: 0 0 0 1px rgb(var(--line)), var(--elev-3);
-    transform-origin: var(--menu-origin, top center);
-  }
-  html.dark .float-panel { box-shadow: 0 0 0 1px rgb(var(--line-strong) / 0.7), var(--elev-3); }
   .menu[data-state='closed'] { animation: menuOut 120ms ease-in both; }
   .menu-item {
     @apply relative flex min-h-[36px] w-full cursor-pointer select-none items-center gap-2.5 rounded-[10px] px-2.5 text-start text-[13px] font-medium text-ink-2 outline-none;

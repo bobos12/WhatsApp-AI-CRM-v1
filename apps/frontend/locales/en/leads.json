@@ -87,7 +87,18 @@
       "openChat": "Open chat",
       "dismiss": "Dismiss"
     },
-    "newCount": "{{count}} new"
+    "newCount": "{{count}} new",
+    "viewChats": "All conversations",
+    "earlier": "Earlier",
+    "tabs": {
+      "all": "All",
+      "messages": "Messages",
+      "alerts": "Alerts",
+      "hot": "Hot leads"
+    },
+    "emptyMessages": "No new messages",
+    "emptyAlerts": "No alerts",
+    "emptyHot": "No hot leads right now"
   },
   "refreshAlerts": "Refresh & Alert",
   "refreshing": "Sending alerts…",
