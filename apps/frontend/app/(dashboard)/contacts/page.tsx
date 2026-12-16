@@ -373,8 +373,10 @@ export default function ContactsPage() {
               { key: 'unsaved', label: t('segments.unsaved'), count: counts.unsaved },
             ]}
           />
-          <SearchField value={search} onChange={setSearch} placeholder={t('searchPlaceholder')} />
-          <FilterButton onClick={() => setShowFilters((f) => !f)} open={showFilters} active={showFilters || filterCount > 0} count={filterCount} />
+          <div style={{ flex: phone ? '1 1 100%' : '1 1 400px', maxWidth: phone ? undefined : 550, display: 'flex', alignItems: 'center', gap: phone ? 8 : 12, minWidth: 0 }}>
+            <SearchField value={search} onChange={setSearch} placeholder={t('searchPlaceholder')} />
+            <FilterButton onClick={() => setShowFilters((f) => !f)} open={showFilters} active={showFilters || filterCount > 0} count={filterCount} />
+          </div>
           {!phone && <DensityToggle dense={dense} onChange={setDense} />}
         </div>
 

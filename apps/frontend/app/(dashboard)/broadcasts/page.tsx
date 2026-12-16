@@ -408,8 +408,10 @@ export default function BroadcastsPage() {
             onChange={(v) => { setSeg(v); setPage(1); }}
             items={(['all', 'sent', 'scheduled', 'drafts'] as Seg[]).map((k) => ({ key: k, label: t(`neon.segs.${k}`), count: segCount(k) }))}
           />
-          <SearchField value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder={t('searchPlaceholder')} />
-          <FilterButton onClick={() => setShowFilters((f) => !f)} open={showFilters} active={showFilters || filterCount > 0} count={filterCount} />
+          <div style={{ flex: phone ? '1 1 100%' : '1 1 400px', maxWidth: phone ? undefined : 550, display: 'flex', alignItems: 'center', gap: phone ? 8 : 12, minWidth: 0 }}>
+            <SearchField value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder={t('searchPlaceholder')} />
+            <FilterButton onClick={() => setShowFilters((f) => !f)} open={showFilters} active={showFilters || filterCount > 0} count={filterCount} />
+          </div>
           {!phone && <DensityToggle dense={dense} onChange={setDense} />}
         </div>
 
