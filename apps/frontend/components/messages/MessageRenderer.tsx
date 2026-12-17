@@ -1,8 +1,11 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { Check, CheckCircle2, ChevronDown, Copy, Forward, Plus, Reply, Smile, Trash2 } from 'lucide-react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Check, CheckCircle2, ChevronDown, Copy, Download, Forward, Plus, Reply, Smile, Trash2 } from 'lucide-react';
 import EmojiPicker from '../ui/EmojiPicker';
+import VoiceNotePlayer from './VoiceNotePlayer';
+import QuoteCard, { type QuotedInfo } from './QuoteCard';
+import { downloadFile } from '@/lib/download-file';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -73,8 +76,8 @@ export function legacyToDto(msg: LegacyMessage): MessageDTO & { _reactions?: Leg
   const isOutbound = msg.senderType === 'agent' || msg.fromMe || msg.direction === 'OUTBOUND';
   const direction = isOutbound ? 'outbound' : ('inbound' as const);
   const status = ((msg.status ?? 'received').toLowerCase()) as MessageStatus;
-  const reply: ReplyReference | null = msg.replyToBody
-    ? { messageId: msg.replyToId ?? null, externalId: null, preview: msg.replyToBody, kind: 'text' }
+  const reply: ReplyReference | null = msg.replyToBody || msg.replyToId
+    ? { messageId: msg.replyToId ?? null, externalId: null, preview: msg.replyToBody ?? '', kind: 'text' }
     : null;
 
   // schemaVersion=1 messages carry a pre-computed renderable.
@@ -124,8 +127,8 @@ export function legacyToDto(msg: LegacyMessage): MessageDTO & { _reactions?: Leg
   // Use mediaCaption as caption; fall back to body only when it's not a generic label
   const caption = msg.mediaCaption || (!isGenericBody && msg.body ? msg.body : undefined) || undefined;
 
-  if (msg.replyToBody) {
-    blocks.push({ type: 'reply_quote', preview: msg.replyToBody, kind: 'text' });
+  if (reply) {
+    blocks.push({ type: 'reply_quote', preview: reply.preview, kind: 'text' });
   }
 
   if (isMediaType) {
@@ -187,6 +190,37 @@ export function legacyToDto(msg: LegacyMessage): MessageDTO & { _reactions?: Leg
   } as any;
 }
 
+// ── Quoted message ────────────────────────────────────────────────────────────
+
+/** Sum up a message for the quote shown above a reply to it. */
+export function describeQuoted(msg: LegacyMessage): QuotedInfo {
+  const { blocks } = legacyToDto(msg).renderable;
+  const media = blocks.map((b) => (b.type === 'media' || b.type === 'header_media' ? b.media : null)).find(Boolean) ?? null;
+  const caption = blocks.map((b) => (b.type === 'media' ? b.caption : null)).find(Boolean);
+  const words = blocks.map((b) => (b.type === 'body_text' ? b.text : null)).find(Boolean);
+  const type = media?.mediaType;
+  const kind = !type ? 'text' : type === 'audio' ? 'voice' : type;
+  return {
+    id: msg.id,
+    fromMe: Boolean(msg.senderType === 'agent' || msg.fromMe || msg.direction === 'OUTBOUND'),
+    kind,
+    text: (words || caption || (kind === 'document' ? media?.fileName : '') || (kind === 'text' ? msg.body : '') || '').trim(),
+    url: resolveUrl(media?.url),
+    duration: media?.durationSec ?? null,
+  };
+}
+
+/** What a bubble's blocks need to know about the chat around them. */
+interface BubbleContextValue {
+  messageId: string;
+  quoted?: QuotedInfo | null;
+  contact?: { name?: string | null; avatarUrl?: string | null; id?: string | null };
+  onQuoteClick?: (messageId: string) => void;
+  /** Time and ticks, for blocks that draw them inside their own layout. */
+  footer?: React.ReactNode;
+}
+const BubbleContext = createContext<BubbleContextValue>({ messageId: '' });
+
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 const API_BASE = typeof window !== 'undefined'
@@ -229,11 +263,6 @@ function formatTime(ts: string) {
   return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
-function formatClock(s: number) {
-  const n = Number.isFinite(s) ? Math.max(0, s) : 0;
-  return `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2, '0')}`;
-}
-
 // ── Status ticks (§7.2 of design doc) ────────────────────────────────────────
 
 function StatusTick({ status }: { status: MessageStatus }) {
@@ -274,78 +303,19 @@ function StatusTick({ status }: { status: MessageStatus }) {
   );
 }
 
-// ── Voice note player ─────────────────────────────────────────────────────────
-
-function VoiceNotePlayer({ src, duration, isFromMe }: { src: string; duration?: number | null; isFromMe: boolean }) {
-  const { t } = useTranslation('chat');
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const [playing, setPlaying] = useState(false);
-  const [current, setCurrent] = useState(0);
-  const [total, setTotal] = useState(duration ?? 0);
-
-  useEffect(() => {
-    const el = audioRef.current;
-    if (!el) return;
-    const handlers = {
-      play:            () => setPlaying(true),
-      pause:           () => setPlaying(false),
-      ended:           () => { setPlaying(false); setCurrent(0); },
-      timeupdate:      () => setCurrent(el.currentTime || 0),
-      loadedmetadata:  () => { if (Number.isFinite(el.duration)) setTotal(el.duration); },
-    };
-    for (const [e, fn] of Object.entries(handlers)) el.addEventListener(e, fn as EventListener);
-    return () => { for (const [e, fn] of Object.entries(handlers)) el.removeEventListener(e, fn as EventListener); };
-  }, []);
-
-  const progress = total ? Math.min(100, (current / total) * 100) : 0;
-  const remaining = total ? Math.max(0, total - current) : 0;
-
-  const toggle = async () => {
-    const el = audioRef.current;
-    if (!el) return;
-    el.paused ? await el.play() : el.pause();
-  };
-
-  const seek = (v: number) => {
-    const el = audioRef.current;
-    if (!el || !total) return;
-    el.currentTime = Math.min(total, Math.max(0, v));
-    setCurrent(el.currentTime);
-  };
-
-  return (
-    <div className="flex w-[260px] max-w-full items-center gap-2.5 py-0.5 sm:w-[300px]">
-      <audio ref={audioRef} preload="metadata" className="hidden"><source src={src} /></audio>
-      <button type="button" onClick={toggle}
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-brand-fg transition-transform active:scale-95"
-        aria-label={playing ? t('message.pauseAudio') : t('message.playAudio')}>
-        {playing
-          ? <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
-          : <svg viewBox="0 0 24 24" className="ms-0.5 h-4 w-4 fill-current"><path d="M8 5v14l11-7z" /></svg>}
-      </button>
-      {/* Force LTR: an audio scrubber always fills left→right, Arabic included. */}
-      <div className="min-w-0 flex-1" dir="ltr">
-        <input type="range" min={0} max={Math.max(0, total || 0)} step="0.1" value={current}
-          onChange={(e) => seek(Number(e.target.value))}
-          style={{ '--vn-progress': `${progress}%` } as CSSProperties}
-          className={`vn-range ${isFromMe ? 'vn-light' : 'vn-dark'}`}
-          aria-label={t('message.seekAudio')} />
-        <div className="mt-1 flex justify-between text-[11px] tabular-nums text-ink-3">
-          <span>{formatClock(playing || current > 0 ? current : total || 0)}</span>
-          {playing && <span>-{formatClock(remaining)}</span>}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 // ── Individual block renderers ─────────────────────────────────────────────────
 
 function ReplyQuoteView({ block, isFromMe }: { block: { preview: string; kind: MessageKind }; isFromMe: boolean }) {
+  const { quoted, contact, onQuoteClick } = useContext(BubbleContext);
+  const info: QuotedInfo = quoted ?? { id: null, fromMe: null, kind: 'text', text: block.preview };
+  const target = info.id;
   return (
-    <div className={`-mx-[3px] mb-1 rounded-[7px] border-s-4 border-[#06A77D] px-2.5 py-1.5 text-[13.5px] leading-[1.3] dark:border-[#06CF9C] ${isFromMe ? 'bg-[rgb(var(--wa-quote-out))]' : 'bg-[rgb(var(--wa-quote-in))]'}`}>
-      <p className="line-clamp-3 text-ink-3">{block.preview || '(message)'}</p>
-    </div>
+    <QuoteCard
+      quoted={info}
+      name={contact?.name}
+      onClick={target && onQuoteClick ? () => onQuoteClick(target) : undefined}
+      className={`-mx-[5px] w-[calc(100%+10px)] ${isFromMe ? 'bg-[rgb(var(--wa-quote-out))]' : 'bg-[rgb(var(--wa-quote-in))]'}`}
+    />
   );
 }
 
@@ -372,6 +342,14 @@ function fileExtension(fileName: string | null | undefined, mime: string | null 
     'text/plain': 'TXT',
   };
   return (mime && mimeMap[mime]) ? mimeMap[mime] : 'FILE';
+}
+
+/** A sensible name for a saved file; voice notes and photos arrive without one. */
+export function mediaFileName(media: Pick<Media, 'fileName' | 'mime' | 'url'>, timestamp: string): string {
+  if (media.fileName) return media.fileName;
+  const ext = media.url?.split(/[?#]/)[0].match(/\.([a-z0-9]{2,5})$/i)?.[1] ?? media.mime?.split(/[/;]/)[1] ?? 'bin';
+  const kind = media.mime?.split('/')[0] === 'application' ? 'file' : media.mime?.split('/')[0] || 'file';
+  return `${kind}-${new Date(timestamp).toISOString().slice(0, 19).replace(/[:T]/g, '-')}.${ext}`;
 }
 
 function FileTypeIcon({ ext, isFromMe }: { ext: string; isFromMe: boolean }) {
@@ -432,6 +410,7 @@ function ImageLightbox({ src, alt, onClose }: { src: string; alt: string; onClos
 
 function MediaBlockView({ media, caption, isFromMe }: { media: Media; caption?: string; isFromMe: boolean }) {
   const { t } = useTranslation('chat');
+  const { messageId, contact, footer } = useContext(BubbleContext);
   const src = resolveUrl(media.url) ?? undefined;
   const type = media.mediaType;
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -506,7 +485,16 @@ function MediaBlockView({ media, caption, isFromMe }: { media: Media; caption?: 
 
   if (type === 'audio' || type === 'voice') {
     return src
-      ? <VoiceNotePlayer src={src} duration={media.durationSec} isFromMe={isFromMe} />
+      ? (
+        <VoiceNotePlayer
+          id={messageId}
+          src={src}
+          duration={media.durationSec}
+          isFromMe={isFromMe}
+          footer={footer}
+          avatar={isFromMe ? undefined : { src: contact?.avatarUrl, name: contact?.name, contactId: contact?.id }}
+        />
+      )
       : (
         <div className={`flex items-center gap-2 rounded-2xl px-3 py-2 ${isFromMe ? 'bg-black/10' : 'bg-raised'}`}>
           <svg viewBox="0 0 24 24" className="h-5 w-5 opacity-50 fill-current"><path d="M12 3a9 9 0 0 0-9 9h2a7 7 0 0 1 7-7V3z"/></svg>
@@ -915,9 +903,14 @@ export interface MessageRendererProps {
   selecting?: boolean;
   selected?: boolean;
   onToggleSelect?: () => void;
+  /** The message this one replies to. */
+  quoted?: QuotedInfo | null;
+  /** Tapping the quote goes to the original. */
+  onQuoteClick?: (messageId: string) => void;
+  contact?: BubbleContextValue['contact'];
 }
 
-export function MessageRenderer({ message, reactions: reactionsProp = [], conversationId, onReactionUpdate, onReply, onDelete, onForward, variant = 'chat', first = true, last = true, onLongPress, selecting = false, selected = false, onToggleSelect, reactBar = false, onReact }: MessageRendererProps) {
+export function MessageRenderer({ message, reactions: reactionsProp = [], conversationId, onReactionUpdate, onReply, onDelete, onForward, variant = 'chat', first = true, last = true, onLongPress, selecting = false, selected = false, onToggleSelect, reactBar = false, onReact, quoted, onQuoteClick, contact }: MessageRendererProps) {
   const { t } = useTranslation('chat');
   const isFromMe = message.direction === 'outbound';
   const { renderable, status, timestamp } = message;
@@ -1130,6 +1123,13 @@ export function MessageRenderer({ message, reactions: reactionsProp = [], conver
     setShowMenu(false);
   }
 
+  const media = blocks.map((b) => (b.type === 'media' || b.type === 'header_media' ? b.media : null)).find((m) => m?.url) ?? null;
+  function handleDownload() {
+    setShowMenu(false);
+    const url = resolveUrl(media?.url);
+    if (url && media) void downloadFile(url, mediaFileName(media, timestamp));
+  }
+
   const sheetItemCls = 'flex h-12 w-full items-center gap-3.5 rounded-xl px-3 text-start text-[15px] text-ink active:bg-raised';
   const menuItemCls = 'flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] text-ink-2 transition-colors hover:bg-raised hover:text-ink text-start';
 
@@ -1160,6 +1160,9 @@ export function MessageRenderer({ message, reactions: reactionsProp = [], conver
   const endsInText = lastContent?.kind === 'single' && lastContent.block.type === 'body_text' && !(status === 'failed' && isFromMe);
   const mediaOnly = segments.length === 1 && lastSeg?.kind === 'single' && lastSeg.block.type === 'media'
     && (lastSeg.block.media.mediaType === 'image' || lastSeg.block.media.mediaType === 'video') && !lastSeg.block.caption;
+  /** The voice player draws the time on its own last line, as WhatsApp does. */
+  const endsInVoice = !trailingButtons && lastContent?.kind === 'single' && lastContent.block.type === 'media'
+    && (lastContent.block.media.mediaType === 'audio' || lastContent.block.media.mediaType === 'voice') && !!lastContent.block.media.url;
   const footer = <BubbleFooter timestamp={timestamp} status={status} compatibility={renderable.compatibility} isFromMe={isFromMe} overlay={mediaOnly} />;
   const spacer = <span aria-hidden="true" className={`inline-block h-3 align-baseline ${isFromMe ? 'w-[82px]' : 'w-[62px]'}`} />;
 
@@ -1269,6 +1272,12 @@ export function MessageRenderer({ message, reactions: reactionsProp = [], conver
                   <span>{t('message.forwardMessage')}</span>
                 </button>
               )}
+              {media && (
+                <button type="button" onClick={handleDownload} className={menuItemCls}>
+                  <Download className="h-4 w-4 shrink-0 text-ink-3" />
+                  <span>{t('message.downloadFile')}</span>
+                </button>
+              )}
               {messageText && (
                 <button type="button" onClick={handleCopy} className={menuItemCls}>
                   <Copy className="h-4 w-4 shrink-0 text-ink-3" />
@@ -1316,6 +1325,7 @@ export function MessageRenderer({ message, reactions: reactionsProp = [], conver
               </button>
             )}
 
+            <BubbleContext.Provider value={{ messageId: message.id ?? '', quoted, contact, onQuoteClick, footer: endsInVoice ? footer : undefined }}>
             <div className="space-y-1.5">
               {contentSegs.map((seg, i) => {
                 if (seg.kind === 'buttons') {
@@ -1325,6 +1335,7 @@ export function MessageRenderer({ message, reactions: reactionsProp = [], conver
                 return <BlockRenderer key={i} block={seg.block} isFromMe={isFromMe} trailing={isLast && inlineTime ? spacer : undefined} />;
               })}
             </div>
+            </BubbleContext.Provider>
 
             {status === 'failed' && isFromMe && (
               <div className="mt-1.5 flex items-start gap-1.5 rounded-md bg-red-500/10 px-2 py-1 text-xs font-medium text-red-600 dark:text-red-400">
@@ -1338,7 +1349,7 @@ export function MessageRenderer({ message, reactions: reactionsProp = [], conver
               </div>
             )}
 
-            {(inlineTime && !trailingButtons) || mediaOnly
+            {endsInVoice ? null : (inlineTime && !trailingButtons) || mediaOnly
               ? <span className={`absolute ${mediaOnly ? 'bottom-2 end-2' : 'bottom-[6px] end-[10px] md:end-[9px]'}`}>{footer}</span>
               : <div dir={pageDir} className={`flex justify-end ${inlineTime ? '-mt-4' : 'mt-0.5'}`}>{footer}</div>}
 
@@ -1392,6 +1403,11 @@ export function MessageRenderer({ message, reactions: reactionsProp = [], conver
                 {onForward && (
                   <button type="button" onClick={sheetTap(() => { setShowMenu(false); onForward(message); })} className={sheetItemCls}>
                     <Forward className="h-5 w-5 shrink-0 text-ink-3" /><span>{t('message.forwardMessage')}</span>
+                  </button>
+                )}
+                {media && (
+                  <button type="button" onClick={sheetTap(handleDownload)} className={sheetItemCls}>
+                    <Download className="h-5 w-5 shrink-0 text-ink-3" /><span>{t('message.downloadFile')}</span>
                   </button>
                 )}
                 {messageText && (
@@ -1449,9 +1465,12 @@ interface LegacyMessageBubbleProps {
   selecting?: boolean;
   selected?: boolean;
   onToggleSelect?: () => void;
+  quoted?: QuotedInfo | null;
+  onQuoteClick?: (messageId: string) => void;
+  contact?: BubbleContextValue['contact'];
 }
 
-export function LegacyMessageBubble({ message, conversationId, onReactionUpdate, onReply, onDelete, onForward, first, last, onLongPress, selecting, selected, onToggleSelect, reactBar, onReact }: LegacyMessageBubbleProps) {
+export function LegacyMessageBubble({ message, conversationId, onReactionUpdate, onReply, onDelete, onForward, first, last, onLongPress, selecting, selected, onToggleSelect, reactBar, onReact, quoted, onQuoteClick, contact }: LegacyMessageBubbleProps) {
   const dto = legacyToDto(message);
   return (
     <MessageRenderer
@@ -1470,6 +1489,9 @@ export function LegacyMessageBubble({ message, conversationId, onReactionUpdate,
       onToggleSelect={onToggleSelect}
       reactBar={reactBar}
       onReact={onReact}
+      quoted={quoted}
+      onQuoteClick={onQuoteClick}
+      contact={contact}
     />
   );
 }

@@ -42,13 +42,16 @@ import {
   FlaskConical,
   Trash2,
   Copy,
+  Download,
   Reply,
   Forward,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Skeleton } from '../ui/Skeleton';
 import { localeFor } from '../../lib/format';
-import MessageBubble from '../messages/MessageRenderer';
+import MessageBubble, { describeQuoted, mediaFileName } from '../messages/MessageRenderer';
+import QuoteCard, { type QuotedInfo } from '../messages/QuoteCard';
+import { downloadFile } from '@/lib/download-file';
 import InteractiveComposer from '../chat/InteractiveComposer';
 import InteractiveSidebar, { type SidebarMessage } from '../chat/InteractiveSidebar';
 import SaveContactModal from './SaveContactModal';
@@ -98,6 +101,10 @@ interface Message {
   status?: 'SENT' | 'RECEIVED' | 'PROCESSED' | 'DELIVERED' | 'READ' | 'FAILED';
   replyToId?: string | null;
   replyToBody?: string | null;
+  /** The replied-to message, sent by the server when it is older than this page. */
+  quoted?: Message | null;
+  /** Who WhatsApp says wrote the replied-to message, when we don't have it. */
+  quotedFrom?: string | null;
   reactions?: Array<{ id: string; emoji: string; userId?: string | null; contactPhone?: string | null; user?: { id: string; name: string } | null }>;
 }
 
@@ -202,6 +209,17 @@ function getPreferredAudioMimeType() {
 type RightPanelTab = 'details' | 'notes' | 'history';
 
 // ── MessageDTO → legacy Message adapter ───────────────────────────────────────
+/** Older history in front of what's loaded, without repeating a page two loads both fetched. */
+function prependOlder(older: Message[], loaded: Message[] = []): Message[] {
+  const have = new Set(loaded.map((m) => m.id));
+  return [...older.filter((m) => !have.has(m.id)), ...loaded];
+}
+
+/** The saved copy of a message we just sent, keeping what it replied to. */
+function settle<T extends { replyToId?: string | null }>(sent: T, optimistic: { replyToId?: string | null }): T {
+  return sent.replyToId || !optimistic.replyToId ? sent : { ...sent, replyToId: optimistic.replyToId };
+}
+
 // Used so the modern crm:event path (via useRealtimeSync / Zustand store) can
 // also update ChatWindow's local state without a full re-fetch.
 function dtoToMsg(dto: any): Message & { clientId?: string; schemaVersion?: number; renderable?: any } {
@@ -445,7 +463,11 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
   }, []);
   const [isAssigning, setIsAssigning] = useState(false);
   const [peerTyping, setPeerTyping] = useState(false);
-  const [replyTo, setReplyTo] = useState<{ id: string; body: string; fromMe: boolean } | null>(null);
+  const [replyTo, setReplyTo] = useState<{ id: string; body: string; quoted: QuotedInfo } | null>(null);
+  const startReply = useCallback((m: Message) => {
+    setReplyTo({ id: m.id, body: m.body || m.mediaCaption || '', quoted: describeQuoted(m as any) });
+    textareaRef.current?.focus();
+  }, []);
   const [forwardMessage, setForwardMessage] = useState<any | null>(null);
   // ── Message selection (WhatsApp: hold a message, tap more, act on them) ──
   const [selectedMsgIds, setSelectedMsgIds] = useState<Set<string>>(new Set());
@@ -589,7 +611,7 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
     try {
       const data = await api.get(`/api/conversations/${conversationId}/messages?limit=50&cursor=${encodeURIComponent(paginationCursor)}`);
       if (data?.messages?.length) {
-        setConversation((prev) => prev ? { ...prev, messages: [...data.messages, ...(prev.messages ?? [])] } : prev);
+        setConversation((prev) => prev ? { ...prev, messages: prependOlder(data.messages, prev.messages) } : prev);
         setPaginationCursor(data.nextCursor ?? null);
         setHasOlderMessages(Boolean(data.hasMore));
         requestAnimationFrame(() => {
@@ -604,6 +626,53 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
       setIsLoadingOlder(false);
     }
   }, [conversationId, hasOlderMessages, paginationCursor]);
+
+  const activeChatRef = useRef(conversationId);
+  activeChatRef.current = conversationId;
+
+  /** Go to a message and flash it, loading older history if it isn't here yet. */
+  const jumpToMessage = useCallback(async (id: string) => {
+    const find = () => scrollContainerRef.current?.querySelector<HTMLElement>(`[data-mid="${CSS.escape(id)}"]`) ?? null;
+    let row = find();
+    if (!row && conversationId && paginationCursor && !isLoadingOlderRef.current) {
+      isLoadingOlderRef.current = true;
+      setIsLoadingOlder(true);
+      try {
+        let cursor: string | null = paginationCursor;
+        let older: Message[] = [];
+        let found = false;
+        for (let page = 0; cursor && !found && page < 10; page++) {
+          const data: any = await api.get(`/api/conversations/${conversationId}/messages?limit=100&cursor=${encodeURIComponent(cursor)}`);
+          if (activeChatRef.current !== conversationId) return;
+          older = [...(data?.messages ?? []), ...older];
+          cursor = data?.nextCursor ?? null;
+          found = older.some((m) => m.id === id);
+        }
+        if (found) {
+          isAtBottomRef.current = false;
+          setConversation((prev) => (prev ? { ...prev, messages: prependOlder(older, prev.messages) } : prev));
+          setPaginationCursor(cursor);
+          setHasOlderMessages(Boolean(cursor));
+          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+          row = find();
+        }
+      } catch { /* falls through to the notice below */ } finally {
+        isLoadingOlderRef.current = false;
+        setIsLoadingOlder(false);
+      }
+    }
+    const pane = scrollContainerRef.current;
+    if (!row || !pane) { toast.info(t('message.quoteNotFound')); return; }
+    const top = pane.scrollTop + row.getBoundingClientRect().top - pane.getBoundingClientRect().top;
+    const far = Math.abs(top - pane.scrollTop) > pane.clientHeight * 4;
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    pane.scrollTo({ top: top - Math.max(16, (pane.clientHeight - row.offsetHeight) / 2), behavior: far || calm ? 'auto' : 'smooth' });
+    row.classList.remove('msg-flash');
+    void row.offsetWidth;
+    row.classList.add('msg-flash');
+    const flashed = row;
+    setTimeout(() => flashed.classList.remove('msg-flash'), 1800);
+  }, [conversationId, paginationCursor, toast, t]);
 
   const markAsRead = useCallback(() => {
     if (!conversationId) return;
@@ -814,7 +883,7 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
         if (optimisticIdx !== -1) {
           // replace optimistic with real message
           next = [...msgs];
-          next[optimisticIdx] = data.message;
+          next[optimisticIdx] = settle(data.message, msgs[optimisticIdx]);
         } else {
           next = [...msgs, data.message];
         }
@@ -917,7 +986,7 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
       let next: any[];
       if (optimisticIdx !== -1) {
         next = [...msgs];
-        next[optimisticIdx] = newMsg;
+        next[optimisticIdx] = settle(newMsg, msgs[optimisticIdx]);
       } else {
         next = [...msgs, newMsg];
       }
@@ -984,7 +1053,7 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
           });
           if (optIdx !== -1) {
             msgs = [...msgs];
-            msgs[optIdx] = newMsg;
+            msgs[optIdx] = settle(newMsg, msgs[optIdx]);
           } else {
             msgs = [...msgs, newMsg];
           }
@@ -1023,6 +1092,25 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
   const contactId = conversation?.contact?.id;
   const contactAvatar = conversation?.contact?.customFields?.avatarUrl;
   const messages = conversation?.messages ?? [];
+  const messageIndex = useMemo(() => {
+    const byId = new Map<string, Message>();
+    for (const m of conversation?.messages ?? []) byId.set(m.id, m);
+    return byId;
+  }, [conversation?.messages]);
+
+  /** What a reply points at: the loaded message, else the server's copy, else what WhatsApp told us. */
+  const quotedFor = (msg: Message): QuotedInfo | null => {
+    const original = (msg.replyToId && messageIndex.get(msg.replyToId)) || msg.quoted;
+    if (original) return describeQuoted(original as any);
+    if (!msg.replyToId && !msg.quotedFrom) return null;
+    const phone = (conversation?.contact?.phone ?? '').replace(/\D/g, '');
+    return {
+      id: msg.replyToId ?? null,
+      fromMe: msg.quotedFrom && phone ? msg.quotedFrom !== phone : null,
+      kind: 'text',
+      text: msg.replyToBody ?? '',
+    };
+  };
   const isOpen = conversation?.status === 'OPEN';
   const statusLabel = conversation?.status?.toLowerCase() || 'unknown';
   const recordingLabel = formatDuration(recordingSeconds || 0) || '0:00';
@@ -1375,6 +1463,10 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
         formData.append('mediaCaption', caption);
         formData.append('media', media);
         formData.append('clientId', clientId);
+        if (replyTo) {
+          formData.append('replyToId', replyTo.id);
+          formData.append('replyToBody', replyTo.body);
+        }
         await apiForm(`/api/conversations/${conversationId}/reply`, formData);
         if (pendingFollowUp.trim()) {
           await api.post(`/api/conversations/${conversationId}/reply`, {
@@ -1751,9 +1843,8 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
                   <button
                     type="button"
                     onClick={() => {
-                      setReplyTo({ id: singleMsg.id, body: singleMsg.body || singleMsg.mediaCaption || '', fromMe: singleMsg.fromMe });
+                      startReply(singleMsg);
                       clearMsgSelection();
-                      textareaRef.current?.focus();
                     }}
                     className={barBtn}
                     aria-label={t('message.replyMessage')}
@@ -1764,6 +1855,20 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
                 {selectedText && (
                   <button type="button" onClick={copySelected} className={barBtn} aria-label={t('message.copyMessage')}>
                     <Copy className="h-[20px] w-[20px]" />
+                  </button>
+                )}
+                {singleMsg?.mediaUrl && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const url = describeQuoted(singleMsg as any).url;
+                      if (url) void downloadFile(url, mediaFileName({ fileName: singleMsg.mediaFileName ?? null, mime: singleMsg.mediaMimeType ?? '', url }, singleMsg.timestamp));
+                      clearMsgSelection();
+                    }}
+                    className={barBtn}
+                    aria-label={t('message.downloadFile')}
+                  >
+                    <Download className="h-[20px] w-[20px]" />
                   </button>
                 )}
                 {singleMsg && (
@@ -1850,7 +1955,7 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
                   })();
 
                   return (
-                    <div key={msg.id}>
+                    <div key={msg.id} data-mid={msg.id}>
                       {showDateSeparator && (
                         <div className="sticky top-2 z-[5] my-3 flex justify-center">
                           <span className="rounded-lg bg-[rgb(var(--wa-date))] px-3 py-1 text-[12.5px] font-medium text-ink-3 shadow-[0_1px_0.5px_rgb(11_20_26/0.13)] dark:shadow-none">
@@ -1875,10 +1980,10 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
                               };
                             });
                           }}
-                          onReply={(legacyMsg: any) => {
-                            setReplyTo({ id: legacyMsg.id, body: legacyMsg.body || legacyMsg.mediaCaption || '', fromMe: legacyMsg.fromMe });
-                            textareaRef.current?.focus();
-                          }}
+                          onReply={(m: any) => startReply(m)}
+                          quoted={quotedFor(msg)}
+                          onQuoteClick={jumpToMessage}
+                          contact={{ name: contactName, avatarUrl: contactAvatar, id: contactId }}
                           onDelete={handleDeleteMessage}
                           onForward={(m: any) => setForwardMessage(m)}
                           onLongPress={(opts) => {
@@ -1968,14 +2073,9 @@ export default function ChatWindow({ conversationId, recipientContacts = [], onC
                 </div>
               )}
               {replyTo && (
-                <div className="pop-enter flex items-start gap-3 rounded-lg border-s-[3px] border-brand bg-raised px-3 py-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-semibold text-brand">
-                      {replyTo.fromMe ? t('window.replyingToSelf') : t('window.replyingTo', { name: contactName })}
-                    </p>
-                    <p className="mt-0.5 truncate text-xs text-ink-3"><bdi>{replyTo.body}</bdi></p>
-                  </div>
-                  <button type="button" onClick={() => setReplyTo(null)} className="btn btn-ghost btn-icon btn-sm -me-1" aria-label={t('composer.cancelReply')}>
+                <div className="pop-enter flex items-center gap-1.5">
+                  <QuoteCard quoted={replyTo.quoted} name={contactName} className="min-w-0 flex-1 bg-black/[0.05] dark:bg-white/[0.07]" />
+                  <button type="button" onClick={() => setReplyTo(null)} className="btn btn-ghost btn-icon" aria-label={t('composer.cancelReply')}>
                     <X aria-hidden="true" />
                   </button>
                 </div>

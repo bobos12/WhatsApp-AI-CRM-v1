@@ -109,6 +109,45 @@ type ConversationFilters = {
   limit?: number;
 };
 
+/**
+ * Give each reply the message it quotes when that message is older than the
+ * page, so the chat can show it without loading the history in between.
+ */
+async function attachQuoted<T extends { id: string; replyToId: string | null; replyToBody: string | null }>(conversationId: string, items: T[]) {
+  const here = new Set(items.map((m) => m.id));
+
+  // Replies whose original wasn't matched on arrival still carry WhatsApp's id for it.
+  const unmatched = items.filter((m) => !m.replyToId && m.replyToBody !== null).map((m) => m.id);
+  const context = new Map<string, { id?: string; from?: string }>();
+  if (unmatched.length) {
+    const rows = await prisma.message.findMany({ where: { id: { in: unmatched } }, select: { id: true, raw: true } });
+    for (const r of rows) {
+      const c = (r.raw as { context?: { id?: string; from?: string } } | null)?.context;
+      if (c?.id) context.set(r.id, c);
+    }
+  }
+
+  const ids = [...new Set(items.map((m) => m.replyToId).filter((id): id is string => !!id && !here.has(id)))];
+  const externalIds = [...new Set([...context.values()].map((c) => c.id!))];
+  if (!ids.length && !externalIds.length) return items;
+
+  const found = await prisma.message.findMany({
+    where: { conversationId, OR: [{ id: { in: ids } }, { externalId: { in: externalIds } }] },
+    select: {
+      id: true, externalId: true, fromMe: true, direction: true, body: true, type: true, timestamp: true,
+      mediaUrl: true, mediaMimeType: true, mediaFileName: true, mediaCaption: true, mediaDuration: true,
+      schemaVersion: true, renderable: true,
+    },
+  });
+  const byId = new Map(found.flatMap((m) => [[m.id, m], [m.externalId, m]] as const));
+  return items.map((m) => {
+    const c = context.get(m.id);
+    const quoted = byId.get(m.replyToId ?? c?.id ?? '');
+    if (quoted) return { ...m, quoted };
+    return c?.from ? { ...m, quotedFrom: c.from } : m;
+  });
+}
+
 export class ConversationsService {
   static async getConversations(filters?: ConversationFilters) {
     const where: any = { isGroup: false };
@@ -228,7 +267,7 @@ export class ConversationsService {
     items.reverse();
 
     return {
-      messages: items,
+      messages: await attachQuoted(conversationId, items),
       nextCursor: hasMore ? messages[take - 1].id : null,
       hasMore,
     };

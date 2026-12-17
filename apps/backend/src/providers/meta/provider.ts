@@ -375,6 +375,7 @@ export class MetaWhatsAppProvider implements MessagingProvider {
         : undefined,
       replyToExternalId: replyExternalId,
       replyToPreview: input.replyTo?.body ?? null,
+      replyToMessageId: input.replyTo?.id ?? null,
       contentOverride: built.content,
     });
 

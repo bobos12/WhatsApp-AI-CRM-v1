@@ -36,6 +36,8 @@ export interface MetaOutboundParams {
   };
   replyToExternalId?: string | null;
   replyToPreview?: string | null;
+  /** Our own id for the quoted message, so the chat can show it and jump to it. */
+  replyToMessageId?: string | null;
   /**
    * Pre-built content for kinds this builder cannot infer from text/media alone
    * — templates and interactive messages. When present it wins outright, so the
@@ -258,7 +260,7 @@ export function buildMetaOutbound(params: MetaOutboundParams): NormalizedMessage
   }
 
   const reply: ReplyReference | null = params.replyToExternalId
-    ? { messageId: null, externalId: params.replyToExternalId, preview: params.replyToPreview ?? '', kind: 'text' }
+    ? { messageId: params.replyToMessageId ?? null, externalId: params.replyToExternalId, preview: params.replyToPreview ?? '', kind: 'text' }
     : null;
 
   return {

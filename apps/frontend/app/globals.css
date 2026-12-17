@@ -831,18 +831,9 @@ html[dir="rtl"] .animate-slide-in {
 .voice-rec-wave span:nth-child(4) { animation-delay: 0.45s; }
 .voice-rec-wave span:nth-child(5) { animation-delay: 0.6s; }
 
-/* Voice-note scrubber (chat message player). Fill is driven by --vn-progress set
-   inline per instance, so each player owns its own bar (a shared <style> block
-   would make every voice note animate together). */
-.vn-range { -webkit-appearance: none; appearance: none; height: .35rem; border-radius: 9999px; outline: none; width: 100%; background: transparent; }
-.vn-range::-webkit-slider-runnable-track { height: .35rem; border-radius: 9999px; }
-.vn-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: .95rem; height: .95rem; border-radius: 9999px; margin-top: -.3rem; background: #fff; border: 2px solid rgb(var(--brand)); box-shadow: 0 2px 8px rgba(0, 0, 0, .22); }
-.vn-range::-moz-range-thumb { width: .95rem; height: .95rem; border-radius: 9999px; background: #fff; border: 2px solid rgb(var(--brand)); }
-.vn-light::-webkit-slider-runnable-track { background: linear-gradient(90deg, rgb(var(--brand)) 0%, rgb(var(--brand)) var(--vn-progress, 0%), rgb(var(--ink) / .14) var(--vn-progress, 0%), rgb(var(--ink) / .14) 100%); }
-.vn-dark::-webkit-slider-runnable-track { background: linear-gradient(90deg, rgb(var(--brand)) 0%, rgb(var(--brand)) var(--vn-progress, 0%), rgb(var(--ink) / .14) var(--vn-progress, 0%), rgb(var(--ink) / .14) 100%); }
-.vn-range::-moz-range-progress { height: .35rem; border-radius: 9999px; background: rgb(var(--brand)); }
-.vn-light::-moz-range-track { height: .35rem; border-radius: 9999px; background: rgba(255, 255, 255, .45); }
-.vn-dark::-moz-range-track { height: .35rem; border-radius: 9999px; background: rgba(255, 255, 255, .15); }
+/* A quoted message lights up when its reply is tapped. */
+@keyframes msgFlash { 0%, 55% { background-color: rgb(var(--wa-badge) / 0.2); } 100% { background-color: transparent; } }
+.msg-flash { border-radius: 8px; animation: msgFlash 1.7s ease-out; }
 
 /* ─── Toasts ─────────────────────────────────────────────────────────────
    Motion lives in Toaster.tsx (spring, swipe, stack); this is only the
