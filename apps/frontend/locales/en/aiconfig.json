@@ -392,7 +392,24 @@
       "mood": "Objections and mood"
     },
     "overwrite": "Overwrite existing lead fields",
-    "overwriteDesc": "Off: the bot only fills empty fields and never changes what the team wrote. On: what the customer said replaces what is saved, including their name."
+    "overwriteDesc": "Off: the bot only fills empty fields and never changes what the team wrote. On: what the customer said replaces what is saved, including their name.",
+    "intentWordsHint": "Each one hands off before the AI replies when the message contains one of its words. Separate words with commas.",
+    "customTriggersHint": "These hand off for everyone, whatever the topic.",
+    "priceTitle": "Hand off on service price questions",
+    "priceDesc": "A price question goes to the team before the AI replies, except for the topics below.",
+    "priceWords": "Words that make a message a price question",
+    "priceWordsHint": "Separate with commas.",
+    "priceExceptions": "Exceptions: topics the bot may price and close itself",
+    "priceExceptionsHint": "If the message, or the bot's last reply, mentions one of these, the bot answers with the price from your settings and carries on with registration. Separate with commas.",
+    "priceExceptionTags": "Contact tags that are always an exception",
+    "priceExceptionTagsHint": "For example course-lead. Separate with commas.",
+    "replyDetection": "When the AI writes a handoff message itself",
+    "replyDetectionParts": "Part of it",
+    "replyDetectionExact": "Whole message",
+    "replyDetectionOff": "Off",
+    "replyDetection_parts": "If the reply contains a piece of one of your handoff messages, the chat is handed off.",
+    "replyDetection_exact": "Only if the reply contains one of your handoff messages in full.",
+    "replyDetection_off": "Never. The chat is handed off only by the AI's handoff signal or the rules above."
   },
   "memory": {
     "title": "Memory Configuration",
@@ -513,6 +530,16 @@
         "title": "Advanced",
         "subtitle": "AI model, memory, variables and raw prompt override.",
         "emoji": "⚙️"
+      },
+      "platform": {
+        "title": "Platform instructions",
+        "subtitle": "Every sentence the platform adds to the bot's instructions, and every message it sends by itself. Edit any of them; empty means not sent.",
+        "emoji": "🧩"
+      },
+      "preview": {
+        "title": "Full prompt preview",
+        "subtitle": "Exactly what the bot is told, built from the settings on this page, saved or not.",
+        "emoji": "📜"
       }
     },
     "connection": {

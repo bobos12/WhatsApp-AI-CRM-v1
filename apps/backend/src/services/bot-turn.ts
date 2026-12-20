@@ -26,6 +26,7 @@ import { NoBotReplyError, routeBot, type BotRouteResult } from './model-router';
 import { findTrigger, normalizeArabic } from '../lib/arabic';
 import { isOpen, nextOpening, type Hours } from './bot-hours';
 import type { InlineMedia } from '../lib/gemini-provider';
+import { DEFAULT_PLATFORM, pt, st } from './bot-platform';
 
 export type Script = 'ar' | 'latin';
 export type Msg = { role: 'user' | 'assistant'; content: string };
@@ -41,24 +42,22 @@ export function detectScript(text: string): Script | null {
 const SALAM_AR = /(^|\s)(ال)?سلام\s+عليكم/;
 const SALAM_LATIN = /\b(as+alam+u?|as-salamu|salam)\s*(o|u|a)?\s*alaikum\b/i;
 
-/** The customary return greeting when the customer opened with a salam, else ''. */
-export function salamReturn(text: string): string {
-  if (SALAM_AR.test(normalizeArabic(text))) return 'وعليكم السلام ورحمة الله وبركاته';
-  if (SALAM_LATIN.test(text)) return 'Wa alaikum assalam';
+/** The return greeting (from settings) when the customer opened with a salam, else ''. */
+export function salamReturn(text: string, cfg?: AiConfig): string {
+  const sent = cfg?.platform?.sent ?? DEFAULT_PLATFORM.sent;
+  if (SALAM_AR.test(normalizeArabic(text))) return sent.salamReplyAr.trim();
+  if (SALAM_LATIN.test(text)) return sent.salamReplyEn.trim();
   return '';
 }
 
-const GREETING_WORDS = [
-  'السلام عليكم ورحمة الله وبركاته', 'السلام عليكم ورحمة الله', 'السلام عليكم', 'سلام عليكم',
-  'صباح الخير', 'مساء الخير', 'مرحباً', 'مرحبا', 'أهلاً', 'اهلاً', 'أهلا', 'اهلا', 'هلا والله', 'هلا', 'هاي',
-  'assalamu alaikum', 'assalam alaikum', 'salam alaikum', 'salam',
-  'good morning', 'good evening', 'good afternoon', 'hello', 'hey', 'hi there', 'hi',
-];
-
-/** True when the message is nothing but a greeting (no question to answer). */
-export function isGreetingOnly(text: string): boolean {
+/** True when the message is nothing but a greeting (no question to answer). Words come from settings. */
+export function isGreetingOnly(text: string, words: string[] = DEFAULT_PLATFORM.greetingWords): boolean {
   let rest = ` ${normalizeArabic(text)} `;
-  for (const w of GREETING_WORDS) rest = rest.split(normalizeArabic(w)).join(' ');
+  // Longest first, so "السلام عليكم ورحمة الله" goes before "السلام عليكم".
+  for (const w of [...words].sort((a, b) => b.length - a.length)) {
+    const n = normalizeArabic(w);
+    if (n) rest = rest.split(n).join(' ');
+  }
   return rest.replace(/[\p{P}\p{S}\p{Emoji_Presentation}\s\d]/gu, '') === '';
 }
 
@@ -74,13 +73,11 @@ function welcomeFor(cfg: AiConfig, script: Script | null): { text: string; verba
 
 function languageDirective(cfg: AiConfig, script: Script | null): string {
   const lang = cfg.personality.language;
-  if (lang === 'ar') return 'Reply in Arabic.';
-  if (lang === 'en') return 'Reply in English.';
-  if (script === 'ar') return "The customer's last message is in Arabic. Reply in Arabic.";
-  if (script === 'latin') {
-    return "The customer's last message is NOT in Arabic. Reply in the language of that message (usually English) — do not reply in Arabic, even though some instructions, company information, or earlier messages are in Arabic.";
-  }
-  return "Reply in the language of the customer's last message.";
+  if (lang === 'ar') return pt(cfg, 'replyArabic');
+  if (lang === 'en') return pt(cfg, 'replyEnglish');
+  if (script === 'ar') return pt(cfg, 'lastMessageArabic');
+  if (script === 'latin') return pt(cfg, 'lastMessageLatin');
+  return pt(cfg, 'lastMessageAny');
 }
 
 export interface BotTurnInput {
@@ -98,6 +95,10 @@ export interface BotTurnInput {
   leadInfo?: string;
   /** A person from the team spoke with this customer: their latest messages, oldest first. */
   teamMessages?: string[];
+  /** The contact's tag names. */
+  tags?: string[];
+  /** Set by decideBotReply: the message is about a topic the bot may price and close itself. */
+  priceException?: boolean;
 }
 
 /** The model writes this alone to hand the chat to a human. Never reaches a customer. */
@@ -134,54 +135,92 @@ export interface BotTurnResult {
   systemPrompt: string;
 }
 
-export async function runBotTurn(input: BotTurnInput): Promise<BotTurnResult> {
+/**
+ * The model wrote one of the admin's handoff messages itself: that promises a
+ * human, so it becomes a real handoff. How strict is a setting (platform.replyHandoffDetection).
+ */
+function promisesHuman(cfg: AiConfig, answer: string): boolean {
+  const p = cfg.platform ?? DEFAULT_PLATFORM;
+  if (p.replyHandoffDetection === 'off') return false;
+  const said = comparable(answer);
+  const messages = [cfg.handoff.transferMessage, cfg.handoff.offHoursTransferMessage, cfg.handoff.dayOffTransferMessage]
+    .filter((m) => m?.trim());
+  if (p.replyHandoffDetection === 'exact') {
+    // The whole message, with {next_time} matching anything.
+    return messages.some((m) => {
+      const parts = (m ?? '').split(NEXT_TIME).map(comparable);
+      let at = 0;
+      for (const part of parts) {
+        const i = said.indexOf(part, at);
+        if (i < 0) return false;
+        at = i + part.length;
+      }
+      return parts.join('').length > 0;
+    });
+  }
+  const min = Math.max(1, p.replyHandoffMinChars || 15);
+  return messages
+    .flatMap((m) => (m ?? '').split(NEXT_TIME))
+    .map(comparable)
+    .some((part) => part.length >= min && said.includes(part));
+}
+
+/** The exact system prompt one turn sends to the model, and what decides it. No model call. */
+export function buildTurnPrompt(input: BotTurnInput) {
   const { cfg, inboundText } = input;
   const script = customerScript(inboundText, input.history);
   const vars = { customerName: input.customerName, companyName: cfg.company.name || undefined };
-  const salam = salamReturn(inboundText);
+  const salam = salamReturn(inboundText, cfg);
 
   const welcome = input.isFirstReply ? welcomeFor(cfg, script) : null;
   const welcomeText = welcome ? substituteVariables(welcome.text, cfg, vars) : '';
   const exact = Boolean(cfg.conversation.welcomeMessageExact);
-  const join = (...parts: string[]) => parts.map((p) => p.trim()).filter(Boolean).join('\n\n');
 
   // Turn-specific instructions, appended LAST so they win over the generic prompt.
   const turn: string[] = [];
   if (welcome && welcome.verbatim) {
-    turn.push(`The customer has just received this welcome, which opens the same message your reply is appended to:\n"${welcomeText}"\nDo not greet again and do not repeat or paraphrase the welcome. Go straight to answering what the customer wrote.`);
+    turn.push(pt(cfg, 'welcomeAlreadySent', { welcome: welcomeText }));
   } else if (welcome) {
-    turn.push(exact
-      ? `This is the customer's first message. Reply with ONLY this welcome, translated naturally into the customer's language — nothing else:\n"${welcomeText}"`
-      : `This is the customer's first message. Open your reply with this welcome, translated naturally into the customer's language, then answer what they wrote:\n"${welcomeText}"`);
+    turn.push(pt(cfg, exact ? 'welcomeOnlyTranslated' : 'welcomeOpenTranslated', { welcome: welcomeText }));
   }
-  if (salam) {
-    turn.push(`The customer greeted you with a salam; "${salam}" has already been written at the very start of this message — do not repeat it.`);
-  }
+  if (salam) turn.push(pt(cfg, 'salamAlreadySent', { salam }));
   const canHandOff = cfg.handoff.enabled || cfg.safety.humanEscalation;
   if (canHandOff) {
     const questions = cfg.sales.mode !== 'off' && cfg.sales.leadQualificationQuestions.some((q) => q.trim());
-    turn.push(`To hand this chat to a human, reply with exactly ${HANDOFF_MARK} and nothing else. Do that when a rule above says to hand off${questions ? ", or when the customer has answered the qualification questions and is ready for the team's next step" : ''}. Never tell the customer they are being transferred without it.`);
+    turn.push(pt(cfg, 'handoffMark', { mark: HANDOFF_MARK, qualified: questions ? pt(cfg, 'handoffMarkQualified') : '' }));
   }
-  if (/https?:\/\/|www\./i.test(inboundText)) {
-    turn.push('You cannot open links. Use the URL only as text and do not claim to have seen the page.');
-  }
+  if (input.priceException) turn.push(pt(cfg, 'priceException'));
+  if (/https?:\/\/|www\./i.test(inboundText)) turn.push(pt(cfg, 'noLinks'));
   turn.push(languageDirective(cfg, script));
 
+  const limits = cfg.platform?.limits ?? DEFAULT_PLATFORM.limits;
   const base = buildSystemPrompt(cfg, { customerName: input.customerName, isFirstMessage: input.isFirstReply && !welcome });
-  const goal = input.goal?.trim().slice(0, 600);
+  const goal = input.goal?.trim().slice(0, limits.goalMaxChars);
   const team = input.teamMessages?.length
-    ? `## A team member already talked with this customer\nTheir latest messages, which are also in the chat below:\n${input.teamMessages.map((m) => `- ${m.replace(/\s+/g, ' ').slice(0, 300)}`).join('\n')}\nContinue from where that conversation stopped. Do not start over, do not repeat the qualification questions, and do not ask for anything the customer already said. Never contradict what the team member told them.${canHandOff ? ' If only the team can answer or confirm, hand off.' : ''}`
+    ? pt(cfg, 'teamTalked', {
+      messages: input.teamMessages.map((m) => `- ${m.replace(/\s+/g, ' ').slice(0, 300)}`).join('\n'),
+      handoff: canHandOff ? pt(cfg, 'teamTalkedHandoff') : '',
+    })
     : '';
+  const turnText = turn.filter((l) => l.trim()).join('\n');
   const systemPrompt = [
     base,
-    input.leadInfo ? `## What we already know about this customer\nRecorded earlier. Do not ask for it again.\n${input.leadInfo}` : '',
+    input.leadInfo ? pt(cfg, 'leadInfo', { info: input.leadInfo }) : '',
     team,
-    goal ? `## Goal for this conversation\nWork toward this goal while following every rule above. If a rule conflicts with it, the rule wins.\n${goal}` : '',
-    `## This reply\n${turn.join('\n')}`,
-  ].filter(Boolean).join('\n\n');
+    goal ? pt(cfg, 'goal', { goal }) : '',
+    turnText ? [pt(cfg, 'turnHeader'), turnText].filter(Boolean).join('\n') : '',
+  ].filter((p) => p.trim()).join('\n\n');
+
+  return { script, salam, welcome, welcomeText, exact, systemPrompt };
+}
+
+export async function runBotTurn(input: BotTurnInput): Promise<BotTurnResult> {
+  const { cfg, inboundText } = input;
+  const { script, salam, welcome, welcomeText, exact, systemPrompt } = buildTurnPrompt(input);
+  const join = (...parts: string[]) => parts.map((p) => p.trim()).filter(Boolean).join('\n\n');
 
   // Welcome needs no model: toggle ON, or the customer only said hello.
-  if (welcome?.verbatim && (exact || (isGreetingOnly(inboundText) && !input.images?.length))) {
+  if (welcome?.verbatim && (exact || (isGreetingOnly(inboundText, cfg.platform?.greetingWords) && !input.images?.length))) {
     return { text: join(salam, welcomeText), systemPrompt };
   }
 
@@ -198,15 +237,10 @@ export async function runBotTurn(input: BotTurnInput): Promise<BotTurnResult> {
       maxTokens: cfg.general.maxTokens,
       temperature: cfg.general.temperature,
       expectArabic: cfg.personality.language === 'ar' || (cfg.personality.language === 'auto' && script === 'ar'),
+      blindImageNote: pt(cfg, 'cannotSeeImage'),
     });
     const answer = content.split(HANDOFF_MARK).join('').trim();
-    // Some prompts still make the model write the transfer message itself. That
-    // promises a human, so it has to be a real handoff.
-    const said = comparable(answer);
-    const promised = [cfg.handoff.transferMessage, cfg.handoff.offHoursTransferMessage, cfg.handoff.dayOffTransferMessage]
-      .flatMap((m) => (m ?? '').split(NEXT_TIME))
-      .map(comparable)
-      .some((part) => part.length >= 15 && said.includes(part));
+    const promised = promisesHuman(cfg, answer);
     if (content.includes(HANDOFF_MARK) || promised) return { text: prefix || null, handoff: true, route, systemPrompt };
     return { text: join(prefix, answer) || null, route, systemPrompt };
   } catch (err) {
@@ -219,28 +253,11 @@ export async function runBotTurn(input: BotTurnInput): Promise<BotTurnResult> {
 
 // ── The whole decision ───────────────────────────────────────────────────────
 
-const HANDOFF_KEYWORDS: Record<keyof AiConfig['handoff']['triggers'], string[]> = {
-  complaint: ['complaint', 'complain', 'شكوى', 'اشتكي'],
-  refund: ['refund', 'money back', 'استرداد', 'استرجاع', 'ارجاع المبلغ'],
-  manager: ['manager', 'supervisor', 'مدير', 'مسؤول'],
-  humanAgent: ['human', 'agent', 'real person', 'representative', 'موظف', 'شخص حقيقي', 'خدمة العملاء'],
-  technicalSupport: ['technical support', 'tech support', 'not working', 'broken', 'دعم فني', 'مشكلة تقنية', 'لا يعمل'],
-};
-
-const SAY = {
-  transfer: {
-    ar: 'تمام، بحوّلك لأحد أعضاء فريقنا وبيرد عليك هنا بعد شوي.',
-    en: "Sure, I'm passing you to a member of our team. They'll reply to you here shortly.",
-  },
-  offHours: {
-    ar: 'وصلتنا رسالتك، وفريقنا يرد عليك {next_time}.',
-    en: 'We got your message. Our team will reply {next_time}.',
-  },
-  unheardVoice: {
-    ar: 'اعذرني، ما قدرت أسمع الرسالة الصوتية بوضوح. ممكن تكتب لي طلبك؟',
-    en: "Sorry, I couldn't make out the voice message. Could you type your request for me?",
-  },
-};
+/** A built-in message from settings, in the customer's language. */
+const builtIn = (cfg: AiConfig, base: 'transfer' | 'offHours' | 'unheardVoice' | 'soon'): Record<'ar' | 'en', string> => ({
+  ar: st(cfg, `${base}Ar`),
+  en: st(cfg, `${base}En`),
+});
 
 function replyLanguage(cfg: AiConfig, script: Script | null): 'ar' | 'en' {
   if (cfg.personality.language !== 'auto') return cfg.personality.language;
@@ -259,15 +276,14 @@ function say(custom: string | undefined, builtIn: Record<'ar' | 'en', string>, l
   return (usable ? own : builtIn[lang]).replace(NEXT_TIME, when);
 }
 
-const SOON = { ar: 'بعد شوي', en: 'shortly' };
 
 /** What the customer is told on a handoff, including when the team is back if it is closed now. */
 export function transferText(cfg: AiConfig, lang: 'ar' | 'en', now: Date): string {
   const h = cfg.handoff;
   const next = isOpen(teamHours(cfg), now) ? null : nextOpening(teamHours(cfg), now, lang);
-  if (!next) return say(h.transferMessage, SAY.transfer, lang, SOON[lang]);
+  if (!next) return say(h.transferMessage, builtIn(cfg, 'transfer'), lang, builtIn(cfg, 'soon')[lang]);
   const own = (next.daysAhead > 1 && h.dayOffTransferMessage?.trim()) || h.offHoursTransferMessage;
-  return say(own, SAY.offHours, lang, next.when);
+  return say(own, builtIn(cfg, 'offHours'), lang, next.when);
 }
 
 export interface BotDecisionInput extends BotTurnInput {
@@ -305,27 +321,43 @@ export async function decideBotReply(input: BotDecisionInput): Promise<BotDecisi
   const closed = !isOpen(teamHours(cfg), now);
   if (g.replySchedule === 'team_hours' && closed) {
     if (!g.offHoursMessage?.trim()) return silent('outside_business_hours');
-    const text = say(g.offHoursMessage, SAY.offHours, lang, nextOpening(teamHours(cfg), now, lang)?.when ?? SOON[lang]);
+    const text = say(g.offHoursMessage, builtIn(cfg, 'offHours'), lang, nextOpening(teamHours(cfg), now, lang)?.when ?? builtIn(cfg, 'soon')[lang]);
     return { action: 'reply', text, reason: 'outside_business_hours' };
   }
 
+  const platform = cfg.platform ?? DEFAULT_PLATFORM;
+  const spoken = spokenText(inboundText);
+  const handOffNow = (reason: string): BotDecision => {
+    const salam = salamReturn(inboundText, cfg);
+    return { action: 'handoff', text: [salam, transferText(cfg, lang, now)].filter(Boolean).join('\n\n'), reason };
+  };
   if (cfg.handoff.enabled) {
     const words = [
-      ...Object.entries(HANDOFF_KEYWORDS).flatMap(([k, v]) => (cfg.handoff.triggers[k as keyof typeof HANDOFF_KEYWORDS] ? v : [])),
+      ...(Object.keys(cfg.handoff.triggers) as Array<keyof AiConfig['handoff']['triggers']>)
+        .flatMap((k) => (cfg.handoff.triggers[k] ? platform.intentWords[k] ?? [] : [])),
       ...cfg.handoff.customTriggers,
     ];
-    const hit = findTrigger(spokenText(inboundText), words);
-    if (hit) {
-      const salam = salamReturn(inboundText);
-      return { action: 'handoff', text: [salam, transferText(cfg, lang, now)].filter(Boolean).join('\n\n'), reason: `trigger: ${hit}` };
-    }
+    const hit = findTrigger(spoken, words);
+    if (hit) return handOffNow(`trigger: ${hit}`);
+  }
+
+  // Price questions go to the team, except for topics the bot may price and close itself.
+  const ph = platform.priceHandoff;
+  const lastBotReply = [...input.history].reverse().find((m) => m.role === 'assistant')?.content ?? '';
+  const tagged = (input.tags ?? []).some((t) => ph.exceptionTags.some((x) => normalizeArabic(x) === normalizeArabic(t)));
+  const priceException = Boolean(
+    tagged || findTrigger(spoken, ph.exceptions) || findTrigger(spokenText(lastBotReply), ph.exceptions),
+  );
+  if (cfg.handoff.enabled && ph.enabled && !priceException) {
+    const hit = findTrigger(spoken, ph.words);
+    if (hit) return handOffNow(`price_question: ${hit}`);
   }
 
   if (g.ignoreFirstMessage && input.isFirstInbound) return silent('ignore_first_message');
   if (g.maxResponsesPerHour > 0 && (input.repliesLastHour ?? 0) >= g.maxResponsesPerHour) return silent('hourly_limit');
-  if (input.unheardVoice) return { action: 'reply', text: SAY.unheardVoice[lang], reason: 'voice_not_transcribed' };
+  if (input.unheardVoice) return { action: 'reply', text: builtIn(cfg, 'unheardVoice')[lang], reason: 'voice_not_transcribed' };
 
-  const r = await runBotTurn(input);
+  const r = await runBotTurn({ ...input, priceException });
   const meta = { route: r.route, retries: r.retries ?? r.route?.retries, latencyMs: r.latencyMs ?? r.route?.latencyMs, systemPrompt: r.systemPrompt };
   if (r.handoff) {
     return { action: 'handoff', text: [r.text, transferText(cfg, lang, now)].filter(Boolean).join('\n\n'), reason: 'model_handoff', ...meta };

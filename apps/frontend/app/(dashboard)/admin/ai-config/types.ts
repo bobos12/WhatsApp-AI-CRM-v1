@@ -155,6 +155,8 @@ export interface AiConfig {
     respectPerChatOverride: boolean;
   };
   customVariables: Array<{ key: string; value: string }>;
+  /** Every sentence, keyword list and limit the platform itself uses. Defaults = what the code used to hardcode. */
+  platform: AiPlatformConfig;
   rawPromptOverride: string;
 }
 
@@ -198,3 +200,17 @@ export const BUILTIN_VARIABLES = [
   '{{today}}',
   '{{current_time}}',
 ];
+
+export type HandoffIntent = 'complaint' | 'refund' | 'manager' | 'humanAgent' | 'technicalSupport';
+export type ReplyHandoffDetection = 'parts' | 'exact' | 'off';
+
+export interface AiPlatformConfig {
+  prompt: Record<string, string>;
+  sent: Record<string, string>;
+  intentWords: Record<HandoffIntent, string[]>;
+  replyHandoffDetection: ReplyHandoffDetection;
+  replyHandoffMinChars: number;
+  priceHandoff: { enabled: boolean; words: string[]; exceptions: string[]; exceptionTags: string[] };
+  greetingWords: string[];
+  limits: { defaultContextLength: number; goalMaxChars: number; teamMessagesShown: number; typingDelayMaxMs: number };
+}

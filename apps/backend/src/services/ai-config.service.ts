@@ -3,6 +3,7 @@ import fs from 'fs';
 import { logger } from '../lib/logger';
 import { prisma } from '../lib/prisma';
 import { getTenantId, runAsPlatform } from '../lib/tenant-context';
+import { DEFAULT_PLATFORM, mergePlatform, type AiPlatformConfig } from './bot-platform';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Structured, fully-editable AI configuration for the customer-facing WhatsApp
@@ -230,6 +231,8 @@ export interface AiConfig {
   /** WHICH customers the bot answers (tags, lifecycle, new vs returning). */
   targeting: AiTargetingConfig;
   customVariables: AiCustomVariable[];
+  /** Every sentence, keyword list and limit the platform itself uses (see bot-platform.ts). */
+  platform: AiPlatformConfig;
   /** Advanced escape hatch — if non-empty, used verbatim instead of the generated prompt. */
   rawPromptOverride: string;
   /** Internal: set once the one-time migration from legacy ChatbotSettings has run. */
@@ -379,6 +382,7 @@ export const DEFAULT_AI_CONFIG: AiConfig = {
     respectPerChatOverride: true,
   },
   customVariables: [],
+  platform: DEFAULT_PLATFORM,
   rawPromptOverride: '',
   _migratedV2: false,
   _settingsRev: SETTINGS_REV,
@@ -420,6 +424,7 @@ export function mergeAiConfig(base: AiConfig, partial: Partial<AiConfig> | null 
     // Arrays are replaced wholesale when provided.
     businessRules: partial.businessRules ?? base.businessRules,
     customVariables: partial.customVariables ?? base.customVariables,
+    platform: mergePlatform(base.platform, partial.platform),
   };
 }
 

@@ -169,6 +169,8 @@ export interface BotRouteOpts {
   temperature: number;
   /** The reply should be in Arabic, so a stretch of English prose is leaked reasoning. */
   expectArabic?: boolean;
+  /** Added to the prompt when the model cannot see the customer's picture (from settings). */
+  blindImageNote?: string;
 }
 
 export interface BotRouteResult {
@@ -225,7 +227,7 @@ export async function routeBot(opts: BotRouteOpts): Promise<BotRouteResult> {
         const base = {
           apiKey: key, model: cand.model,
           systemPrompt: opts.images?.length && !seesImages
-            ? `${opts.systemPrompt}\nYou cannot see the image the customer sent. Acknowledge it and ask what they need.`
+            ? [opts.systemPrompt, opts.blindImageNote ?? 'You cannot see the image the customer sent. Acknowledge it and ask what they need.'].filter((x) => x.trim()).join('\n')
             : opts.systemPrompt,
           temperature: opts.temperature, timeoutMs: botTiming.attemptMs,
           // A reply cut off by the limit needs more room, not the same limit again.

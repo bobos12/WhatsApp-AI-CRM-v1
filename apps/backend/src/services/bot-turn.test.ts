@@ -202,3 +202,77 @@ test('links are text only, and pictures are sent to the model', async () => {
   assert.match(sent[0].system, /cannot open links/);
   assert.match(JSON.stringify(sent[0].messages), /data:image\/jpeg;base64,AAAA/);
 });
+
+// ── Price questions and settings-driven rules ────────────────────────────────
+
+const priceCfg = (platform: Record<string, unknown> = {}) => mergeAiConfig(decideCfg({ handoff: { customTriggers: ['حولت', 'تم التحويل'] } }), { platform: platform as never });
+const askPrice = (inboundText: string, extra: Record<string, unknown> = {}) =>
+  decideBotReply({ cfg: priceCfg(), history: [], inboundText, isFirstReply: false, now: new Date('2026-12-16T09:00:00Z'), ...extra });
+
+test('a service price question hands off before the model', async () => {
+  const d = await askPrice('كم سعر إدارة الإعلانات؟');
+  assert.equal(d.action, 'handoff');
+  assert.match(d.reason, /^price_question/);
+  assert.equal(sent.length, 0);
+});
+
+test('a course price question goes to the model, told it may price and close', async () => {
+  const d = await askPrice('كم سعر دورة تيك توك؟');
+  assert.equal(d.action, 'reply');
+  assert.match(sent[0].system, /may price and close yourself/);
+});
+
+test('a course registration after the bot talked about the course stays with the bot', async () => {
+  const history = [{ role: 'assistant' as const, content: 'سعر الدورة 374 ريال بدل 490. تحب تسجل؟' }];
+  const d = await askPrice('أكيد، أبي أسجل', { history });
+  assert.equal(d.action, 'reply');
+  assert.match(sent[0].system, /may price and close yourself/);
+});
+
+test('a course-lead tag makes any price question an exception', async () => {
+  const d = await askPrice('كم السعر؟', { tags: ['course-lead'] });
+  assert.equal(d.action, 'reply');
+});
+
+test('explicit handoff phrases still hand off, course or not', async () => {
+  const d = await askPrice('حولت المبلغ للدورة');
+  assert.deepEqual([d.action, d.reason], ['handoff', 'trigger: حولت']);
+});
+
+test('a bank transfer is not a refund request', async () => {
+  const cfg = decideCfg();
+  const d = await decideBotReply({ cfg, history: [], inboundText: 'تم التحويل على الحساب', isFirstReply: false, now: new Date('2026-12-16T09:00:00Z') });
+  assert.equal(d.action, 'reply');
+});
+
+test('price handoff can be switched off in settings', async () => {
+  const cfg = priceCfg({ priceHandoff: { ...DEFAULT_AI_CONFIG.platform.priceHandoff, enabled: false } });
+  const d = await decideBotReply({ cfg, history: [], inboundText: 'كم سعر إدارة الإعلانات؟', isFirstReply: false, now: new Date('2026-12-16T09:00:00Z') });
+  assert.equal(d.action, 'reply');
+});
+
+test('intent words and platform sentences come from settings', async () => {
+  const cfg = mergeAiConfig(decideCfg(), { platform: {
+    intentWords: { ...DEFAULT_AI_CONFIG.platform.intentWords, refund: ['فلوسي'] },
+    prompt: { ...DEFAULT_AI_CONFIG.platform.prompt, noLinks: '', replyArabic: 'CUSTOM ARABIC LINE' },
+  } as never, personality: { ...DEFAULT_AI_CONFIG.personality, language: 'ar' } });
+  const d = await decideBotReply({ cfg, history: [], inboundText: 'أبي فلوسي', isFirstReply: false, now: new Date('2026-12-16T09:00:00Z') });
+  assert.equal(d.reason, 'trigger: فلوسي');
+  await decideBotReply({ cfg, history: [], inboundText: 'شوف www.x.com', isFirstReply: false, now: new Date('2026-12-16T09:00:00Z') });
+  assert.match(sent[0].system, /CUSTOM ARABIC LINE$/);
+  assert.doesNotMatch(sent[0].system, /cannot open links/);
+});
+
+test('reply-to-handoff detection: exact needs the whole message, off never fires', async () => {
+  const handoff = { transferMessage: 'أبشر {next_time} بيتواصل معك أحد فريقنا مباشرة' };
+  const parts = decideCfg({ handoff });
+  const exact = mergeAiConfig(parts, { platform: { replyHandoffDetection: 'exact' } as never });
+  const off = mergeAiConfig(parts, { platform: { replyHandoffDetection: 'off' } as never });
+  const at = async (cfg: typeof exact) => (await decideBotReply({ cfg, history: [], inboundText: 'أبغى أبدأ', isFirstReply: false, now: new Date('2026-12-16T09:00:00Z') })).action;
+  answer = 'تمام، بيتواصل معك أحد فريقنا مباشرة';
+  assert.equal(await at(parts), 'handoff');
+  assert.equal(await at(exact), 'reply');
+  answer = 'أبشر قريب بيتواصل معك أحد فريقنا مباشرة';
+  assert.equal(await at(exact), 'handoff');
+  assert.equal(await at(off), 'reply');
+});

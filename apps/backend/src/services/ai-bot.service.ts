@@ -330,7 +330,7 @@ class AiBotService {
     const cfg = await aiConfigService.load();
     const conv = await prisma.conversation.findUniqueOrThrow({
       where: { id: conversationId },
-      select: { botGoal: true, botHandledSeq: true, lastHumanReplyAt: true, contact: { select: { name: true, customFields: true } } },
+      select: { botGoal: true, botHandledSeq: true, lastHumanReplyAt: true, contact: { select: { name: true, customFields: true, contactTags: { select: { tag: { select: { name: true } } } } } } },
     });
     const byTeam = await teamMessageIds(conversationId, messages, conv.lastHumanReplyAt);
     const turn = selectTurn(messages, {
@@ -338,7 +338,7 @@ class AiBotService {
       handledSeq: conv.botHandledSeq,
       humanRepliedAt: conv.lastHumanReplyAt,
       sessionGapHours: cfg.memory.sessionGapHours,
-      contextLength: cfg.memory.contextLength || 10,
+      contextLength: cfg.memory.contextLength || cfg.platform.limits.defaultContextLength,
     });
     if (turn.batch.length === 0) return silent('already_answered');
 
@@ -360,7 +360,8 @@ class AiBotService {
       customerName: cfg.memory.rememberName ? conv.contact?.name ?? undefined : undefined,
       leadInfo: leadInfoText(conv.contact?.customFields, { includeName: cfg.memory.rememberName }),
       goal: conv.botGoal ?? undefined,
-      teamMessages: turn.history.filter((m) => byTeam.has(m.id)).slice(-8).map(messageText),
+      teamMessages: turn.history.filter((m) => byTeam.has(m.id)).slice(-cfg.platform.limits.teamMessagesShown).map(messageText),
+      tags: conv.contact?.contactTags.map((t) => t.tag.name) ?? [],
     });
     const meta: LogExtra = {
       provider: decision.route?.provider,
@@ -373,7 +374,7 @@ class AiBotService {
     if (decision.action === 'silent' || !decision.text) return silent(decision.reason, meta);
 
     if (cfg.gating.typingDelayMs > 0) {
-      await new Promise<void>((r) => setTimeout(r, Math.min(cfg.gating.typingDelayMs, 5000)));
+      await new Promise<void>((r) => setTimeout(r, Math.min(cfg.gating.typingDelayMs, cfg.platform.limits.typingDelayMaxMs)));
     }
 
     // The model took seconds. A person may have answered or switched the bot off meanwhile.

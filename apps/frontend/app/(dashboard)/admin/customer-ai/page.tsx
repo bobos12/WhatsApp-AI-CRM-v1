@@ -12,7 +12,7 @@ import {
   Eye, EyeOff, KeyRound, ListChecks, Ban, ShieldAlert,
   Thermometer, Hash, Timer, LayoutGrid, HelpCircle, Heart, TrendingUp, MessageSquare,
   ChevronRight, PlugZap, UserRound, Hand, BookOpen, MessagesSquare, ShieldCheck,
-  Users, Clock, Headset, SlidersHorizontal, FlaskConical,
+  Users, Clock, Headset, SlidersHorizontal, FlaskConical, Code2, ScrollText,
   type LucideIcon,
 } from 'lucide-react';
 import {
@@ -21,24 +21,26 @@ import {
 } from '@/components/ai-config/primitives';
 import { ProductsEditor } from '@/components/ai-config/ProductsEditor';
 import { TemplatesModal } from '@/components/ai-config/TemplatesModal';
+import { PlatformTexts, PromptPreview, ListTextArea } from '@/components/ai-config/PlatformSettings';
 import { PageHeader, Switch } from '@/components/ui/page';
 import { Skeleton } from '@/components/ui/Skeleton';
 import {
   AiConfig, AiConfigTemplate, BUILTIN_VARIABLES, LEAD_FIELDS,
   Tone, EmojiUsage, ConfigLanguage, ArabicDialect, ResponseLength, SalesMode,
-  TargetingMode, TargetingAudience,
+  TargetingMode, TargetingAudience, HandoffIntent, ReplyHandoffDetection,
 } from '../ai-config/types';
 import { useOverlay } from '@/lib/overlay';
 
 type SectionId =
   | 'connection' | 'identity' | 'welcome' | 'knowledge' | 'flow'
-  | 'rules' | 'audience' | 'schedule' | 'handoff' | 'advanced';
+  | 'rules' | 'audience' | 'schedule' | 'handoff' | 'platform' | 'preview' | 'advanced';
 
-const SECTION_ORDER: SectionId[] = ['identity', 'welcome', 'knowledge', 'flow', 'rules', 'audience', 'schedule', 'handoff', 'connection', 'advanced'];
+const SECTION_ORDER: SectionId[] = ['identity', 'welcome', 'knowledge', 'flow', 'rules', 'audience', 'schedule', 'handoff', 'platform', 'preview', 'connection', 'advanced'];
 const SECTION_ICON: Record<SectionId, LucideIcon> = {
   connection: PlugZap, identity: UserRound, welcome: Hand, knowledge: BookOpen, flow: MessagesSquare,
-  rules: ShieldCheck, audience: Users, schedule: Clock, handoff: Headset, advanced: SlidersHorizontal,
+  rules: ShieldCheck, audience: Users, schedule: Clock, handoff: Headset, platform: Code2, preview: ScrollText, advanced: SlidersHorizontal,
 };
+const INTENTS: HandoffIntent[] = ['complaint', 'refund', 'manager', 'humanAgent', 'technicalSupport'];
 
 // ── Live status from /api/chatbot/status ──────────────────────────────────────
 type RouteCandidate = { provider: 'gemini' | 'groq'; model: string };
@@ -254,6 +256,8 @@ export default function CustomerAiPage() {
   const setGating       = (p: Partial<AiConfig['gating']>)        => { setCfg((c) => c ? { ...c, gating:       { ...c.gating,       ...p } } : c); d(); };
   const setConnection   = (p: Partial<Connection>)                => { setConn((c) => ({ ...c, ...p })); d(); };
   const setTargeting    = (p: Partial<AiConfig['targeting']>)     => { setCfg((c) => c ? { ...c, targeting:    { ...c.targeting,    ...p } } : c); d(); };
+  const setPlatform     = (p: Partial<AiConfig['platform']>)      => { setCfg((c) => c ? { ...c, platform:     { ...c.platform,     ...p } } : c); d(); };
+  const setPriceHandoff = (p: Partial<AiConfig['platform']['priceHandoff']>) => { setCfg((c) => c ? { ...c, platform: { ...c.platform, priceHandoff: { ...c.platform.priceHandoff, ...p } } } : c); d(); };
 
   // ── Guards ──────────────────────────────────────────────────────────────────
   if (loading) return (
@@ -663,6 +667,7 @@ export default function CustomerAiPage() {
                   <SettingRow label={t('safety.medical')}><Toggle checked={c.safety.refuseMedical} onChange={() => setSafety({ refuseMedical: !c.safety.refuseMedical })} /></SettingRow>
                   <SettingRow label={t('safety.legal')}><Toggle checked={c.safety.refuseLegal} onChange={() => setSafety({ refuseLegal: !c.safety.refuseLegal })} /></SettingRow>
                   <SettingRow label={t('safety.safeMode')} description={t('safety.safeModeDesc')}><Toggle checked={c.safety.safeMode} onChange={() => setSafety({ safeMode: !c.safety.safeMode })} /></SettingRow>
+                  <SettingRow label={t('safety.escalation')} description={t('safety.escalationDesc')}><Toggle checked={c.safety.humanEscalation} onChange={() => setSafety({ humanEscalation: !c.safety.humanEscalation })} /></SettingRow>
                 </SettingsGroup>
               </div>
             </SectionCard>
@@ -791,17 +796,57 @@ export default function CustomerAiPage() {
               </SettingsGroup>
               <div className={cn('space-y-5 transition-opacity', !c.handoff.enabled && 'opacity-50')}>
                 <div>
-                  <p className="mb-2 text-[13px] font-medium text-ink">{t('handoff.transferWhen')}</p>
-                  <SettingsGroup className="sm:grid sm:grid-cols-2 sm:gap-x-6 sm:divide-y-0">
-                    <SettingRow label={t('handoff.complaint')}><Toggle checked={c.handoff.triggers.complaint} onChange={() => setHandoffTrig('complaint')} /></SettingRow>
-                    <SettingRow label={t('handoff.refund')}><Toggle checked={c.handoff.triggers.refund} onChange={() => setHandoffTrig('refund')} /></SettingRow>
-                    <SettingRow label={t('handoff.manager')}><Toggle checked={c.handoff.triggers.manager} onChange={() => setHandoffTrig('manager')} /></SettingRow>
-                    <SettingRow label={t('handoff.humanAgent')}><Toggle checked={c.handoff.triggers.humanAgent} onChange={() => setHandoffTrig('humanAgent')} /></SettingRow>
-                    <SettingRow label={t('handoff.technicalSupport')}><Toggle checked={c.handoff.triggers.technicalSupport} onChange={() => setHandoffTrig('technicalSupport')} /></SettingRow>
+                  <p className="text-[13px] font-medium text-ink">{t('handoff.transferWhen')}</p>
+                  <p className="mb-2 mt-0.5 text-xs leading-5 text-ink-3">{t('handoff.intentWordsHint')}</p>
+                  <SettingsGroup>
+                    {INTENTS.map((k) => (
+                      <div key={k} className="space-y-2 py-3">
+                        <div className="flex items-center justify-between gap-4">
+                          <span className="text-[13px] font-medium text-ink">{t(`handoff.${k}`)}</span>
+                          <Toggle checked={c.handoff.triggers[k]} onChange={() => setHandoffTrig(k)} />
+                        </div>
+                        {c.handoff.triggers[k] && (
+                          <ListTextArea items={c.platform.intentWords[k] ?? []} onChange={(v) => setPlatform({ intentWords: { ...c.platform.intentWords, [k]: v } })} />
+                        )}
+                      </div>
+                    ))}
                   </SettingsGroup>
                 </div>
-                <Field label={t('handoff.customTriggers')}>
+                <Field label={t('handoff.customTriggers')} hint={t('handoff.customTriggersHint')}>
                   <TagListEditor items={c.handoff.customTriggers} onChange={(v) => setHandoff({ customTriggers: v })} placeholder={t('handoff.customTriggersPlaceholder')} numbered={false} />
+                </Field>
+
+                <div className="space-y-3 rounded-lg border border-line p-4">
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <p className="text-[13px] font-medium text-ink">{t('handoff.priceTitle')}</p>
+                      <p className="mt-0.5 text-xs leading-5 text-ink-3">{t('handoff.priceDesc')}</p>
+                    </div>
+                    <Toggle checked={c.platform.priceHandoff.enabled} onChange={() => setPriceHandoff({ enabled: !c.platform.priceHandoff.enabled })} />
+                  </div>
+                  {c.platform.priceHandoff.enabled && (
+                    <Field label={t('handoff.priceWords')} hint={t('handoff.priceWordsHint')}>
+                      <ListTextArea items={c.platform.priceHandoff.words} onChange={(v) => setPriceHandoff({ words: v })} />
+                    </Field>
+                  )}
+                  <Field label={t('handoff.priceExceptions')} hint={t('handoff.priceExceptionsHint')}>
+                    <ListTextArea items={c.platform.priceHandoff.exceptions} rows={3} onChange={(v) => setPriceHandoff({ exceptions: v })} />
+                  </Field>
+                  <Field label={t('handoff.priceExceptionTags')} hint={t('handoff.priceExceptionTagsHint')}>
+                    <ListTextArea items={c.platform.priceHandoff.exceptionTags} rows={1} onChange={(v) => setPriceHandoff({ exceptionTags: v })} />
+                  </Field>
+                </div>
+
+                <Field label={t('handoff.replyDetection')} hint={t(`handoff.replyDetection_${c.platform.replyHandoffDetection}`)}>
+                  <SegmentedControl<ReplyHandoffDetection>
+                    value={c.platform.replyHandoffDetection}
+                    onChange={(v) => setPlatform({ replyHandoffDetection: v })}
+                    options={[
+                      { value: 'parts', label: t('handoff.replyDetectionParts') },
+                      { value: 'exact', label: t('handoff.replyDetectionExact') },
+                      { value: 'off',   label: t('handoff.replyDetectionOff') },
+                    ]}
+                  />
                 </Field>
               </div>
               {/* From here on it also applies when the AI itself fails and the chat goes to the team. */}
@@ -864,6 +909,20 @@ export default function CustomerAiPage() {
                   </SettingRow>
                 </SettingsGroup>
               </div>
+            </SectionCard>
+          </div>
+
+          {/* Platform instructions */}
+          <div id="sec-platform" className="scroll-mt-6">
+            <SectionCard icon={SECTION_ICON.platform} title={sec.platform.title} subtitle={sec.platform.subtitle}>
+              <PlatformTexts platform={c.platform} onChange={setPlatform} />
+            </SectionCard>
+          </div>
+
+          {/* Full prompt preview */}
+          <div id="sec-preview" className="scroll-mt-6">
+            <SectionCard icon={SECTION_ICON.preview} title={sec.preview.title} subtitle={sec.preview.subtitle}>
+              <PromptPreview config={c} />
             </SectionCard>
           </div>
 

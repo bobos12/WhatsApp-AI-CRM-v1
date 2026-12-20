@@ -7,14 +7,14 @@ import {
   DEFAULT_AI_CONFIG,
   type AiConfig,
 } from '../../services/ai-config.service';
-import { buildSystemPrompt, estimateTokens, buildConfigSummary } from '../../services/ai-prompt-builder';
+import { estimateTokens, buildConfigSummary } from '../../services/ai-prompt-builder';
 import { AI_CONFIG_TEMPLATES } from '../../services/ai-config-templates';
 import { callChatModel } from '../../lib/chat-model';
 import { getModelStatus } from '../../lib/groq-fallback';
 import { getGeminiStatus } from '../../lib/gemini-provider';
 import { getGeminiFamilies } from '../../lib/gemini-models';
 import { botModelOptions, routeChat, routerChains, routerGeminiModels } from '../../services/model-router';
-import { decideBotReply } from '../../services/bot-turn';
+import { buildTurnPrompt, decideBotReply } from '../../services/bot-turn';
 import { logger } from '../../lib/logger';
 
 const router = Router();
@@ -210,11 +210,18 @@ router.put('/ai-config', requireAdmin, async (req: Request, res: Response) => {
 });
 
 // ── POST /api/chatbot/ai-config/preview ───────────────────────────────────────
-// Builds the system prompt from a posted (unsaved) config. Used by the live
-// preview panel so the admin sees exactly what the bot will receive.
+// The full system prompt for one sample message, built from a posted (unsaved)
+// config exactly as a live turn builds it (including the per-reply part), so
+// the admin sees everything the bot is told.
 router.post('/ai-config/preview', authMiddleware, (req: Request, res: Response) => {
-  const cfg = mergeAiConfig(DEFAULT_AI_CONFIG, (req.body?.config ?? req.body) as Partial<AiConfig>);
-  const systemPrompt = buildSystemPrompt(cfg);
+  const body = (req.body ?? {}) as { config?: Partial<AiConfig>; message?: string; firstReply?: boolean };
+  const cfg = mergeAiConfig(DEFAULT_AI_CONFIG, (body.config ?? req.body) as Partial<AiConfig>);
+  const { systemPrompt } = buildTurnPrompt({
+    cfg,
+    history: [],
+    inboundText: body.message?.trim() || 'عندي سؤال',
+    isFirstReply: Boolean(body.firstReply),
+  });
   res.json({
     systemPrompt,
     estimatedTokens: estimateTokens(systemPrompt),
@@ -226,7 +233,9 @@ router.post('/ai-config/preview', authMiddleware, (req: Request, res: Response) 
 // Sends a test message against a posted (unsaved) config so admins can compare
 // configurations without saving. Uses the customer bot's provider + API key.
 router.post('/ai-config/playground', requireAdmin, async (req: Request, res: Response) => {
-  const { config, message, history = [], handedOff } = req.body as {
+  const { config, message, history = [], handedOff, tags } = req.body as {
+    /** Tags to pretend the test contact has. */
+    tags?: string[];
     config?: Partial<AiConfig>;
     message?: string;
     history?: Array<{ role: 'user' | 'assistant'; content: string }>;
@@ -247,11 +256,12 @@ router.post('/ai-config/playground', requireAdmin, async (req: Request, res: Res
   // Exactly the live WhatsApp decision: same checks, handoff, prompt and models.
   const d = await decideBotReply({
     cfg,
-    history: all.slice(-(cfg.memory.contextLength || 10)),
+    history: all.slice(-(cfg.memory.contextLength || cfg.platform.limits.defaultContextLength)),
     inboundText: message,
     isFirstReply: !all.some((m) => m.role === 'assistant'),
     isFirstInbound: all.length === 0,
     paused: Boolean(handedOff),
+    tags: Array.isArray(tags) ? tags : [],
   });
   res.json({
     reply: d.text,
@@ -263,6 +273,12 @@ router.post('/ai-config/playground', requireAdmin, async (req: Request, res: Res
     systemPrompt: d.systemPrompt,
     estimatedTokens: d.systemPrompt ? estimateTokens(d.systemPrompt) : undefined,
   });
+});
+
+// ── GET /api/chatbot/ai-config/platform-defaults ──────────────────────────────
+// The platform's built-in wording, for "reset to default" in settings.
+router.get('/ai-config/platform-defaults', authMiddleware, (_req: Request, res: Response) => {
+  res.json(DEFAULT_AI_CONFIG.platform);
 });
 
 // ── GET /api/chatbot/ai-config/templates ──────────────────────────────────────
