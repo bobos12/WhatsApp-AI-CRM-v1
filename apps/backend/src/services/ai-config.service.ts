@@ -3,6 +3,7 @@ import fs from 'fs';
 import { logger } from '../lib/logger';
 import { prisma } from '../lib/prisma';
 import { getTenantId, runAsPlatform } from '../lib/tenant-context';
+import { DEFAULT_GROQ_MAIN } from '../lib/groq-fallback';
 import { DEFAULT_PLATFORM, mergePlatform, type AiPlatformConfig } from './bot-platform';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -257,7 +258,7 @@ export const LEAD_FIELDS = ['name', 'business', 'service', 'situation', 'goal', 
 export const DEFAULT_AI_CONFIG: AiConfig = {
   enabled: false,
   general: {
-    model: 'llama-3.3-70b-versatile',
+    model: DEFAULT_GROQ_MAIN,
     temperature: 0.6,
     maxTokens: 400,
     responseLength: 'short',

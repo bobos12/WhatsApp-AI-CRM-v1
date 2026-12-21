@@ -26,6 +26,7 @@ import { NoBotReplyError, routeBot, type BotRouteResult } from './model-router';
 import { findTrigger, normalizeArabic } from '../lib/arabic';
 import { isOpen, nextOpening, type Hours } from './bot-hours';
 import type { InlineMedia } from '../lib/gemini-provider';
+import { stripLeadingGreeting } from '../lib/strip-greeting';
 import { DEFAULT_PLATFORM, pt, st } from './bot-platform';
 
 export type Script = 'ar' | 'latin';
@@ -242,7 +243,17 @@ export async function runBotTurn(input: BotTurnInput): Promise<BotTurnResult> {
     const answer = content.split(HANDOFF_MARK).join('').trim();
     const promised = promisesHuman(cfg, answer);
     if (content.includes(HANDOFF_MARK) || promised) return { text: prefix || null, handoff: true, route, systemPrompt };
-    return { text: join(prefix, answer) || null, route, systemPrompt };
+    const p = cfg.platform ?? DEFAULT_PLATFORM;
+    const body = prefix && p.stripRepeatedGreeting
+      ? stripLeadingGreeting(answer, {
+        phrases: [...p.replyGreetings, ...p.greetingWords, p.sent.salamReplyAr, p.sent.salamReplyEn],
+        welcome: welcomeText,
+        customerName: input.customerName,
+        // The welcome is not in the customer's language, so the model was asked to write it.
+        salamOnly: Boolean(welcome && !welcome.verbatim),
+      })
+      : answer;
+    return { text: join(prefix, body) || null, route, systemPrompt };
   } catch (err) {
     const error = err instanceof Error ? err.message : String(err);
     logger.warn('bot_turn.no_reply', { error });

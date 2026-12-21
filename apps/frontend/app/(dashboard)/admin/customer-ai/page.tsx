@@ -58,8 +58,13 @@ interface BotModel { model: string; provider: 'gemini' | 'groq'; weak: boolean }
 interface ChatStatus { models: GroqModelStatus[]; geminiModels: GeminiModelStatus[]; routing: RoutingMap; botModels?: BotModel[] }
 
 // The AI connection, shared by every company on the platform.
-interface Connection { apiKey: string; geminiApiKey: string; botPrimaryModel: string; botFallbackModels: string[] | null }
-const NO_CONNECTION: Connection = { apiKey: '', geminiApiKey: '', botPrimaryModel: '', botFallbackModels: null };
+interface Connection { apiKey: string; geminiApiKey: string; botPrimaryModel: string; botFallbackModels: string[] | null; groqMainModel: string; groqFastModel: string }
+const NO_CONNECTION: Connection = { apiKey: '', geminiApiKey: '', botPrimaryModel: '', botFallbackModels: null, groqMainModel: '', groqFastModel: '' };
+const readConnection = (s: Partial<Connection>): Connection => ({
+  apiKey: s.apiKey ?? '', geminiApiKey: s.geminiApiKey ?? '',
+  botPrimaryModel: s.botPrimaryModel ?? '', botFallbackModels: s.botFallbackModels ?? null,
+  groqMainModel: s.groqMainModel ?? '', groqFastModel: s.groqFastModel ?? '',
+});
 
 const TIMEZONES = ['Asia/Riyadh', 'Asia/Dubai', 'Asia/Kuwait', 'Asia/Qatar', 'Asia/Bahrain', 'Asia/Muscat', 'Africa/Cairo', 'Asia/Amman', 'Europe/London', 'UTC'];
 
@@ -121,10 +126,7 @@ export default function CustomerAiPage() {
       setIsDirty(false);
       if (st) setStatus(st);
       if (settings) {
-        const loaded: Connection = {
-          apiKey: settings.apiKey ?? '', geminiApiKey: settings.geminiApiKey ?? '',
-          botPrimaryModel: settings.botPrimaryModel ?? '', botFallbackModels: settings.botFallbackModels ?? null,
-        };
+        const loaded = readConnection(settings);
         setConn(loaded);
         setSavedConn(loaded);
       }
@@ -199,13 +201,14 @@ export default function CustomerAiPage() {
         ? Object.fromEntries((Object.keys(conn) as Array<keyof Connection>)
           .filter((k) => JSON.stringify(conn[k]) !== JSON.stringify(savedConn[k])).map((k) => [k, conn[k]]))
         : {};
-      const [data] = await Promise.all([
+      const [data, settings] = await Promise.all([
         api.put('/api/chatbot/ai-config', cfg),
         Object.keys(changes).length ? api.put('/api/chatbot/settings', changes) : null,
       ]);
       api.get('/api/chatbot/status').then(setStatus).catch(() => {});
       setCfg(data);
-      if (savedConn) setSavedConn(conn);
+      // The server may move a renamed Groq model along in the bot's choices.
+      if (settings) { const now = readConnection(settings); setConn(now); setSavedConn(now); }
       setIsDirty(false); setSaved(true);
       setTimeout(() => setSaved(false), 2200);
     } catch (err) {
@@ -521,7 +524,15 @@ export default function CustomerAiPage() {
                 <SettingRow label={t('conversation.greet')}>
                   <Toggle checked={c.conversation.alwaysGreet} onChange={() => setConversation({ alwaysGreet: !c.conversation.alwaysGreet })} />
                 </SettingRow>
+                <SettingRow label={t('conversation.stripGreeting')} description={t('conversation.stripGreetingDesc')}>
+                  <Toggle checked={c.platform.stripRepeatedGreeting} onChange={() => setPlatform({ stripRepeatedGreeting: !c.platform.stripRepeatedGreeting })} />
+                </SettingRow>
               </SettingsGroup>
+              {c.platform.stripRepeatedGreeting && (
+                <Field label={t('conversation.replyGreetings')} hint={t('conversation.replyGreetingsHint')}>
+                  <ListTextArea items={c.platform.replyGreetings} rows={3} onChange={(v) => setPlatform({ replyGreetings: v })} />
+                </Field>
+              )}
             </SectionCard>
           </div>
 
@@ -951,6 +962,7 @@ export default function CustomerAiPage() {
                   <KeyState ok={hasApiKey} okText={t('bot.connection.keySet')} missingText={hasGeminiKey ? t('bot.connection.groqOptional') : t('bot.connection.keyMissing')} warn={!hasGeminiKey} />
                 </Field>
               </div>
+              {savedConn && <GroqModels conn={conn} hasKey={hasApiKey} savedKey={savedConn.apiKey} onChange={setConnection} t={t} />}
               {savedConn && status?.botModels && (
                 <ModelPicker conn={conn} models={status.botModels} autoChain={status.routing.bot.map((m) => m.model)} onChange={setConnection} t={t} />
               )}
@@ -1195,6 +1207,39 @@ function StepBadge({ step, t }: { step: Step; t: TFn }) {
   if (step.state === 'resting') return <span className="chip chip-warn shrink-0">{t('bot.ai.state.resting', { time: fmtCountdown(step.secondsLeft) })}</span>;
   if (step.state === 'nokey') return <span className="shrink-0 text-2xs text-ink-4">{t('bot.ai.state.nokey')}</span>;
   return <span className="shrink-0 text-2xs text-ink-3">{t('bot.ai.state.standby')}</span>;
+}
+
+/** Groq retires models often, so their names are typed here, with what Groq serves today as suggestions. */
+function GroqModels({ conn, hasKey, savedKey, onChange, t }: {
+  conn: Connection; hasKey: boolean; savedKey: string; onChange: (p: Partial<Connection>) => void; t: TFn;
+}) {
+  const [live, setLive] = useState<string[] | null>(null);
+  useEffect(() => {
+    if (!hasKey) { setLive(null); return; }
+    let current = true;
+    api.get('/api/chatbot/groq-models').then((r) => { if (current) setLive(r.models ?? null); }).catch(() => {});
+    return () => { current = false; };
+  }, [hasKey, savedKey]);
+  const input = (key: 'groqMainModel' | 'groqFastModel') => {
+    const name = conn[key].trim();
+    return (
+      <Field label={t(`bot.models.${key}`)} hint={t(`bot.models.${key}Hint`)}>
+        <input list="groq-models" value={conn[key]} onChange={(e) => onChange({ [key]: e.target.value })} dir="ltr" autoComplete="off" spellCheck={false} aria-label={t(`bot.models.${key}`)} className="field font-mono text-xs" />
+        {live && name && !live.includes(name) && (
+          <p className="flex items-center gap-1.5 text-2xs font-medium text-amber-700 dark:text-amber-400">
+            <AlertCircle className="h-3 w-3 shrink-0" aria-hidden="true" />{t('bot.models.groqMissing')}
+          </p>
+        )}
+      </Field>
+    );
+  };
+  return (
+    <div className="grid gap-5 md:grid-cols-2">
+      {input('groqMainModel')}
+      {input('groqFastModel')}
+      <datalist id="groq-models">{(live ?? []).map((m) => <option key={m} value={m} />)}</datalist>
+    </div>
+  );
 }
 
 /** Which models may answer customers. Weak ones are listed apart, off unless someone turns them on. */

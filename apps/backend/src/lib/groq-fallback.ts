@@ -12,17 +12,30 @@ import { logger } from './logger';
 
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 
+/** Defaults of the Groq model settings (chatbot-settings: groqMainModel, groqFastModel). */
+export const DEFAULT_GROQ_MAIN = 'openai/gpt-oss-120b';
+export const DEFAULT_GROQ_FAST = 'openai/gpt-oss-20b';
+
 /**
- * Ordered free Groq models to fall back through. The caller's configured model
- * is always tried first; these fill in when it is rate-limited. Ordered roughly
- * best-quality → cheapest so we degrade gracefully.
+ * Models that think before answering. Their thinking counts against max_tokens,
+ * so it is kept short, left out of the reply, and given room of its own.
  */
-export const GROQ_FALLBACK_CHAIN = [
-  'llama-3.3-70b-versatile',
-  'llama-3.1-8b-instant',
-  'gemma2-9b-it',
-  'llama3-8b-8192',
-];
+const REASONING_ROOM = 1024;
+function reasoningParams(model: string): { extraTokens: number; params: Record<string, unknown> } {
+  if (/gpt-oss/i.test(model)) return { extraTokens: REASONING_ROOM, params: { reasoning_effort: 'low', include_reasoning: false } };
+  if (/qwen3/i.test(model)) return { extraTokens: 0, params: { reasoning_effort: 'none' } };
+  return { extraTokens: 0, params: {} };
+}
+
+/** Chat models the key can use right now, straight from Groq. */
+export async function listGroqModels(apiKey: string): Promise<string[]> {
+  const r = await fetch('https://api.groq.com/openai/v1/models', {
+    headers: { Authorization: `Bearer ${apiKey}` }, signal: AbortSignal.timeout(8_000),
+  });
+  if (!r.ok) throw new Error(`groq ${r.status}`);
+  const { data = [] } = (await r.json()) as { data?: Array<{ id: string; active?: boolean }> };
+  return data.filter((m) => m.active !== false && !/whisper|guard|orpheus|tts/i.test(m.id)).map((m) => m.id).sort();
+}
 
 // Models permanently skipped due to decommission / hard errors (not rate limits).
 const permanentlyBanned = new Set<string>();
@@ -51,6 +64,7 @@ const quota = new Map<string, ModelQuota>();
 export function resetGroqLimits(): void {
   cooldownUntil.clear();
   quota.clear();
+  permanentlyBanned.clear();
 }
 
 function headerNum(h: Headers, key: string): number | null {
@@ -86,19 +100,17 @@ function isAvailable(model: string): boolean {
 }
 
 /**
- * Live failover state for the UI: each model in the chain plus the caller's
- * configured model, with whether it's currently rate-limited and for how long.
+ * Live failover state for the UI: each given model, with whether it's currently
+ * rate-limited and for how long.
  */
-export function getModelStatus(configuredModel?: string): Array<{
+export function getModelStatus(models: string[] = [DEFAULT_GROQ_MAIN, DEFAULT_GROQ_FAST]): Array<{
   model: string;
   available: boolean;
   secondsLeft: number;
   primary: boolean;
   quota: ModelQuota | null;
 }> {
-  const chain = configuredModel
-    ? [configuredModel, ...GROQ_FALLBACK_CHAIN.filter((m) => m !== configuredModel)]
-    : [...GROQ_FALLBACK_CHAIN];
+  const chain = [...new Set(models)];
   const now = Date.now();
   return chain.map((model, i) => {
     const until = cooldownUntil.get(model) ?? 0;
@@ -138,6 +150,8 @@ export interface GroqChatOptions {
   timeoutMs?: number;
   /** Try only `model` (no internal failover) — the caller runs its own chain. */
   singleModel?: boolean;
+  /** Models to try after `model`, in order. */
+  fallbacks?: string[];
 }
 
 export interface GroqChatResult {
@@ -158,7 +172,7 @@ export async function groqChatWithFallback(opts: GroqChatOptions): Promise<GroqC
   // Configured model first, then the rest of the chain (de-duplicated).
   const ordered = opts.singleModel
     ? [opts.model]
-    : [opts.model, ...GROQ_FALLBACK_CHAIN.filter((m) => m !== opts.model)];
+    : [...new Set([opts.model, ...(opts.fallbacks ?? [DEFAULT_GROQ_MAIN, DEFAULT_GROQ_FAST])])];
   const available = ordered.filter(isAvailable);
   // If everything is cooling down, still attempt them in order (least-bad effort).
   const candidates = available.length ? available : ordered;
@@ -166,6 +180,7 @@ export async function groqChatWithFallback(opts: GroqChatOptions): Promise<GroqC
   let lastErr = '';
   for (const model of candidates) {
     try {
+      const { extraTokens, params } = reasoningParams(model);
       const resp = await fetch(GROQ_URL, {
         method: 'POST',
         signal: AbortSignal.timeout(opts.timeoutMs ?? 15_000),
@@ -176,8 +191,9 @@ export async function groqChatWithFallback(opts: GroqChatOptions): Promise<GroqC
         body: JSON.stringify({
           model,
           messages: [{ role: 'system', content: opts.systemPrompt }, ...opts.messages],
-          max_tokens: opts.maxTokens,
+          max_tokens: opts.maxTokens + extraTokens,
           temperature: opts.temperature,
+          ...params,
           ...(opts.jsonMode ? { response_format: { type: 'json_object' } } : {}),
         }),
       });
@@ -193,9 +209,9 @@ export async function groqChatWithFallback(opts: GroqChatOptions): Promise<GroqC
       }
       if (!resp.ok) {
         const errBody = await resp.text().catch(() => resp.statusText);
-        // Decommissioned models return 400 — ban them for the process lifetime so
-        // we stop wasting attempts on them and fall through to live models.
-        if (resp.status === 400 && errBody.includes('decommissioned')) {
+        // Retired or unknown models return 400/404 — skip them until the key changes
+        // or the process restarts, and fall through to live models.
+        if ((resp.status === 400 && errBody.includes('decommissioned')) || (resp.status === 404 && errBody.includes('model'))) {
           permanentlyBanned.add(model);
           logger.warn('groq.model_decommissioned', { model, hint: 'removed from fallback chain' });
         } else {

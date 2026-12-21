@@ -170,10 +170,8 @@ export interface AiConfigTemplate {
 
 export const MODEL_OPTIONS: Record<Provider, Array<{ value: string; label: string; badge?: string }>> = {
   groq: [
-    { value: 'llama-3.3-70b-versatile', label: 'Llama 3.3 70B', badge: 'Versatile' },
-    { value: 'llama-3.1-8b-instant', label: 'Llama 3.1 8B', badge: 'Fast' },
-    { value: 'mistral-saba-24b', label: 'Mistral Saba 24B', badge: 'Arabic' },
-    { value: 'mixtral-8x7b-32768', label: 'Mixtral 8x7B', badge: '32k' },
+    { value: 'openai/gpt-oss-120b', label: 'GPT-OSS 120B', badge: 'Versatile' },
+    { value: 'openai/gpt-oss-20b', label: 'GPT-OSS 20B', badge: 'Fast' },
   ],
   openai: [
     { value: 'gpt-4o', label: 'GPT-4o', badge: 'Latest' },
@@ -212,5 +210,7 @@ export interface AiPlatformConfig {
   replyHandoffMinChars: number;
   priceHandoff: { enabled: boolean; words: string[]; exceptions: string[]; exceptionTags: string[] };
   greetingWords: string[];
+  stripRepeatedGreeting: boolean;
+  replyGreetings: string[];
   limits: { defaultContextLength: number; goalMaxChars: number; teamMessagesShown: number; typingDelayMaxMs: number };
 }

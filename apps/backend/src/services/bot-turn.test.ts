@@ -276,3 +276,45 @@ test('reply-to-handoff detection: exact needs the whole message, off never fires
   assert.equal(await at(exact), 'handoff');
   assert.equal(await at(off), 'reply');
 });
+
+// ── Repeated greeting ────────────────────────────────────────────────────────
+
+const SALAM = 'وعليكم السلام ورحمة الله وبركاته';
+const greet = async (reply: string, inboundText = 'السلام عليكم، كم مدة الدورة؟', extra: Record<string, unknown> = {}) => {
+  answer = reply;
+  return (await runBotTurn({ cfg: cfgWith({}), history: [], inboundText, isFirstReply: false, ...extra })).text;
+};
+
+test('a greeting the model repeats after the salam is removed', async () => {
+  const body = 'مدة الدورة أسبوعان.';
+  for (const start of [
+    'وعليكم السلام ورحمة الله وبركاته، ', 'وعليكم السّلام 🌹\n\n', 'وعليكم السلام ', 'وعليكم السلام، أهلاً وسهلاً! ',
+    '👋 أهلًا بك في فتين! ', 'أهلاً أستاذ محمد، ', '*حياك الله* ', 'هلا والله، ',
+  ]) assert.equal(await greet(start + body), `${SALAM}\n\n${body}`, start);
+  assert.equal(await greet('Hello Omar, it takes two weeks.', 'Assalamu alaikum, how long?', { customerName: 'Omar Ali' }), 'Wa alaikum assalam\n\nit takes two weeks.');
+});
+
+test('the rest of the reply is left alone', async () => {
+  for (const reply of [
+    '*السعر*: 374 ريال', 'سلامتك أهم شيء، المدة أسبوعان.', 'هلال رمضان يحدد الموعد.', 'المدة أسبوعان. حياك الله!', 'مرحبا بك في أي وقت تناسبك؟',
+  ]) assert.equal(await greet(reply), `${SALAM}\n\n${reply}`);
+  assert.equal(await greet('وعليكم السلام\n\n*السعر*: 374'), `${SALAM}\n\n*السعر*: 374`);
+  assert.equal(await greet('أهلاً! المدة أسبوعان.', 'كم المدة؟'), 'أهلاً! المدة أسبوعان.'); // nothing was prepended
+});
+
+test('the welcome repeated word for word is removed', async () => {
+  answer = `${AR_WELCOME}\nالمدة أسبوعان.`;
+  const r = await runBotTurn({ cfg: cfgWith({ welcomeMessage: AR_WELCOME }), history: [], inboundText: 'كم المدة؟', isFirstReply: true });
+  assert.equal(r.text, `${AR_WELCOME}\n\nالمدة أسبوعان.`);
+});
+
+test('a welcome the model was asked to translate is kept', async () => {
+  answer = 'Wa alaikum assalam! Welcome to Between the Palms! It takes two weeks.';
+  const r = await runBotTurn({ cfg: cfgWith({ welcomeMessage: AR_WELCOME }), history: [], inboundText: 'Assalamu alaikum, how long?', isFirstReply: true });
+  assert.equal(r.text, 'Wa alaikum assalam\n\nWelcome to Between the Palms! It takes two weeks.');
+});
+
+test('removing a repeated greeting can be switched off', async () => {
+  const cfg = mergeAiConfig(cfgWith({}), { platform: { stripRepeatedGreeting: false } as never });
+  assert.equal(await greet('وعليكم السلام، المدة أسبوعان.', undefined, { cfg }), `${SALAM}\n\nوعليكم السلام، المدة أسبوعان.`);
+});

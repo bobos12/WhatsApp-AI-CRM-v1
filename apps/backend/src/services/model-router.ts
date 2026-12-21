@@ -14,7 +14,7 @@
 
 import { logger } from '../lib/logger';
 import { chatbotSettingsService } from './chatbot-settings.service';
-import { groqChatWithFallback } from '../lib/groq-fallback';
+import { DEFAULT_GROQ_FAST, DEFAULT_GROQ_MAIN, groqChatWithFallback } from '../lib/groq-fallback';
 import { callGeminiSingle, geminiCooldownMs, isGeminiAvailable, ModelHttpError, type InlineMedia } from '../lib/gemini-provider';
 import { looksLikeReasoning, stripThoughts } from '../lib/sanitize-reply';
 import { getGeminiFamilies, peekGeminiFamilies, type GeminiFamilies } from '../lib/gemini-models';
@@ -23,21 +23,24 @@ export type RouterFeature = 'bot' | 'qualification' | 'assistant';
 
 interface Candidate { provider: 'gemini' | 'groq'; model: string }
 
-const GROQ_70B: Candidate = { provider: 'groq', model: 'llama-3.3-70b-versatile' };
-const GROQ_8B: Candidate = { provider: 'groq', model: 'llama-3.1-8b-instant' };
+/** The Groq models from settings: strong one first. */
+export function groqModels(): [main: string, fast: string] {
+  const s = chatbotSettingsService.get();
+  return [s.groqMainModel || DEFAULT_GROQ_MAIN, s.groqFastModel || DEFAULT_GROQ_FAST];
+}
 
 const providerOf = (model: string): Candidate['provider'] => (/^(gemini|gemma)-/.test(model) ? 'gemini' : 'groq');
 
 /** Models whose Arabic is not good enough to send to customers by default. */
 export function isWeakModel(model: string): boolean {
-  return /-lite\b|^gemma|8b/i.test(model);
+  return /-lite\b|^gemma|8b|gpt-oss-20b/i.test(model);
 }
 
 /** The customer bot's models, main one first. */
 function botChain(f: GeminiFamilies): Candidate[] {
   const s = chatbotSettingsService.get();
   const hasGemini = Boolean(s.geminiApiKey || process.env.GEMINI_API_KEY);
-  const primary = s.botPrimaryModel || (hasGemini ? f.flash[0] : GROQ_70B.model);
+  const primary = s.botPrimaryModel || (hasGemini ? f.flash[0] : groqModels()[0]);
   const fallbacks = s.botFallbackModels ?? (hasGemini ? [f.flash[1], f.pro[0]] : []);
   return [...new Set([primary, ...fallbacks])]
     .filter((m): m is string => Boolean(m))
@@ -47,16 +50,17 @@ function botChain(f: GeminiFamilies): Candidate[] {
 /** Everything an admin can pick from for the customer bot. */
 export function botModelOptions(): Array<{ model: string; provider: Candidate['provider']; weak: boolean }> {
   const f = peekGeminiFamilies();
-  return [...f.flash, ...f.pro, ...f.flashLite, ...f.gemma, GROQ_70B.model, GROQ_8B.model]
+  return [...new Set([...f.flash, ...f.pro, ...f.flashLite, ...f.gemma, ...groqModels()])]
     .map((model) => ({ model, provider: providerOf(model), weak: isWeakModel(model) }));
 }
 
 function buildChains(f: GeminiFamilies): Record<RouterFeature, Candidate[]> {
   const g = (model: string | undefined): Candidate[] => (model ? [{ provider: 'gemini', model }] : []);
+  const fast: Candidate = { provider: 'groq', model: groqModels()[1] };
   return {
     bot: botChain(f),
-    qualification: [...g(f.flashLite[1] ?? f.flashLite[0]), ...g(f.gemma[1] ?? f.gemma[0]), GROQ_8B],
-    assistant: [GROQ_8B, ...g(f.gemma[1] ?? f.gemma[0])],
+    qualification: [...g(f.flashLite[1] ?? f.flashLite[0]), ...g(f.gemma[1] ?? f.gemma[0]), fast],
+    assistant: [fast, ...g(f.gemma[1] ?? f.gemma[0])],
   };
 }
 
@@ -128,7 +132,7 @@ export async function routeChat(feature: Exclude<RouterFeature, 'bot'>, opts: Ro
           apiKey: groqKey, model: cand.model,
           systemPrompt: opts.systemPrompt, messages: opts.messages,
           maxTokens: opts.maxTokens, temperature: opts.temperature, jsonMode: opts.jsonMode,
-          timeoutMs: PER_MODEL_TIMEOUT_MS,
+          timeoutMs: PER_MODEL_TIMEOUT_MS, fallbacks: groqModels(),
         });
         raw = r.content; finishReason = r.finishReason; model = r.model;
       }

@@ -325,7 +325,11 @@
     "useName": "Use Customer Name",
     "askFollowUp": "Ask Follow-up Question",
     "typingStyle": "Typing Style",
-    "typingStylePlaceholder": "e.g. concise, warm"
+    "typingStylePlaceholder": "e.g. concise, warm",
+    "stripGreeting": "Remove a repeated salam/welcome from the AI reply",
+    "stripGreetingDesc": "When the salam or welcome was already added, a greeting the AI writes at the start of its reply is removed.",
+    "replyGreetings": "Greetings to remove",
+    "replyGreetingsHint": "Separate with commas. The greeting words under Platform instructions are also removed."
   },
   "safety": {
     "title": "Safety System",
@@ -624,7 +628,12 @@
       "automatic": "Automatic",
       "reset": "Back to automatic",
       "weak": "Weaker models",
-      "weakHint": "They may misspell Arabic and ignore your rules. Not recommended for answering customers."
+      "weakHint": "They may misspell Arabic and ignore your rules. Not recommended for answering customers.",
+      "groqMainModel": "Groq main model",
+      "groqMainModelHint": "the strong one, can be chosen for the customer bot",
+      "groqFastModel": "Groq fast model",
+      "groqFastModelHint": "for lead analysis and the CRM assistant",
+      "groqMissing": "Groq does not offer this model with your saved key"
     }
   }
 }

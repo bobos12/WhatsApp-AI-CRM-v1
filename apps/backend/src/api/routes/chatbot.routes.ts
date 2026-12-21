@@ -10,10 +10,10 @@ import {
 import { estimateTokens, buildConfigSummary } from '../../services/ai-prompt-builder';
 import { AI_CONFIG_TEMPLATES } from '../../services/ai-config-templates';
 import { callChatModel } from '../../lib/chat-model';
-import { getModelStatus } from '../../lib/groq-fallback';
+import { getModelStatus, listGroqModels } from '../../lib/groq-fallback';
 import { getGeminiStatus } from '../../lib/gemini-provider';
 import { getGeminiFamilies } from '../../lib/gemini-models';
-import { botModelOptions, routeChat, routerChains, routerGeminiModels } from '../../services/model-router';
+import { botModelOptions, groqModels, routeChat, routerChains, routerGeminiModels } from '../../services/model-router';
 import { buildTurnPrompt, decideBotReply } from '../../services/bot-turn';
 import { logger } from '../../lib/logger';
 
@@ -45,8 +45,6 @@ router.get('/status', authMiddleware, async (_req: Request, res: Response) => {
   // Ask Google once per boot which models the key offers, or the page would list only the built-in few.
   await getGeminiFamilies(chatbotSettingsService.get().geminiApiKey || process.env.GEMINI_API_KEY || '');
   const aiConfig = await aiConfigService.load();
-  // Customer-bot state now lives entirely on the unified AiConfig.
-  const botModel = aiConfig.general.model || s.model;
   res.json({
     provider: s.provider,
     hasApiKey: Boolean(s.apiKey || process.env.GROQ_API_KEY),
@@ -55,12 +53,12 @@ router.get('/status', authMiddleware, async (_req: Request, res: Response) => {
       enabled: aiConfig.enabled,
       replyToAll: aiConfig.targeting.mode === 'all',
       targetingMode: aiConfig.targeting.mode,
-      model: botModel,
+      model: routerChains().bot[0]?.model ?? '',
     },
     crmAssistant: { enabled: s.crmAssistantEnabled, model: s.crmAssistantUseSameProvider ? s.model : s.crmAssistantModel },
     leadQualification: { enabled: s.qualificationEnabled, model: s.qualificationModel, debounceSeconds: Math.round((s.qualificationDebounceMs || 45000) / 1000) },
     // Live free-bucket status per provider for the quota meter.
-    models: getModelStatus(botModel),
+    models: getModelStatus(groqModels()),
     geminiModels: (s.geminiApiKey || process.env.GEMINI_API_KEY)
       ? getGeminiStatus(routerGeminiModels())
       : [],
@@ -69,6 +67,18 @@ router.get('/status', authMiddleware, async (_req: Request, res: Response) => {
     // What the admin can choose from for the customer bot.
     botModels: botModelOptions(),
   });
+});
+
+// ── GET /api/chatbot/groq-models — what Groq serves for the saved key ──────────
+router.get('/groq-models', requireAdmin, async (_req: Request, res: Response) => {
+  const key = chatbotSettingsService.get().apiKey || process.env.GROQ_API_KEY || '';
+  if (!key) return res.json({ models: null });
+  try {
+    res.json({ models: await listGroqModels(key) });
+  } catch (err) {
+    logger.warn('chatbot.groq_models_failed', { error: String(err) });
+    res.json({ models: null });
+  }
 });
 
 // ── GET /api/chatbot/targeting-options — tags + lifecycle stages for the UI ────
@@ -105,6 +115,12 @@ router.put('/settings', requireAdmin, async (req: Request, res: Response) => {
   const isModel = (m: unknown): m is string => typeof m === 'string' && /^[\w.\-/]{1,80}$/.test(m);
   if (body.botPrimaryModel !== undefined && body.botPrimaryModel !== '' && !isModel(body.botPrimaryModel)) {
     return res.status(400).json({ error: 'Invalid model' });
+  }
+  for (const k of ['groqMainModel', 'groqFastModel'] as const) {
+    if (body[k] === undefined) continue;
+    const name = typeof body[k] === 'string' ? body[k]!.trim() : body[k];
+    if (!isModel(name)) return res.status(400).json({ error: 'Invalid Groq model name' });
+    body[k] = name;
   }
   if (body.botFallbackModels != null && !(Array.isArray(body.botFallbackModels) && body.botFallbackModels.length <= 8 && body.botFallbackModels.every(isModel))) {
     return res.status(400).json({ error: 'Invalid fallback models' });

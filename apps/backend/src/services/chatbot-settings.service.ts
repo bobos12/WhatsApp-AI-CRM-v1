@@ -4,7 +4,7 @@ import { prisma } from '../lib/prisma';
 import { runAsPlatform } from '../lib/tenant-context';
 import { logger } from '../lib/logger';
 import { resetGeminiLimits } from '../lib/gemini-provider';
-import { resetGroqLimits } from '../lib/groq-fallback';
+import { DEFAULT_GROQ_FAST, DEFAULT_GROQ_MAIN, resetGroqLimits } from '../lib/groq-fallback';
 
 export interface ChatbotSettings {
   // ── Customer-facing WhatsApp bot — DEPRECATED ────────────────────────────
@@ -33,6 +33,10 @@ export interface ChatbotSettings {
   botPrimaryModel: string;
   /** Models allowed to answer customers when the main one is down, in order. null = automatic (strong models only). */
   botFallbackModels: string[] | null;
+  /** Groq's strong model, offered for the customer bot. */
+  groqMainModel: string;
+  /** Groq's fast model, for lead qualification and the CRM assistant. */
+  groqFastModel: string;
   temperature: number;
   maxTokens: number;
   systemPrompt: string;
@@ -180,11 +184,13 @@ const DEFAULTS: ChatbotSettings = {
   enabled: true,
   replyToAllConversations: false,
   provider: 'groq',
-  model: 'llama-3.3-70b-versatile',
+  model: DEFAULT_GROQ_MAIN,
   apiKey: '',
   geminiApiKey: '',
   botPrimaryModel: '',
   botFallbackModels: null,
+  groqMainModel: DEFAULT_GROQ_MAIN,
+  groqFastModel: DEFAULT_GROQ_FAST,
   temperature: 0.7,
   maxTokens: 300,
   systemPrompt: DEFAULT_CUSTOMER_SYSTEM_PROMPT,
@@ -204,15 +210,44 @@ const DEFAULTS: ChatbotSettings = {
   crmAssistantEnabled: true,
   crmAssistantUseSameProvider: true,
   crmAssistantApiKey: '',
-  crmAssistantModel: 'llama-3.3-70b-versatile',
+  crmAssistantModel: DEFAULT_GROQ_MAIN,
   crmAssistantSystemPrompt: DEFAULT_CRM_SYSTEM_PROMPT,
   qualificationEnabled: true,
-  qualificationModel: 'llama-3.3-70b-versatile',
+  qualificationModel: DEFAULT_GROQ_MAIN,
   qualificationSystemPrompt: DEFAULT_QUALIFICATION_SYSTEM_PROMPT,
   qualificationTemperature: 0.2,
   qualificationDebounceMs: 45_000,
   qualificationContextWindow: 10,
 };
+
+/** Swap model names everywhere they were chosen, so no choice points at an old name. */
+function renameModels(s: ChatbotSettings, names: Record<string, string>): ChatbotSettings {
+  const to = (m: string) => names[m] ?? m;
+  return {
+    ...s,
+    model: to(s.model),
+    crmAssistantModel: to(s.crmAssistantModel),
+    qualificationModel: to(s.qualificationModel),
+    botPrimaryModel: to(s.botPrimaryModel),
+    botFallbackModels: s.botFallbackModels && [...new Set(s.botFallbackModels.map(to))],
+  };
+}
+
+/** Groq models retired by August 2026. */
+const RETIRED_GROQ: Record<string, string> = {
+  'llama-3.3-70b-versatile': DEFAULT_GROQ_MAIN,
+  'mixtral-8x7b-32768': DEFAULT_GROQ_MAIN,
+  'mistral-saba-24b': DEFAULT_GROQ_MAIN,
+  'llama-3.1-8b-instant': DEFAULT_GROQ_FAST,
+  'gemma2-9b-it': DEFAULT_GROQ_FAST,
+  'llama3-8b-8192': DEFAULT_GROQ_FAST,
+};
+
+/** Saved settings over the defaults. Records from before the Groq names were settings lose the retired ones. */
+export function readStoredSettings(stored: Partial<ChatbotSettings>): ChatbotSettings {
+  const merged = { ...DEFAULTS, ...stored };
+  return stored.groqMainModel === undefined ? renameModels(merged, RETIRED_GROQ) : merged;
+}
 
 class ChatbotSettingsService {
   private cache: ChatbotSettings | null = null;
@@ -232,7 +267,7 @@ class ChatbotSettingsService {
         return await prisma.setting.findFirst({ where: { key: SETTING_KEY, tenantId: null } });
       });
       if (row) {
-        this.cache = { ...DEFAULTS, ...(row.value as Partial<ChatbotSettings>) };
+        this.cache = readStoredSettings(row.value as Partial<ChatbotSettings>);
         this.loaded = true;
         return;
       }
@@ -241,7 +276,7 @@ class ChatbotSettingsService {
       if (fs.existsSync(LEGACY_PATH)) {
         try {
           const raw = JSON.parse(fs.readFileSync(LEGACY_PATH, 'utf-8'));
-          const migrated = { ...DEFAULTS, ...raw };
+          const migrated = readStoredSettings(raw);
           await this.saveToDb(migrated);
           this.cache = migrated;
           this.loaded = true;
@@ -278,7 +313,11 @@ class ChatbotSettingsService {
     if (!this.loaded) await this.init();
     if (!this.loaded) throw new Error('Settings could not be read, so nothing was saved. Try again.');
     const prev = this.get();
-    const next = { ...prev, ...partial };
+    const merged = { ...prev, ...partial };
+    const next = renameModels(merged, {
+      ...(merged.groqFastModel !== prev.groqFastModel ? { [prev.groqFastModel]: merged.groqFastModel } : {}),
+      ...(merged.groqMainModel !== prev.groqMainModel ? { [prev.groqMainModel]: merged.groqMainModel } : {}),
+    });
     await this.saveToDb(next); // throws → the UI shows the save failed
     this.cache = next;
     // Rate limits belong to the key, so a new key starts fresh.

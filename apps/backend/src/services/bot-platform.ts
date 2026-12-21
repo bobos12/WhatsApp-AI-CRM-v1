@@ -202,6 +202,10 @@ export interface AiPlatformConfig {
   };
   /** A message made only of these is a greeting: the welcome is sent without asking the model. */
   greetingWords: string[];
+  /** The system already wrote the salam/welcome: remove the one the model starts its reply with. */
+  stripRepeatedGreeting: boolean;
+  /** Greetings to remove from the start of a reply, besides greetingWords and the salam replies. */
+  replyGreetings: string[];
   limits: {
     /** Messages of history the bot reads when memory.contextLength is 0. */
     defaultContextLength: number;
@@ -238,6 +242,12 @@ export const DEFAULT_PLATFORM: AiPlatformConfig = {
     'assalamu alaikum', 'assalam alaikum', 'salam alaikum', 'salam',
     'good morning', 'good evening', 'good afternoon', 'hello', 'hey', 'hi there', 'hi',
   ],
+  stripRepeatedGreeting: true,
+  replyGreetings: [
+    'وعليكم السلام ورحمة الله وبركاته', 'وعليكم السلام ورحمة الله', 'وعليكم السلام',
+    'أهلاً وسهلاً بك', 'أهلاً وسهلاً', 'أهلاً بك', 'يا هلا', 'هلا وغلا', 'حياك الله', 'مرحباً بك',
+    'wa alaikum assalam', 'walaikum assalam', 'welcome',
+  ],
   limits: { defaultContextLength: 10, goalMaxChars: 600, teamMessagesShown: 8, typingDelayMaxMs: 5000 },
 };
 
@@ -252,6 +262,7 @@ export function mergePlatform(base: AiPlatformConfig, partial: Partial<AiPlatfor
     priceHandoff: { ...base.priceHandoff, ...(partial.priceHandoff ?? {}) },
     limits: { ...base.limits, ...(partial.limits ?? {}) },
     greetingWords: partial.greetingWords ?? base.greetingWords,
+    replyGreetings: partial.replyGreetings ?? base.replyGreetings,
   };
 }
 

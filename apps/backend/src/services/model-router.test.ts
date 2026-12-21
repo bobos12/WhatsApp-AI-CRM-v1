@@ -122,6 +122,6 @@ test('the admin chooses the main model and the fallbacks', async () => {
 
 test('weak models are labelled for the settings page', () => {
   const weak = botModelOptions().filter((m) => m.weak).map((m) => m.model);
-  assert.ok(weak.includes(LITE) && weak.includes('gemma-4-31b-it') && weak.includes('llama-3.1-8b-instant'));
-  assert.ok(!weak.includes(MAIN) && !weak.includes(PRO));
+  assert.ok(weak.includes(LITE) && weak.includes('gemma-4-31b-it') && weak.includes('openai/gpt-oss-20b'));
+  assert.ok(!weak.includes(MAIN) && !weak.includes(PRO) && !weak.includes('openai/gpt-oss-120b'));
 });

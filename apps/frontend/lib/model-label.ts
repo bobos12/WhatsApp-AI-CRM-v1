@@ -1,8 +1,6 @@
 const LABELS: Record<string, string> = {
-  'llama-3.3-70b-versatile': 'Groq · Llama 70B',
-  'llama-3.1-8b-instant': 'Groq · Llama 8B',
-  'gemma2-9b-it': 'Groq · Gemma 9B',
-  'llama3-8b-8192': 'Groq · Llama3 8B',
+  'openai/gpt-oss-120b': 'Groq · GPT-OSS 120B',
+  'openai/gpt-oss-20b': 'Groq · GPT-OSS 20B',
 };
 const GEMINI_KIND: Record<string, string> = { 'flash-lite': 'Flash-Lite', flash: 'Flash', pro: 'Pro' };
 
@@ -13,5 +11,5 @@ export function modelLabel(model: string): string {
   if (gem) return `Gemini · ${gem[1]} ${GEMINI_KIND[gem[2]]}`;
   const gemma = model.match(/^gemma-([\d.]+)-(\d+)b/);
   if (gemma) return `Gemma · ${gemma[1]} ${gemma[2]}B`;
-  return model;
+  return /^(gemini|gemma)-/.test(model) ? model : `Groq · ${model.split('/').pop()}`;
 }
