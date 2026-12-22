@@ -420,6 +420,8 @@ function LeadRow({ lead, lang, analyzing, onAnalyze, onOpenChat, onRemove, selec
   const recommendation = localizedText(lead, 'recommendation', lang);
   const name = lead.contact?.name?.trim() || lead.contact?.phone || '—';
   const tone = STATUS_TONE[lead.status];
+  const idleDays = lead.idleSince ? Math.floor((Date.now() - new Date(lead.idleSince).getTime()) / 86_400_000) : 0;
+  const waiting = idleDays >= 2 && (['HOT', 'QUALIFIED', 'WARM'] as LeadStatus[]).includes(lead.status);
 
   const toggle = async () => {
     const next = !expanded;
@@ -468,6 +470,7 @@ function LeadRow({ lead, lang, analyzing, onAnalyze, onOpenChat, onRemove, selec
             {lead.priority === 'URGENT' && <StatusChip label={t('priority.URGENT')} bg="#E5484D" fg="#FFFFFF" />}
             {lead.priority === 'HIGH' && <StatusChip label={t('priority.HIGH')} bg="rgba(255,181,71,.12)" fg="var(--ambT)" />}
             {lead.needsAttention && <StatusChip icon="priority_high" label={t('flags.needsAttention')} bg="rgba(255,181,71,.12)" fg="var(--ambT)" />}
+            {waiting && <StatusChip icon="hourglass_top" label={t('idle', { count: idleDays })} bg={idleDays >= 7 ? 'rgba(255,122,107,.12)' : 'rgba(255,181,71,.12)'} fg={idleDays >= 7 ? 'var(--redT)' : 'var(--ambT)'} />}
             {lead.buyingIntent && <StatusChip icon="shopping_cart" label={t('flags.buyingIntent')} bg="rgba(61,245,166,.12)" fg="var(--accT)" />}
           </div>
           {summary && <p dir="auto" className={expanded ? undefined : 'neo-clamp2'} style={{ margin: 0, fontSize: 13, lineHeight: 1.8, color: expanded ? 'var(--text)' : 'var(--muted)' }}>{summary}</p>}

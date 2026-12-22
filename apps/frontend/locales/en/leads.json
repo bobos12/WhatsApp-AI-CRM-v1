@@ -187,5 +187,7 @@
     "deletePartial": "Couldn't delete {{count}}",
     "failed": "The action failed",
     "capped": "Showing the top {{shown}} of {{total}} — search to find anyone"
-  }
+  },
+  "idle_one": "No action for {{count}} day",
+  "idle_other": "No action for {{count}} days"
 }

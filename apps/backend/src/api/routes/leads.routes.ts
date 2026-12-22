@@ -17,20 +17,25 @@ function actorOf(req: any): AuthActor {
 // Points added to the AI score when ranking.
 const PRIORITY_BONUS: Record<Priority, number> = { URGENT: 15, HIGH: 10, NORMAL: 5, LOW: 0 };
 
-/** A lead loses half its rank for every this many days without a customer message. */
-const RANK_HALF_LIFE_DAYS = 3;
+// Points added by status: hot leads lead the list, unscored new ones trail it.
+const STATUS_WEIGHT: Record<LeadStatus, number> = { HOT: 40, QUALIFIED: 30, WARM: 15, CUSTOMER: 10, NEW_LEAD: 0, COLD: -10, LOST: -30, NOT_INTERESTED: -30, SPAM: -60 };
 
-/** Strong and recent first: an old high score sinks below a fresh good one. */
-function rankOf(lead: { score: number; priority: string; lastActivityAt: string }, now: number): number {
-  const days = Math.max(0, now - new Date(lead.lastActivityAt).getTime()) / 86_400_000;
-  return (lead.score + PRIORITY_BONUS[lead.priority as Priority]) * 0.5 ** (days / RANK_HALF_LIFE_DAYS);
+/** A lead loses half its rank for every this many days with no message either way. */
+const RANK_HALF_LIFE_DAYS = 7;
+
+/** Important and recently active first; a hot lead left alone for a week fades. */
+function rankOf(lead: { score: number; priority: string; status: string; needsAttention: boolean; buyingIntent: boolean; idleSince: Date }, now: number): number {
+  const base = lead.score + PRIORITY_BONUS[lead.priority as Priority] + (STATUS_WEIGHT[lead.status as LeadStatus] ?? 0)
+    + (lead.needsAttention ? 10 : 0) + (lead.buyingIntent ? 10 : 0);
+  const days = Math.max(0, now - lead.idleSince.getTime()) / 86_400_000;
+  return base > 0 ? base * 0.5 ** (days / RANK_HALF_LIFE_DAYS) : base - days / 100;
 }
 
 const contactSelect = {
   id: true, name: true, phone: true, lifecycleStage: true,
   conversations: {
     where: { isGroup: false },
-    select: { id: true, assignedTo: true, lastInboundAt: true },
+    select: { id: true, assignedTo: true, lastInboundAt: true, lastMessageAt: true },
     orderBy: { lastMessageAt: { sort: 'desc', nulls: 'last' } },
     take: 1,
   },
@@ -45,6 +50,8 @@ function shape(q: any) {
     assignedTo: conv?.assignedTo ?? null,
     // When the customer last wrote; a lead who never has counts from when it arrived.
     lastActivityAt: (conv?.lastInboundAt ?? q.createdAt).toISOString() as string,
+    // Last message either way: how long the lead has gone without any action.
+    idleSince: (conv?.lastMessageAt ?? conv?.lastInboundAt ?? q.createdAt).toISOString() as string,
   };
 }
 
@@ -70,22 +77,31 @@ router.get('/', checkPermission('read', 'leads'), async (req, res) => {
       };
     }
 
-    const rows = await prisma.leadQualification.findMany({
+    // Rank every matching lead on a lean read, then load only the top ones in full,
+    // so the most important leads come first whatever was updated last.
+    const take = Math.min(Math.max(Number(limit) || 500, 1), 1000);
+    const lean = await prisma.leadQualification.findMany({
       where,
-      include: { contact: { select: contactSelect } },
-      orderBy: { updatedAt: 'desc' },
-      take: Math.min(Math.max(Number(limit) || 500, 1), 1000),
+      select: {
+        id: true, score: true, priority: true, status: true, needsAttention: true, buyingIntent: true, createdAt: true,
+        contact: { select: { conversations: { where: { isGroup: false }, select: { lastMessageAt: true, lastInboundAt: true }, orderBy: { lastMessageAt: { sort: 'desc', nulls: 'last' } }, take: 1 } } },
+      },
     });
-
     const now = Date.now();
-    const leads = rows
-      .map(shape)
-      .sort((a, b) =>
-        rankOf(b, now) - rankOf(a, now) ||
-        new Date(b.lastActivityAt).getTime() - new Date(a.lastActivityAt).getTime(),
-      );
-
-    res.json(leads);
+    const ranked = lean
+      .map((q) => {
+        const c = q.contact?.conversations?.[0];
+        const idleSince = c?.lastMessageAt ?? c?.lastInboundAt ?? q.createdAt;
+        return { id: q.id, rank: rankOf({ ...q, idleSince }, now), at: idleSince.getTime() };
+      })
+      .sort((a, b) => b.rank - a.rank || b.at - a.at)
+      .slice(0, take);
+    const order = new Map(ranked.map((r, i) => [r.id, i]));
+    const rows = await prisma.leadQualification.findMany({
+      where: { id: { in: ranked.map((r) => r.id) } },
+      include: { contact: { select: contactSelect } },
+    });
+    res.json(rows.sort((a, b) => order.get(a.id)! - order.get(b.id)!).map(shape));
   } catch (error) {
     res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
   }

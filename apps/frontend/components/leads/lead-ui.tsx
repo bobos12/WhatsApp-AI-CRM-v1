@@ -37,6 +37,8 @@ export interface Lead {
   updatedAt: string;
   /** When the customer last wrote (or when the lead arrived). */
   lastActivityAt?: string;
+  /** Last message either way: how long it has gone without any action. */
+  idleSince?: string;
   contact: { id: string; name: string | null; phone: string; lifecycleStage?: string } | null;
   conversationId: string | null;
   assignedTo?: string | null;
