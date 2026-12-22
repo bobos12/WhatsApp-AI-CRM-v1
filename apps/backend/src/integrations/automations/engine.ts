@@ -148,6 +148,14 @@ export async function handleEvent(event: AutomationEvent) {
   }
 }
 
+/** Re-checked before the first send, so runs queued before a rule changed obey it. */
+async function notANewLead(run: AutomationRun & { automation: Automation }) {
+  const trigger = parseTrigger(run.automation.trigger);
+  if (trigger?.type !== 'lead.created' || !run.eventKey.startsWith('lead:')) return false;
+  const lead = await prisma.ingestEvent.findUnique({ where: { id: run.eventKey.slice(5) }, select: { isBackfill: true, isNewContact: true } });
+  return Boolean(lead && (lead.isBackfill || (trigger.newOnly && !lead.isNewContact)));
+}
+
 async function startRun(automation: Automation, event: AutomationEvent) {
   let run: AutomationRun;
   try {
@@ -218,6 +226,7 @@ export async function executeRun(runId: string) {
 
   if (!actions) return finish('FAILED', 'FIELD_INVALID');
   if (!run.automation.isActive && run.stepIndex === 0) return finish('CANCELLED', 'AUTOMATION_OFF');
+  if (run.stepIndex === 0 && !log.some((e) => e.status === 'ok' || e.status === 'sending') && (await notANewLead(run))) return finish('CANCELLED', 'NOT_NEW_LEAD');
 
   let step = run.stepIndex;
   let attempts = run.attempts;
