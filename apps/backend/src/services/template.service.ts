@@ -145,6 +145,7 @@ export async function sendTemplate(
       template: {
         templateId: template.id,
         name: metaNameOf(template),
+          displayName: template.name,
         language: template.language,
         bodyValues: slots.map((slot) => variables[slot] ?? ''),
         headerMedia: template.mediaUrl

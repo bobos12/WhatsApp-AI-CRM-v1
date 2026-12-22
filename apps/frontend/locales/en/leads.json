@@ -166,5 +166,25 @@
       "confirm": "Delete",
       "done": "Customer deleted"
     }
+  },
+  "bulk": {
+    "selected": "selected",
+    "selectPage": "Select page",
+    "selectAllMatching": "Select all {{count}}",
+    "selectOne": "Select {{name}}",
+    "status": "Change status",
+    "statusQ": "Move to:",
+    "statusDone": "Moved {{count}} to “{{status}}”",
+    "campaign": "WhatsApp campaign",
+    "reanalyze": "Re-analyze",
+    "export": "Export",
+    "remove": "Remove from leads",
+    "removeQ": "Remove {{count}} from the leads list?",
+    "removeDone": "Removed {{count}}",
+    "delete": "Delete contacts",
+    "deleteQ": "Permanently delete {{count}} contacts and their data?",
+    "deleteDone": "Deleted {{count}}",
+    "deletePartial": "Couldn't delete {{count}}",
+    "failed": "The action failed"
   }
 }

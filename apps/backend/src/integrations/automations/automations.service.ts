@@ -4,6 +4,7 @@ import { requireTenantId } from '../../lib/tenant-context';
 import { HttpError } from '../../auth/authorize';
 import { emitDataChanged } from '../../realtime/socket';
 import { invalidateAutomations, retryRun } from './engine';
+import { SHEET_POLL_SEC, pendingRows } from '../google/sheets.service';
 import { automationInput, type Action, type AutomationInput, type RunLogEntry } from './types';
 
 async function audit(userId: string | null | undefined, action: string, automationId: string, details: Record<string, unknown>) {
@@ -97,7 +98,7 @@ async function liveFeeds(rows: Automation[]) {
     const runs = await prisma.automationRun.findMany({
       where: { automationId: r.id },
       orderBy: { startedAt: 'desc' },
-      take: 3,
+      take: 5,
       select: { id: true, status: true, errorCode: true, startedAt: true, nextRunAt: true, contactId: true },
     });
     const contactIds = runs.map((x) => x.contactId).filter(Boolean) as string[];
@@ -115,8 +116,9 @@ async function liveFeeds(rows: Automation[]) {
           polled,
           lastSyncAt: src.lastSyncAt,
           lastLeadAt: src.lastLeadAt,
-          pollIntervalSec: src.pollIntervalSec,
+          pollIntervalSec: polled ? Math.min(src.pollIntervalSec, SHEET_POLL_SEC) : src.pollIntervalSec,
           lastRow: lastRow > headerRow ? lastRow : null,
+          pending: polled ? pendingRows(src.id) : [],
         };
       }),
       recent: runs.map((x) => ({

@@ -149,11 +149,19 @@ export async function handleEvent(event: AutomationEvent) {
 }
 
 /** Re-checked before the first send, so runs queued before a rule changed obey it. */
-async function notANewLead(run: AutomationRun & { automation: Automation }) {
+async function leadPrecheck(run: AutomationRun & { automation: Automation }): Promise<string | null> {
   const trigger = parseTrigger(run.automation.trigger);
-  if (trigger?.type !== 'lead.created' || !run.eventKey.startsWith('lead:')) return false;
-  const lead = await prisma.ingestEvent.findUnique({ where: { id: run.eventKey.slice(5) }, select: { isBackfill: true, isNewContact: true } });
-  return Boolean(lead && (lead.isBackfill || (trigger.newOnly && !lead.isNewContact)));
+  if (trigger?.type !== 'lead.created' || !run.eventKey.startsWith('lead:')) return null;
+  const lead = await prisma.ingestEvent.findUnique({ where: { id: run.eventKey.slice(5) }, select: { isBackfill: true, isNewContact: true, sourceId: true } });
+  if (!lead) return null;
+  if (lead.isBackfill || (trigger.newOnly && !lead.isNewContact)) return 'NOT_NEW_LEAD';
+  // The row may have been deleted from the sheet since it was read.
+  const contact = run.contactId ? await prisma.contact.findUnique({ where: { id: run.contactId }, select: { phone: true } }) : null;
+  if (contact?.phone) {
+    const { phoneStillInSheet } = await import('../google/sheets.service');
+    if (!(await phoneStillInSheet(lead.sourceId, contact.phone))) return 'ROW_DELETED';
+  }
+  return null;
 }
 
 async function startRun(automation: Automation, event: AutomationEvent) {
@@ -226,7 +234,10 @@ export async function executeRun(runId: string) {
 
   if (!actions) return finish('FAILED', 'FIELD_INVALID');
   if (!run.automation.isActive && run.stepIndex === 0) return finish('CANCELLED', 'AUTOMATION_OFF');
-  if (run.stepIndex === 0 && !log.some((e) => e.status === 'ok' || e.status === 'sending') && (await notANewLead(run))) return finish('CANCELLED', 'NOT_NEW_LEAD');
+  if (run.stepIndex === 0 && !log.some((e) => e.status === 'ok' || e.status === 'sending')) {
+    const stop = await leadPrecheck(run);
+    if (stop) return finish('CANCELLED', stop);
+  }
 
   let step = run.stepIndex;
   let attempts = run.attempts;

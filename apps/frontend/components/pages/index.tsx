@@ -437,8 +437,8 @@ export function BulkBar({ count, label, actions, onClear, confirm }: { count: nu
       aria-label={t('pages.bulk')}
       className="neo-fade"
       style={{
-        position: 'sticky', bottom: 12, zIndex: 3, margin: '12px auto 0', width: 'fit-content', maxWidth: 'calc(100% - 32px)', display: 'flex', alignItems: 'center', gap: 8,
-        padding: 6, paddingInlineEnd: 8, borderRadius: 999, background: '#121514', border: '1px solid rgba(255,255,255,.1)', boxShadow: '0 18px 40px -12px rgba(0,0,0,.6)', flexWrap: 'wrap',
+        position: 'sticky', bottom: 'calc(var(--bottom-nav-space, 0px) + 12px)', zIndex: 35, margin: '12px auto 0', width: 'fit-content', maxWidth: 'calc(100% - 32px)', display: 'flex', alignItems: 'center', gap: 8,
+        padding: 6, paddingInlineEnd: 8, borderRadius: 24, background: '#121514', border: '1px solid rgba(255,255,255,.1)', boxShadow: '0 18px 40px -12px rgba(0,0,0,.6)', flexWrap: 'wrap',
       }}
     >
       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 34, padding: '0 14px', borderRadius: 999, background: '#3DF5A6', color: '#062417', fontSize: 12, fontWeight: 600 }}>

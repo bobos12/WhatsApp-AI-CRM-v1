@@ -23,6 +23,8 @@ export interface OutboundTemplate {
   templateId?: string;
   /** Template name as approved by Meta (already slugified). */
   name: string;
+  /** The name the team saved it under, shown in the chat instead of Meta's slug. */
+  displayName?: string;
   /** BCP-47 code Meta approved it under, e.g. "en_US". */
   language: string;
   /** Positional values — index 0 fills `{{1}}`. */

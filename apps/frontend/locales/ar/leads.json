@@ -166,5 +166,25 @@
       "confirm": "حذف",
       "done": "تم حذف العميل"
     }
+  },
+  "bulk": {
+    "selected": "محدد",
+    "selectPage": "تحديد كل الصفحة",
+    "selectAllMatching": "تحديد الكل ({{count}})",
+    "selectOne": "تحديد {{name}}",
+    "status": "تغيير الحالة",
+    "statusQ": "إلى:",
+    "statusDone": "تم نقل {{count}} إلى «{{status}}»",
+    "campaign": "حملة واتساب",
+    "reanalyze": "إعادة التحليل",
+    "export": "تصدير",
+    "remove": "إزالة من العملاء المحتملين",
+    "removeQ": "إزالة {{count}} من قائمة العملاء المحتملين؟",
+    "removeDone": "تمت إزالة {{count}}",
+    "delete": "حذف العملاء",
+    "deleteQ": "حذف {{count}} عميل نهائياً مع بياناتهم؟",
+    "deleteDone": "تم حذف {{count}}",
+    "deletePartial": "تعذر حذف {{count}}",
+    "failed": "تعذر تنفيذ الإجراء"
   }
 }

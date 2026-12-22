@@ -715,12 +715,12 @@ function LocationView({ block }: { block: { latitude: number; longitude: number;
   );
 }
 
-function TemplateMarkerView({ block, isFromMe }: { block: { templateName: string; language: string }; isFromMe: boolean }) {
+function TemplateMarkerView({ block, isFromMe }: { block: { templateName: string; displayName?: string; language: string }; isFromMe: boolean }) {
   const { t } = useTranslation('chat');
   return (
     <div className="mb-1 flex items-center gap-1 text-xs text-ink-3">
       <svg viewBox="0 0 24 24" className="h-3 w-3 fill-current shrink-0" aria-hidden><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
-      <span className="truncate">{t('message.templateLabel', { name: block.templateName, lang: block.language })}</span>
+      <span className="truncate">{t('message.templateLabel', { name: block.displayName || block.templateName, lang: block.language })}</span>
     </div>
   );
 }

@@ -357,6 +357,7 @@ async function runSlice(broadcastId: string) {
         template: {
           templateId: template.id,
           name: metaNameOf(template),
+          displayName: template.name,
           language: template.language,
           bodyValues,
           headerMedia: template.mediaUrl

@@ -250,7 +250,7 @@ function dtoToMsg(dto: any): Message & { clientId?: string; schemaVersion?: numb
       : mt === 'audio' || mt === 'voice' ? 'AUDIO'
       : 'DOCUMENT';
   } else if (content.kind === 'template') {
-    body = content.templateName ?? '';
+    body = content.templateDisplayName || content.templateName || '';
   } else if (content.kind) {
     body = content.body ?? content.text ?? '';
   }

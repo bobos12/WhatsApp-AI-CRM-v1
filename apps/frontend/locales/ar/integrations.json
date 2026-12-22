@@ -537,7 +537,8 @@
       "USER_GONE": "الشخص أُزيل",
       "WHATSAPP_NOT_CONNECTED": "واتساب غير مربوط",
       "CUSTOMER_REPLIED": "أُوقفت: العميل ردّ",
-      "NOT_NEW_LEAD": "تم التجاهل: موجود مسبقاً في الـ CRM"
+      "NOT_NEW_LEAD": "تم التجاهل: موجود مسبقاً في الـ CRM",
+      "ROW_DELETED": "أُلغي: الصف حُذف من الشيت"
     },
     "recipes": {
       "sheet_welcome": {
@@ -605,7 +606,10 @@
       "found_other": "تم العثور على {{count}} عميل جديد",
       "nothingNew": "لا توجد صفوف جديدة بعد",
       "attention": "يحتاج انتباه",
-      "refresh": "تحديث"
+      "refresh": "تحديث",
+      "nextInSec": "الفحص القادم خلال {{count}} ث",
+      "pending": "صف جديد #{{row}}:",
+      "pendingIn": "يُرسل خلال {{count}} ث ما لم يتغير"
     }
   }
 }

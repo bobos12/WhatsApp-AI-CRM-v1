@@ -118,6 +118,7 @@ function compileTemplate(
   blocks.push({
     type: 'template_marker',
     templateName: c.templateName,
+    ...(c.templateDisplayName ? { displayName: c.templateDisplayName } : {}),
     language: c.templateLanguage,
     variables: c.variables,
     components: c.components,

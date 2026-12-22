@@ -4,6 +4,7 @@ import { authMiddleware, checkPermission } from '../../auth/auth.middleware';
 import { assertTeamAccess, HttpError, NotFoundError, teamScope, isManager, type AuthActor } from '../../auth/authorize';
 import { qualifyContact, serializeQualification } from '../../lead-qualification/lead-qualification.service';
 import { notificationsService } from '../../notifications/notifications.service';
+import { emitDataChanged } from '../../realtime/socket';
 import type { LeadStatus, Priority } from '@prisma/client';
 
 const router = Router();
@@ -227,6 +228,49 @@ router.post('/refresh-alerts', checkPermission('update', 'leads'), async (req, r
 });
 
 // ── GET /api/leads/:contactId — single qualification + status history ──────────
+// ── POST /api/leads/bulk — change status of, or remove, many leads at once.
+//    A manual status change does not fire "status changed" automations, so a
+//    bulk edit can never become a mass send.
+const LEAD_STATUSES: LeadStatus[] = ['NEW_LEAD', 'QUALIFIED', 'HOT', 'WARM', 'COLD', 'CUSTOMER', 'LOST', 'NOT_INTERESTED', 'SPAM'];
+const MAX_BULK = 1000;
+
+router.post('/bulk', async (req: any, res, next) => {
+  const action = req.body?.action;
+  return checkPermission(action === 'remove' ? 'delete' : 'update', 'leads')(req, res, next);
+}, async (req: any, res) => {
+  try {
+    const { action, status } = req.body ?? {};
+    const ids = Array.isArray(req.body?.contactIds) ? [...new Set((req.body.contactIds as unknown[]).filter((x): x is string => typeof x === 'string'))] : [];
+    if (!ids.length) throw new HttpError(400, 'contactIds is required');
+    if (ids.length > MAX_BULK) throw new HttpError(400, `At most ${MAX_BULK} leads at once`);
+    const where = { contactId: { in: ids }, ...teamScope(actorOf(req)) };
+
+    if (action === 'remove') {
+      const { count } = await prisma.leadQualification.deleteMany({ where });
+      emitDataChanged('leads');
+      return res.json({ updated: count });
+    }
+    if (action !== 'status' || !LEAD_STATUSES.includes(status)) throw new HttpError(400, 'Unknown action or status');
+
+    const rows = await prisma.leadQualification.findMany({ where: { ...where, status: { not: status } }, select: { id: true, contactId: true, teamId: true, status: true, score: true } });
+    const reason = `Manual: ${req.user?.name || req.user?.email || 'team member'}`.slice(0, 280);
+    for (let i = 0; i < rows.length; i += 100) {
+      const chunk = rows.slice(i, i + 100);
+      await prisma.$transaction([
+        prisma.leadQualification.updateMany({ where: { id: { in: chunk.map((r) => r.id) } }, data: { status } }),
+        prisma.leadStatusEvent.createMany({
+          data: chunk.map((r) => ({ qualificationId: r.id, contactId: r.contactId, teamId: r.teamId, fromStatus: r.status, toStatus: status, score: r.score, reason })),
+        }),
+      ]);
+    }
+    emitDataChanged('leads');
+    res.json({ updated: rows.length });
+  } catch (error) {
+    if (error instanceof HttpError) return res.status(error.status).json({ error: error.message });
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+  }
+});
+
 router.get('/:contactId', checkPermission('read', 'leads'), async (req, res) => {
   try {
     const actor = actorOf(req);

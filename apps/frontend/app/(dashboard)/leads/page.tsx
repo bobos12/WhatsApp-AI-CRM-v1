@@ -18,7 +18,9 @@ import { Icon } from '../../../components/neon/primitives';
 import { usePhone } from '../../../components/neon/NeonShell';
 import {
   PageFrame, PageHeader, PillButton, RoundButton, StatCards, Panel, SegmentedTabs, SearchField, Pager, Empty, Avatar, StatusChip, RowMenu,
+  BulkBar, BulkConfirm, useSelection, SelectAll,
 } from '../../../components/pages';
+import { CAMPAIGN_RECIPIENTS_KEY } from '../../../components/pages/campaign-handoff';
 
 // Tab views → underlying canonical statuses (reconciled 9-status set).
 const TABS: Array<{ key: string; statuses: LeadStatus[] | null }> = [
@@ -31,6 +33,7 @@ const TABS: Array<{ key: string; statuses: LeadStatus[] | null }> = [
   { key: 'spam',      statuses: ['SPAM'] },
 ];
 const PAGE = 25;
+const ALL_STATUSES: LeadStatus[] = ['NEW_LEAD', 'QUALIFIED', 'HOT', 'WARM', 'COLD', 'CUSTOMER', 'LOST', 'NOT_INTERESTED', 'SPAM'];
 
 type Stats = { total: number; statusCounts: Record<string, number>; needsAttention: number; buyingIntent: number; noHandoff: number };
 
@@ -75,6 +78,9 @@ export default function LeadsPage() {
   const [removing, setRemoving] = useState(false);
   const [bulk, setBulk] = useState<{ done: number; total: number } | null>(null);
   const refetchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const sel = useSelection();
+  const [bulkMode, setBulkMode] = useState<null | 'status' | 'remove' | 'delete'>(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   // useToast/i18n return fresh fns each render, so they stay out of the deps.
   const fetchAll = useCallback(async () => {
@@ -147,8 +153,8 @@ export default function LeadsPage() {
   const rows = visible.slice((current - 1) * PAGE, current * PAGE);
 
   // One at a time, so the AI isn't hit with a burst.
-  const rescorePage = async () => {
-    const list = rows.filter((l) => l.contact);
+  const rescore = async (pick: Lead[]) => {
+    const list = pick.filter((l) => l.contact);
     if (!list.length) return;
     setBulk({ done: 0, total: list.length });
     let ok = 0;
@@ -160,15 +166,85 @@ export default function LeadsPage() {
     success(t('neon.rescored', { count: ok }));
     fetchAll();
   };
+  const rescorePage = () => rescore(rows);
 
-  const exportCsv = () => {
+  const exportCsv = (pick: Lead[] = visible) => {
     const name = (l: Lead) => l.contact?.name ?? '';
     downloadCsv(
       `leads-${new Date().toISOString().slice(0, 10)}.csv`,
       [t('neon.cols.name'), t('neon.cols.phone'), t('neon.cols.status'), t('neon.cols.score'), t('neon.cols.priority'), t('neon.cols.summary')],
-      visible.map((l) => [name(l), l.contact?.phone ?? '', t(`status.${l.status}`), String(l.score), t(`priority.${l.priority}`), localizedText(l, 'summary', lang)]),
+      pick.map((l) => [name(l), l.contact?.phone ?? '', t(`status.${l.status}`), String(l.score), t(`priority.${l.priority}`), localizedText(l, 'summary', lang)]),
     );
   };
+
+  const picked = leads.filter((l) => sel.ids.has(l.contactId));
+  const rowIds = rows.map((l) => l.contactId);
+  const pageAllSelected = rowIds.length > 0 && rowIds.every((id) => sel.ids.has(id));
+  const endBulk = (done?: number) => {
+    setBulkBusy(false);
+    setBulkMode(null);
+    if (done !== undefined) sel.clear();
+    fetchAll();
+  };
+
+  const setStatusSelected = async (status: LeadStatus) => {
+    setBulkBusy(true);
+    try {
+      const r = await api.post('/api/leads/bulk', { action: 'status', status, contactIds: Array.from(sel.ids) });
+      success(t('bulk.statusDone', { count: r?.updated ?? 0, status: t(`status.${status}`) }));
+      endBulk(r?.updated ?? 0);
+    } catch (err) {
+      toastError(err instanceof Error ? err.message : t('bulk.failed'));
+      endBulk();
+    }
+  };
+
+  const removeSelected = async () => {
+    setBulkBusy(true);
+    try {
+      const r = await api.post('/api/leads/bulk', { action: 'remove', contactIds: Array.from(sel.ids) });
+      success(t('bulk.removeDone', { count: r?.updated ?? 0 }));
+      endBulk(r?.updated ?? 0);
+    } catch (err) {
+      toastError(err instanceof Error ? err.message : t('bulk.failed'));
+      endBulk();
+    }
+  };
+
+  const deleteSelected = async () => {
+    setBulkBusy(true);
+    const results = await Promise.allSettled(Array.from(sel.ids).map((id) => api.delete(`/api/contacts/${id}`)));
+    const failed = results.filter((r) => r.status === 'rejected').length;
+    if (failed) toastError(t('bulk.deletePartial', { count: failed }));
+    else success(t('bulk.deleteDone', { count: results.length }));
+    endBulk(results.length);
+  };
+
+  const campaignSelected = () => {
+    const phones = picked.map((l) => l.contact?.phone).filter(Boolean);
+    try { sessionStorage.setItem(CAMPAIGN_RECIPIENTS_KEY, JSON.stringify(phones)); } catch { /* storage blocked */ }
+    router.push('/broadcasts/new');
+  };
+
+  const statusPicker = (
+    <>
+      <span style={{ fontSize: 12, color: '#F2F5F4', paddingInline: 6 }}>{t('bulk.statusQ')}</span>
+      {ALL_STATUSES.map((st) => (
+        <button
+          key={st}
+          type="button"
+          className="neo-pill"
+          disabled={bulkBusy}
+          onClick={() => setStatusSelected(st)}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 4, height: 30, padding: '0 10px', borderRadius: 999, border: 0, font: 'inherit', fontSize: 12, cursor: bulkBusy ? 'default' : 'pointer', background: STATUS_TONE[st].bg === 'var(--card2)' ? 'rgba(255,255,255,.08)' : STATUS_TONE[st].bg, color: STATUS_TONE[st].fg === 'var(--muted)' ? '#C9D1CD' : STATUS_TONE[st].fg }}
+        >
+          {STATUS_TONE[st].icon && <Icon name={STATUS_TONE[st].icon!} size={14} />}
+          {t(`status.${st}`)}
+        </button>
+      ))}
+      <button type="button" className="neo-pill" onClick={() => setBulkMode(null)} style={{ height: 30, padding: '0 10px', borderRadius: 999, border: 0, font: 'inherit', fontSize: 12, cursor: 'pointer', background: 'transparent', color: '#949E99' }}>{t('remove.cancel')}</button>
+    </>
+  );
 
   const tabCount = (key: string): number => {
     if (!stats) return 0;
@@ -193,7 +269,7 @@ export default function LeadsPage() {
         subtitle={t('neon.subtitle')}
         actions={
           <>
-            <PillButton icon="download" label={t('neon.export')} onClick={exportCsv} disabled={visible.length === 0} />
+            <PillButton icon="download" label={t('neon.export')} onClick={() => exportCsv()} disabled={visible.length === 0} />
             <PillButton
               icon={bulk ? 'progress_activity' : 'auto_awesome'}
               spin={!!bulk}
@@ -212,7 +288,7 @@ export default function LeadsPage() {
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, padding: '18px 20px' }}>
           <SegmentedTabs
             value={tab}
-            onChange={(k) => { setTab(k); setPage(1); }}
+            onChange={(k) => { setTab(k); setPage(1); sel.clear(); setBulkMode(null); }}
             items={TABS.map((x) => ({ key: x.key, label: t(`tabs.${x.key}`), count: tabCount(x.key) }))}
           />
           <SearchField value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder={t('search')} />
@@ -231,9 +307,23 @@ export default function LeadsPage() {
         ) : visible.length === 0 ? (
           <Empty icon="person_search" title={leads.length > 0 ? t('empty.filtered') : t('empty.title')} sub={leads.length > 0 ? undefined : t('empty.subtitle')} />
         ) : (
-          rows.map((lead) => (
+          <>
+          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10, padding: '8px 20px', borderTop: '1px solid var(--line)', fontSize: 12, color: 'var(--muted)' }}>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 10, minHeight: 32, cursor: 'pointer' }}>
+              <SelectAll visible={rowIds} selected={sel.ids} onToggle={() => sel.toggleAll(rowIds)} label={t('bulk.selectPage')} />
+              {t('bulk.selectPage')}
+            </label>
+            {pageAllSelected && visible.length > rows.length && sel.ids.size < visible.length && (
+              <button type="button" onClick={() => sel.setIds(new Set(visible.map((l) => l.contactId)))} style={{ padding: 0, border: 0, background: 'none', font: 'inherit', fontSize: 12, fontWeight: 600, color: 'var(--accT)', cursor: 'pointer' }}>
+                {t('bulk.selectAllMatching', { count: visible.length })}
+              </button>
+            )}
+          </div>
+          {rows.map((lead) => (
             <LeadRow
               key={lead.id}
+              selected={sel.ids.has(lead.contactId)}
+              onSelect={() => sel.toggle(lead.contactId)}
               lead={lead}
               lang={lang}
               analyzing={analyzing.has(lead.contactId)}
@@ -241,8 +331,31 @@ export default function LeadsPage() {
               onRemove={canDelete ? (kind) => setRemoval({ lead, kind }) : undefined}
               onOpenChat={() => lead.contact?.phone && router.push(`/conversations?phone=${encodeURIComponent(lead.contact.phone)}`)}
             />
-          ))
+          ))}
+          </>
         )}
+
+        <BulkBar
+          count={sel.ids.size}
+          label={t('bulk.selected')}
+          onClear={() => { sel.clear(); setBulkMode(null); }}
+          confirm={
+            bulkMode === 'status' ? statusPicker
+            : bulkMode === 'remove' ? <BulkConfirm question={t('bulk.removeQ', { count: sel.ids.size })} yes={t('bulk.remove')} busy={bulkBusy} onYes={removeSelected} onNo={() => setBulkMode(null)} />
+            : bulkMode === 'delete' ? <BulkConfirm question={t('bulk.deleteQ', { count: sel.ids.size })} yes={t('bulk.delete')} busy={bulkBusy} onYes={deleteSelected} onNo={() => setBulkMode(null)} />
+            : undefined
+          }
+          actions={[
+            { icon: 'swap_horiz', label: t('bulk.status'), onClick: () => setBulkMode('status') },
+            { icon: 'campaign', label: t('bulk.campaign'), onClick: campaignSelected },
+            { icon: 'auto_awesome', label: t('bulk.reanalyze'), onClick: () => rescore(picked), busy: !!bulk },
+            { icon: 'download', label: t('bulk.export'), onClick: () => exportCsv(picked) },
+            ...(canDelete ? [
+              { icon: 'person_off', label: t('bulk.remove'), onClick: () => setBulkMode('remove') },
+              { icon: 'delete', label: t('bulk.delete'), onClick: () => setBulkMode('delete'), danger: true },
+            ] : []),
+          ]}
+        />
 
         {visible.length > 0 && <Pager page={current} pageSize={PAGE} total={visible.length} onPage={setPage} noun={t('neon.noun')} />}
       </Panel>
@@ -275,8 +388,9 @@ function ScoreRing({ score, title }: { score: number; title: string }) {
   );
 }
 
-function LeadRow({ lead, lang, analyzing, onAnalyze, onOpenChat, onRemove }: {
+function LeadRow({ lead, lang, analyzing, onAnalyze, onOpenChat, onRemove, selected, onSelect }: {
   lead: Lead; lang: string; analyzing: boolean; onAnalyze: () => void; onOpenChat: () => void;
+  selected: boolean; onSelect: () => void;
   /** Absent for people who may not delete. */
   onRemove?: (kind: 'lead' | 'customer') => void;
 }) {
@@ -325,8 +439,11 @@ function LeadRow({ lead, lang, analyzing, onAnalyze, onOpenChat, onRemove }: {
   );
 
   return (
-    <div style={{ borderTop: '1px solid var(--line)', background: expanded ? 'var(--line)' : undefined }}>
+    <div style={{ borderTop: '1px solid var(--line)', background: selected ? 'rgba(61,245,166,.06)' : expanded ? 'var(--line)' : undefined, transition: 'background .2s' }}>
       <div className="row" style={{ display: 'flex', flexWrap: phone ? 'wrap' : 'nowrap', alignItems: 'flex-start', gap: 14, padding: phone ? '16px 14px' : '18px 20px' }}>
+        <label style={{ flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', width: 24, height: 44, cursor: 'pointer' }}>
+          <input type="checkbox" checked={selected} onChange={onSelect} aria-label={t('bulk.selectOne', { name })} style={{ width: 18, height: 18, accentColor: '#3DF5A6', cursor: 'pointer' }} />
+        </label>
         <Avatar name={lead.contact?.name || '#'} seed={lead.contactId} size={44} />
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>

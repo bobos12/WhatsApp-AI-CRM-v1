@@ -66,7 +66,7 @@ function legacyBody(content: MessageContent): string {
   switch (content.kind) {
     case 'text':                     return content.body;
     case 'media':                    return content.caption ?? '';
-    case 'template':                 return content.templateName;
+    case 'template':                 return content.templateDisplayName || content.templateName;
     case 'interactive_buttons':      return content.body;
     case 'interactive_list':         return content.body;
     case 'interactive_cta':          return content.body;

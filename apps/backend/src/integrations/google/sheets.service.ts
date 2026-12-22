@@ -31,6 +31,19 @@ import {
  */
 
 const LAST_COLUMN = 'ZZ';
+
+/** Sheets are read at least this often, whatever older sources were saved with. */
+export const SHEET_POLL_SEC = 20;
+/** A new row must read the same for this long before it counts: half-typed or
+ *  quickly deleted rows never become leads. */
+const SETTLE_MS = 15_000;
+/** Rows seen but not yet settled, per source: row number → content hash + first seen. */
+const settling = new Map<string, Map<number, { hash: string; at: number; name: string }>>();
+
+/** For the automation card: rows waiting to settle, and when they will be taken. */
+export function pendingRows(sourceId: string) {
+  return [...(settling.get(sourceId)?.entries() ?? [])].map(([row, p]) => ({ row, name: p.name, readyAt: new Date(p.at + SETTLE_MS).toISOString() }));
+}
 export const WRITE_BACK_HEADERS = { status: 'حالة Neon', assignee: 'المسؤول في Neon' };
 
 export interface SheetConfig {
@@ -285,8 +298,23 @@ export async function pollSource(sourceId: string): Promise<number> {
     const ready = rows.slice(0, last + 1);
 
     let recorded = 0;
+    let lastRead: { n: number; row: string[] } | null = null;
+    const pending = new Map<number, { hash: string; at: number; name: string }>();
+    const before = settling.get(source.id);
     for (const { n, row } of ready) {
       if (isEmpty(row)) continue;
+      const hash = rowHash(headers, row);
+      const isOld = n <= (moved ? previousCursor : config.backfillUntilRow ?? 0);
+      if (!isOld) {
+        const seen = before?.get(n);
+        const at = seen && seen.hash === hash ? seen.at : Date.now();
+        if (Date.now() - at < SETTLE_MS) {
+          // Not settled yet: hold it and everything after it, look again soon.
+          const nameKey = Object.keys(mapping).find((k) => mapping[k] === 'name');
+          pending.set(n, { hash, at, name: (nameKey && row[headers.indexOf(nameKey)]) || (phoneIndex >= 0 ? row[phoneIndex] : '') || '' });
+          break;
+        }
+      }
       const payload = rowToPayload(headers, row);
       const result = await recordLead({
         source,
@@ -298,9 +326,14 @@ export async function pollSource(sourceId: string): Promise<number> {
       });
       if (!result.duplicate) recorded++;
       cursor = Math.max(cursor, n);
+      lastRead = { n, row };
     }
+    if (pending.size) {
+      settling.set(source.id, pending);
+      const tenantId = source.tenantId;
+      if (tenantId) setTimeout(() => void runWithTenant(tenantId, () => pollSource(source.id)).catch(() => undefined), SETTLE_MS + 500).unref();
+    } else settling.delete(source.id);
 
-    const lastRead = ready.length ? ready[ready.length - 1] : null;
     const newHash = lastRead ? rowHash(headers, lastRead.row) : moved ? null : config.cursorHash ?? null;
     await prisma.integrationSource.update({
       where: { id: source.id },
@@ -344,7 +377,8 @@ async function tick() {
   const now = Date.now();
   for (const s of sources) {
     if (!s.tenantId) continue;
-    if (s.lastSyncAt && now - s.lastSyncAt.getTime() < s.pollIntervalSec * 1000 - 5_000) continue;
+    const every = Math.min(s.pollIntervalSec, SHEET_POLL_SEC) * 1000;
+    if (s.lastSyncAt && now - s.lastSyncAt.getTime() < every - 2_000) continue;
     await runWithTenant(s.tenantId, () => pollSource(s.id)).catch(() => undefined);
   }
 }
@@ -353,7 +387,7 @@ let started = false;
 export function startSheetsPoller() {
   if (started) return;
   started = true;
-  setInterval(() => void tick().catch((error) => logger.warn('sheets.tick_failed', { error: String(error) })), 60_000).unref();
+  setInterval(() => void tick().catch((error) => logger.warn('sheets.tick_failed', { error: String(error) })), 5_000).unref();
   logger.info('sheets.poller_started');
 }
 
@@ -593,4 +627,33 @@ export async function appendLeadRow(sourceId: string, contactId: string, fields:
     })
     .catch(() => undefined); // already recorded: same row content written before
   await appendValues(token, config.spreadsheetId, a1(config.sheetName, `A${config.headerRow}`), [row]);
+}
+
+/**
+ * Is this phone still somewhere in the sheet? Checked right before a "new lead"
+ * message goes out, so a row deleted after it was read never gets a message.
+ * Unknown (sheet unreadable) counts as yes: a Google hiccup must not drop leads.
+ */
+export async function phoneStillInSheet(sourceId: string, e164: string): Promise<boolean> {
+  try {
+    const source = await prisma.integrationSource.findUnique({ where: { id: sourceId } });
+    if (!source || !SHEET_TYPES.includes(source.type)) return true;
+    const config = source.config as unknown as SheetConfig;
+    const mapping = (source.mapping ?? {}) as Record<string, string>;
+    const phoneHeader = Object.keys(mapping).find((k) => mapping[k] === 'phone');
+    const index = phoneHeader ? (config.headers ?? []).indexOf(phoneHeader) : -1;
+    if (index < 0) return true;
+    const { token } = await tokenFor(source);
+    const col = columnLetter(index + 1);
+    const cells = await readValues(token, config.spreadsheetId, a1(config.sheetName, `${col}${config.headerRow + 1}:${col}`));
+    const want = e164.replace(/\D/g, '').slice(-9);
+    return cells.some((r) => {
+      const raw = (r[0] ?? '').trim();
+      if (!raw) return false;
+      const read = readLeadPhone(raw);
+      return (read.ok ? read.e164 : raw).replace(/\D/g, '').slice(-9) === want;
+    });
+  } catch {
+    return true;
+  }
 }

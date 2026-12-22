@@ -61,6 +61,8 @@ export interface MediaContent {
 export interface TemplateContent {
   kind: 'template';
   templateName: string;
+  /** The name the team saved the template under (templateName is Meta's slug). */
+  templateDisplayName?: string;
   templateLanguage: string;
   /** Local MessageTemplate.id, if known. */
   templateId: string | null;

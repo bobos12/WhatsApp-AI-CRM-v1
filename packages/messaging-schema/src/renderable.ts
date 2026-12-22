@@ -177,6 +177,7 @@ export interface ProductCardBlock {
 export interface TemplateMarkerBlock {
   type: 'template_marker';
   templateName: string;
+  displayName?: string;
   language: string;
   /** Resolved variable name → value map (e.g. { name: "Ahmed", order_id: "42" }). */
   variables: Record<string, string>;

@@ -275,7 +275,7 @@ function useNow(ms: number) {
 function LiveFeed({ feed, active, manager, onSynced }: { feed: AutomationFeed; active: boolean; manager: boolean; onSynced: () => void }) {
   const { t, i18n } = useTranslation('integrations');
   const { error: toastError, success } = useToast();
-  const now = useNow(10_000);
+  const now = useNow(1_000);
   const [syncing, setSyncing] = useState<string | null>(null);
   const ago = (iso: string) => {
     const sec = Math.round((now - new Date(iso).getTime()) / 1000);
@@ -305,7 +305,7 @@ function LiveFeed({ feed, active, manager, onSynced }: { feed: AutomationFeed; a
         const healthy = src.status !== 'NEEDS_ATTENTION' && src.status !== 'DISCONNECTED';
         const parts = [
           src.polled && src.lastSyncAt ? t('auto.live.checked', { time: ago(src.lastSyncAt) }) : null,
-          active && next !== null ? (next > 60_000 ? t('auto.live.nextIn', { count: mins(next) }) : t('auto.live.nextSoon')) : null,
+          active && next !== null ? (next > 60_000 ? t('auto.live.nextIn', { count: mins(next) }) : next > 1_000 ? t('auto.live.nextInSec', { count: Math.ceil(next / 1000) }) : t('auto.live.nextSoon')) : null,
           src.lastRow ? t('auto.live.lastRow', { row: src.lastRow }) : null,
           src.lastLeadAt ? t('auto.live.lastLead', { time: ago(src.lastLeadAt) }) : null,
         ].filter(Boolean);
@@ -330,6 +330,20 @@ function LiveFeed({ feed, active, manager, onSynced }: { feed: AutomationFeed; a
                 {t('auto.live.checkNow')}
               </button>
             )}
+          </div>
+        );
+      })}
+      {feed.sources.flatMap((src) => src.pending ?? []).map((p) => {
+        const left = Math.ceil((new Date(p.readyAt).getTime() - now) / 1000);
+        return (
+          <div key={p.row} className="neo-fade" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', borderRadius: 12, background: 'rgba(255,181,71,.08)', color: 'var(--ambT)' }}>
+            <Icon name="hourglass_top" size={16} />
+            <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {t('auto.live.pending', { row: p.row })} <bdi dir="auto" style={{ color: 'var(--text)' }}>{p.name}</bdi>
+            </span>
+            <span className="neo-num" style={{ marginInlineStart: 'auto', flex: 'none', letterSpacing: 0 }}>
+              {left > 0 ? t('auto.live.pendingIn', { count: left }) : t('auto.live.nextSoon')}
+            </span>
           </div>
         );
       })}

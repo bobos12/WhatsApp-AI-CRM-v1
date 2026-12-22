@@ -513,7 +513,8 @@
       "USER_GONE": "The person was removed",
       "WHATSAPP_NOT_CONNECTED": "WhatsApp isn't connected",
       "CUSTOMER_REPLIED": "Stopped: the customer replied",
-      "NOT_NEW_LEAD": "Skipped: already in the CRM"
+      "NOT_NEW_LEAD": "Skipped: already in the CRM",
+      "ROW_DELETED": "Stopped: the row was deleted from the sheet"
     },
     "recipes": {
       "sheet_welcome": {
@@ -573,7 +574,10 @@
       "found_other": "Found {{count}} new leads",
       "nothingNew": "No new rows yet",
       "attention": "needs attention",
-      "refresh": "Refresh"
+      "refresh": "Refresh",
+      "nextInSec": "next check in {{count}}s",
+      "pending": "New row #{{row}} found:",
+      "pendingIn": "sending in {{count}}s unless it changes"
     }
   }
 }

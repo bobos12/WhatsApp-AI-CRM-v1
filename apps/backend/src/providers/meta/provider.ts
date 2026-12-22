@@ -455,6 +455,7 @@ export class MetaWhatsAppProvider implements MessagingProvider {
     const content: MessageContent = {
       kind: 'template',
       templateName: template.name,
+      ...(template.displayName ? { templateDisplayName: template.displayName } : {}),
       templateLanguage: template.language,
       templateId: template.templateId ?? null,
       metaTemplateId: null,
