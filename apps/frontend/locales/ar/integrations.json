@@ -536,7 +536,8 @@
       "TEMPLATE_VALUE_MISSING": "إحدى قيم القالب فارغة",
       "USER_GONE": "الشخص أُزيل",
       "WHATSAPP_NOT_CONNECTED": "واتساب غير مربوط",
-      "CUSTOMER_REPLIED": "أُوقفت: العميل ردّ"
+      "CUSTOMER_REPLIED": "أُوقفت: العميل ردّ",
+      "NOT_NEW_LEAD": "تم التجاهل: موجود مسبقاً في الـ CRM"
     },
     "recipes": {
       "sheet_welcome": {
@@ -583,6 +584,28 @@
       "subtitle": "عندما يحدث شيء للعميل، يتصرف Neon فوراً.",
       "tabLeads": "أتمتة العملاء",
       "tabReplies": "الردود التلقائية"
+    },
+    "live": {
+      "checked": "آخر فحص {{time}}",
+      "nextIn_zero": "الفحص القادم خلال {{count}} د",
+      "nextIn_one": "الفحص القادم خلال دقيقة",
+      "nextIn_two": "الفحص القادم خلال دقيقتين",
+      "nextIn_few": "الفحص القادم خلال {{count}} د",
+      "nextIn_many": "الفحص القادم خلال {{count}} د",
+      "nextIn_other": "الفحص القادم خلال {{count}} د",
+      "nextSoon": "جاري الفحص الآن",
+      "lastRow": "آخر صف مقروء #{{row}}",
+      "lastLead": "آخر عميل جديد {{time}}",
+      "checkNow": "افحص الآن",
+      "found_zero": "لا يوجد جديد",
+      "found_one": "تم العثور على عميل جديد",
+      "found_two": "تم العثور على عميلين جديدين",
+      "found_few": "تم العثور على {{count}} عملاء جدد",
+      "found_many": "تم العثور على {{count}} عميل جديد",
+      "found_other": "تم العثور على {{count}} عميل جديد",
+      "nothingNew": "لا توجد صفوف جديدة بعد",
+      "attention": "يحتاج انتباه",
+      "refresh": "تحديث"
     }
   }
 }

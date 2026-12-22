@@ -12,7 +12,7 @@ import { usePhone } from '@/components/neon/NeonShell';
 import { relativeTime } from '@/components/pages';
 import { AutomationBuilder } from './AutomationBuilder';
 import { ACTION_ICON, actionSentence, triggerSentence } from './describe';
-import { blankAction, blankTrigger, type Automation, type Draft, type Options } from './model';
+import { blankAction, blankTrigger, type Automation, type AutomationFeed, type Draft, type Options } from './model';
 import { RECIPE_KEYS, recipeDraft, type RecipeKey } from './recipes';
 
 const SECTION_LABEL: CSSProperties = { fontSize: 11, fontWeight: 600, letterSpacing: '.08em', color: 'var(--dim)', marginTop: 6 };
@@ -33,6 +33,7 @@ export function AutomationsTab({ manager }: { manager: boolean }) {
   const [options, setOptions] = useState<Options | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [open, setOpen] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -55,6 +56,7 @@ export function AutomationsTab({ manager }: { manager: boolean }) {
   useEffect(() => { void load(); void loadOptions(); }, [load, loadOptions]);
   useLiveData(['automations'], () => void load());
   useLiveData(['integrations', 'templates'], () => void loadOptions());
+  useLiveData(['integrations'], () => void load());
 
   const edit = (d: Draft) => {
     setDraft(d);
@@ -91,6 +93,19 @@ export function AutomationsTab({ manager }: { manager: boolean }) {
         <span style={{ fontSize: 13, color: 'var(--muted)' }}>
           <Trans t={t} i18nKey="auto.intro" components={{ b: <b style={{ color: 'var(--text)', fontWeight: 600 }} /> }} />
         </span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+        <button
+          type="button"
+          onClick={async () => { setRefreshing(true); await load(); setRefreshing(false); }}
+          disabled={refreshing}
+          className="neo-pill"
+          aria-label={t('auto.live.refresh')}
+          title={t('auto.live.refresh')}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 42, padding: '0 16px', borderRadius: 999, border: '1px solid var(--line2)', background: 'var(--card)', color: 'var(--text)', font: 'inherit', fontSize: 13, cursor: refreshing ? 'default' : 'pointer', whiteSpace: 'nowrap' }}
+        >
+          <Icon name="refresh" size={18} style={refreshing ? { animation: 'neo-spin 1s linear infinite' } : undefined} />
+          {t('auto.live.refresh')}
+        </button>
         {manager && (
           <button
             type="button"
@@ -102,6 +117,7 @@ export function AutomationsTab({ manager }: { manager: boolean }) {
             {t('auto.new')}
           </button>
         )}
+        </span>
       </div>
 
       <section style={{ display: 'flex', flexDirection: 'column', gap: phone ? 10 : 14 }}>
@@ -171,6 +187,7 @@ export function AutomationsTab({ manager }: { manager: boolean }) {
                     </span>
                   ))}
                 </div>
+                {a.feed && <LiveFeed feed={a.feed} active={a.isActive} manager={manager} onSynced={load} />}
               </Glass>
             );
           })
@@ -240,5 +257,98 @@ function Switch({ on, onChange, label, disabled }: { on: boolean; onChange: () =
         }}
       />
     </button>
+  );
+}
+
+const RUN_TONE: Record<string, string> = { COMPLETED: 'var(--accT)', FAILED: 'var(--redT)', SKIPPED: 'var(--ambT)', WAITING: 'var(--ambT)', CANCELLED: 'var(--muted)', PENDING: 'var(--muted)', RUNNING: 'var(--muted)' };
+
+/** Ticks so "checked 2m ago · next in 3m" stays true without refetching. */
+function useNow(ms: number) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), ms);
+    return () => clearInterval(id);
+  }, [ms]);
+  return now;
+}
+
+function LiveFeed({ feed, active, manager, onSynced }: { feed: AutomationFeed; active: boolean; manager: boolean; onSynced: () => void }) {
+  const { t, i18n } = useTranslation('integrations');
+  const { error: toastError, success } = useToast();
+  const now = useNow(10_000);
+  const [syncing, setSyncing] = useState<string | null>(null);
+  const ago = (iso: string) => {
+    const sec = Math.round((now - new Date(iso).getTime()) / 1000);
+    if (sec >= 86_400) return relativeTime(new Date(iso), i18n.language);
+    const rtf = new Intl.RelativeTimeFormat(i18n.language, { numeric: 'auto', style: 'short' });
+    return sec < 60 ? rtf.format(0, 'second') : sec < 3600 ? rtf.format(-Math.floor(sec / 60), 'minute') : rtf.format(-Math.floor(sec / 3600), 'hour');
+  };
+  const mins = (ms: number) => Math.max(0, Math.ceil(ms / 60_000));
+
+  const sync = async (id: string) => {
+    setSyncing(id);
+    try {
+      const r = await api.post<{ recorded: number }>(`/api/integrations/${id}/sync`, {});
+      success(r.recorded ? t('auto.live.found', { count: r.recorded }) : t('auto.live.nothingNew'));
+      onSynced();
+    } catch (err) {
+      toastError(errorMessage(err));
+    } finally {
+      setSyncing(null);
+    }
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 12, borderTop: '1px solid var(--line)', fontSize: 12 }}>
+      {feed.sources.map((src) => {
+        const next = src.polled && src.lastSyncAt ? new Date(src.lastSyncAt).getTime() + src.pollIntervalSec * 1000 - now : null;
+        const healthy = src.status !== 'NEEDS_ATTENTION' && src.status !== 'DISCONNECTED';
+        const parts = [
+          src.polled && src.lastSyncAt ? t('auto.live.checked', { time: ago(src.lastSyncAt) }) : null,
+          active && next !== null ? (next > 60_000 ? t('auto.live.nextIn', { count: mins(next) }) : t('auto.live.nextSoon')) : null,
+          src.lastRow ? t('auto.live.lastRow', { row: src.lastRow }) : null,
+          src.lastLeadAt ? t('auto.live.lastLead', { time: ago(src.lastLeadAt) }) : null,
+        ].filter(Boolean);
+        return (
+          <div key={src.id} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', color: 'var(--muted)' }}>
+            <span
+              aria-hidden
+              style={{ flex: 'none', width: 8, height: 8, borderRadius: '50%', background: !healthy ? 'var(--redT)' : active ? '#3DF5A6' : 'var(--dim)', animation: healthy && active ? 'neo-blink 2s ease-in-out infinite' : undefined }}
+            />
+            <bdi style={{ color: 'var(--text)', fontWeight: 500 }}>{src.name}</bdi>
+            {!healthy && <span style={{ color: 'var(--redT)' }}>{t('auto.live.attention')}</span>}
+            {parts.length > 0 && <span className="neo-num" style={{ letterSpacing: 0 }}>{parts.join(' · ')}</span>}
+            {manager && src.polled && (
+              <button
+                type="button"
+                onClick={() => sync(src.id)}
+                disabled={syncing === src.id}
+                className="neo-pill"
+                style={{ marginInlineStart: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6, height: 30, padding: '0 12px', borderRadius: 999, border: '1px solid var(--line2)', background: 'var(--card2)', color: 'var(--text)', font: 'inherit', fontSize: 12, cursor: syncing === src.id ? 'default' : 'pointer' }}
+              >
+                <Icon name="sync" size={16} style={syncing === src.id ? { animation: 'neo-spin 1s linear infinite' } : undefined} />
+                {t('auto.live.checkNow')}
+              </button>
+            )}
+          </div>
+        );
+      })}
+      {feed.recent.length > 0 && (
+        <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
+          {feed.recent.map((r) => {
+            const code = r.errorCode ? t(`auto.codes.${r.errorCode}`) : '';
+            const why = r.errorCode && code !== `auto.codes.${r.errorCode}` ? code : t(`auto.runStatus.${r.status}`);
+            return (
+              <li key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                <span aria-hidden style={{ flex: 'none', width: 6, height: 6, borderRadius: '50%', background: RUN_TONE[r.status] ?? 'var(--muted)' }} />
+                <bdi dir="auto" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text)' }}>{r.contact ? r.contact.name || r.contact.phone : '—'}</bdi>
+                <span style={{ flex: 'none', color: RUN_TONE[r.status] ?? 'var(--muted)' }}>{why}</span>
+                <span className="neo-num" style={{ flex: 'none', marginInlineStart: 'auto', color: 'var(--dim)', letterSpacing: 0 }}>{ago(r.startedAt)}</span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </div>
   );
 }

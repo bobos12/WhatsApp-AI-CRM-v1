@@ -313,7 +313,7 @@ export async function pollSource(sourceId: string): Promise<number> {
     });
 
     if (config.writeBack?.enabled) await writeBack(source.id, token).catch((error) => handlePollError(source, error));
-    if (recorded || source.status === 'NEEDS_ATTENTION') emitDataChanged('integrations', source.id);
+    emitDataChanged('integrations', source.id); // every read, so "last checked" stays live
     return recorded;
   } catch (error) {
     if (source) await handlePollError(source, error);

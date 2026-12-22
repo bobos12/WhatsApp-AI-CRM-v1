@@ -512,7 +512,8 @@
       "TEMPLATE_VALUE_MISSING": "A template value was empty",
       "USER_GONE": "The person was removed",
       "WHATSAPP_NOT_CONNECTED": "WhatsApp isn't connected",
-      "CUSTOMER_REPLIED": "Stopped: the customer replied"
+      "CUSTOMER_REPLIED": "Stopped: the customer replied",
+      "NOT_NEW_LEAD": "Skipped: already in the CRM"
     },
     "recipes": {
       "sheet_welcome": {
@@ -559,6 +560,20 @@
       "subtitle": "When something happens to a lead, Neon acts on it instantly.",
       "tabLeads": "Lead automations",
       "tabReplies": "Auto-replies"
+    },
+    "live": {
+      "checked": "Checked {{time}}",
+      "nextIn_one": "next check in {{count}} min",
+      "nextIn_other": "next check in {{count}} min",
+      "nextSoon": "checking now",
+      "lastRow": "last row read #{{row}}",
+      "lastLead": "last new lead {{time}}",
+      "checkNow": "Check now",
+      "found_one": "Found {{count}} new lead",
+      "found_other": "Found {{count}} new leads",
+      "nothingNew": "No new rows yet",
+      "attention": "needs attention",
+      "refresh": "Refresh"
     }
   }
 }

@@ -74,8 +74,62 @@ export function serializeAutomation(a: Automation, s?: { failed7d: number; waiti
 
 export async function listAutomations() {
   const rows = await prisma.automation.findMany({ orderBy: { createdAt: 'asc' } });
-  const s = await stats(rows.map((r) => r.id));
-  return rows.map((r) => serializeAutomation(r, s.get(r.id)));
+  const [s, feeds] = await Promise.all([stats(rows.map((r) => r.id)), liveFeeds(rows)]);
+  return rows.map((r) => ({ ...serializeAutomation(r, s.get(r.id)), feed: feeds.get(r.id) ?? null }));
+}
+
+const POLLED_TYPES = ['GOOGLE_SHEETS', 'GOOGLE_FORMS'];
+
+/** What the card shows live: the sources a "new lead" automation listens to, and its latest runs. */
+async function liveFeeds(rows: Automation[]) {
+  const map = new Map<string, unknown>();
+  const leadRows = rows.filter((r) => (r.trigger as { type?: string } | null)?.type === 'lead.created');
+  if (!leadRows.length) return map;
+  const sources = await prisma.integrationSource.findMany({
+    where: { isActive: true },
+    select: { id: true, name: true, type: true, status: true, lastSyncAt: true, lastLeadAt: true, pollIntervalSec: true, cursor: true, config: true },
+  });
+  for (const r of leadRows) {
+    const trigger = r.trigger as { sourceIds?: string[]; sourceTypes?: string[] };
+    const mine = sources.filter((src) =>
+      trigger.sourceIds?.length ? trigger.sourceIds.includes(src.id) : trigger.sourceTypes?.length ? trigger.sourceTypes.includes(src.type) : true,
+    );
+    const runs = await prisma.automationRun.findMany({
+      where: { automationId: r.id },
+      orderBy: { startedAt: 'desc' },
+      take: 3,
+      select: { id: true, status: true, errorCode: true, startedAt: true, nextRunAt: true, contactId: true },
+    });
+    const contactIds = runs.map((x) => x.contactId).filter(Boolean) as string[];
+    const contacts = contactIds.length ? await prisma.contact.findMany({ where: { id: { in: contactIds } }, select: { id: true, name: true, phone: true } }) : [];
+    const byId = new Map(contacts.map((c) => [c.id, c]));
+    map.set(r.id, {
+      sources: mine.slice(0, 5).map((src) => {
+        const polled = POLLED_TYPES.includes(src.type);
+        const headerRow = Number((src.config as { headerRow?: number } | null)?.headerRow ?? 1);
+        const lastRow = polled ? Number(src.cursor) || 0 : 0;
+        return {
+          id: src.id,
+          name: src.name,
+          status: src.status,
+          polled,
+          lastSyncAt: src.lastSyncAt,
+          lastLeadAt: src.lastLeadAt,
+          pollIntervalSec: src.pollIntervalSec,
+          lastRow: lastRow > headerRow ? lastRow : null,
+        };
+      }),
+      recent: runs.map((x) => ({
+        id: x.id,
+        status: x.status,
+        errorCode: x.errorCode,
+        startedAt: x.startedAt,
+        nextRunAt: x.status === 'WAITING' ? x.nextRunAt : null,
+        contact: x.contactId ? byId.get(x.contactId) ?? null : null,
+      })),
+    });
+  }
+  return map;
 }
 
 export async function getAutomationOr404(id: string) {

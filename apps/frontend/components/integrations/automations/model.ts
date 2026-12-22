@@ -58,6 +58,13 @@ export interface Automation {
   createdAt: string;
   failed7d: number;
   waiting: number;
+  feed?: AutomationFeed | null;
+}
+
+/** Live status for a "new lead" automation: its sources and latest runs. */
+export interface AutomationFeed {
+  sources: Array<{ id: string; name: string; status: string; polled: boolean; lastSyncAt: string | null; lastLeadAt: string | null; pollIntervalSec: number; lastRow: number | null }>;
+  recent: Array<{ id: string; status: string; errorCode: string | null; startedAt: string; nextRunAt: string | null; contact: { name: string | null; phone: string } | null }>;
 }
 
 /** What the builder edits: an automation without its server-side counters. */
