@@ -59,7 +59,7 @@ function shape(q: any) {
 router.get('/', checkPermission('read', 'leads'), async (req, res) => {
   try {
     const actor = actorOf(req);
-    const { status, priority, needsAttention, buyingIntent, search, limit } = req.query as Record<string, string>;
+    const { status, priority, needsAttention, buyingIntent, noHandoff, search, limit } = req.query as Record<string, string>;
 
     const where: any = { ...teamScope(actor) };
     if (status && status !== 'ALL') {
@@ -75,6 +75,13 @@ router.get('/', checkPermission('read', 'leads'), async (req, res) => {
           { phone: { contains: search.trim() } },
         ],
       };
+    }
+    // Same definition as the "no agent assigned" stat.
+    if (noHandoff === 'true') {
+      where.AND = [
+        { OR: [{ status: { in: ['HOT', 'QUALIFIED'] as LeadStatus[] } }, { needsAttention: true }, { buyingIntent: true }] },
+        { contact: { conversations: { none: { isGroup: false, assignedTo: { not: null } } } } },
+      ];
     }
 
     // Rank every matching lead on a lean read, then load only the top ones in full,

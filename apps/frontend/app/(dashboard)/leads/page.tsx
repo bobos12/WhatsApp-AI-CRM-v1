@@ -65,10 +65,12 @@ export default function LeadsPage() {
   const { t, i18n } = useTranslation('leads');
   const lang = i18n.language;
 
-  const [leads, setLeads] = useState<Lead[]>(() => peek<Lead[]>('leads:all:') ?? []);
+  const [leads, setLeads] = useState<Lead[]>(() => peek<Lead[]>('leads:all::') ?? []);
   const [stats, setStats] = useState<Stats | null>(() => peek<Stats>('leads:stats') ?? null);
-  const [loading, setLoading] = useState(() => peek('leads:all:') === undefined);
+  const [loading, setLoading] = useState(() => peek('leads:all::') === undefined);
   const [tab, setTab] = useState('all');
+  // A stat card picked as a filter, on top of the tab.
+  const [card, setCard] = useState<null | 'needsAttention' | 'buyingIntent' | 'noHandoff'>(null);
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   useEffect(() => { const id = setTimeout(() => setQuery(search.trim()), 300); return () => clearTimeout(id); }, [search]);
@@ -92,7 +94,8 @@ export default function LeadsPage() {
     const params = new URLSearchParams({ limit: '1000' });
     if (statuses) params.set('status', statuses.join(','));
     if (query) params.set('search', query);
-    const key = `leads:${tab}:${query}`;
+    if (card) params.set(card, 'true');
+    const key = `leads:${tab}:${query}:${card ?? ''}`;
     try {
       const [leadData, statData] = await Promise.all([api.get(`/api/leads?${params}`), api.get('/api/leads/stats')]);
       const list = Array.isArray(leadData) ? leadData : [];
@@ -106,11 +109,11 @@ export default function LeadsPage() {
       setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, query]);
+  }, [tab, query, card]);
   useEffect(() => {
-    const cached = peek<Lead[]>(`leads:${tab}:${query}`);
+    const cached = peek<Lead[]>(`leads:${tab}:${query}:${card ?? ''}`);
     if (cached) setLeads(cached); else setLoading(true);
-  }, [tab, query]);
+  }, [tab, query, card]);
   useLiveData(['leads', 'contacts', 'conversations'], fetchAll);
   useEffect(() => { fetchAll(); }, [fetchAll]);
 
@@ -158,9 +161,12 @@ export default function LeadsPage() {
   const term = search.trim().toLowerCase();
   const visible = useMemo(() => leads.filter((l) => {
     if (activeTab.statuses && !activeTab.statuses.includes(l.status)) return false;
+    if (card === 'needsAttention' && !l.needsAttention) return false;
+    if (card === 'buyingIntent' && !l.buyingIntent) return false;
+    if (card === 'noHandoff' && l.assignedTo) return false;
     if (term && !`${l.contact?.name ?? ''} ${l.contact?.phone ?? ''}`.toLowerCase().includes(term)) return false;
     return true;
-  }), [leads, activeTab, term]);
+  }), [leads, activeTab, term, card]);
   // Removing the last lead of the last page must not leave an empty page.
   const current = Math.min(page, Math.max(1, Math.ceil(visible.length / PAGE)));
   const rows = visible.slice((current - 1) * PAGE, current * PAGE);
@@ -267,12 +273,19 @@ export default function LeadsPage() {
     return cfg.statuses.reduce((sum, s) => sum + (stats.statusCounts[s] ?? 0), 0);
   };
 
+  const pick = (nextTab: string, nextCard: typeof card) => {
+    // Clicking the active card again goes back to everything.
+    const same = tab === nextTab && card === nextCard;
+    setTab(same ? 'all' : nextTab);
+    setCard(same ? null : nextCard);
+    setPage(1); sel.clear(); setBulkMode(null);
+  };
   const statItems = [
-    { label: t('stats.total'), value: stats?.total ?? 0, sub: t('neon.sub.total'), icon: 'groups', color: 'var(--text)', ibg: 'var(--card2)' },
-    { label: t('stats.needsAttention'), value: stats?.needsAttention ?? 0, sub: t('neon.sub.needsAttention'), icon: 'local_fire_department', color: 'var(--redT)', ibg: 'rgba(255,122,107,.14)' },
-    { label: t('stats.buyingIntent'), value: stats?.buyingIntent ?? 0, sub: t('neon.sub.buyingIntent'), icon: 'shopping_cart', color: 'var(--accT)', ibg: 'rgba(61,245,166,.12)' },
-    { label: t('stats.hot'), value: tabCount('hot'), sub: t('neon.sub.hot'), icon: 'trending_up', color: 'var(--text)', ibg: 'var(--card2)' },
-    { label: t('stats.noHandoff'), value: stats?.noHandoff ?? 0, sub: t('neon.sub.noHandoff'), icon: 'person_off', color: 'var(--ambT)', ibg: 'rgba(255,181,71,.14)' },
+    { label: t('stats.total'), value: stats?.total ?? 0, sub: t('neon.sub.total'), icon: 'groups', color: 'var(--text)', ibg: 'var(--card2)', onClick: () => pick('all', null), active: tab === 'all' && !card },
+    { label: t('stats.needsAttention'), value: stats?.needsAttention ?? 0, sub: t('neon.sub.needsAttention'), icon: 'local_fire_department', color: 'var(--redT)', ibg: 'rgba(255,122,107,.14)', onClick: () => pick('all', 'needsAttention'), active: card === 'needsAttention' },
+    { label: t('stats.buyingIntent'), value: stats?.buyingIntent ?? 0, sub: t('neon.sub.buyingIntent'), icon: 'shopping_cart', color: 'var(--accT)', ibg: 'rgba(61,245,166,.12)', onClick: () => pick('all', 'buyingIntent'), active: card === 'buyingIntent' },
+    { label: t('stats.hot'), value: tabCount('hot'), sub: t('neon.sub.hot'), icon: 'trending_up', color: 'var(--text)', ibg: 'var(--card2)', onClick: () => pick('hot', null), active: tab === 'hot' && !card },
+    { label: t('stats.noHandoff'), value: stats?.noHandoff ?? 0, sub: t('neon.sub.noHandoff'), icon: 'person_off', color: 'var(--ambT)', ibg: 'rgba(255,181,71,.14)', onClick: () => pick('all', 'noHandoff'), active: card === 'noHandoff' },
   ];
 
   return (
@@ -301,7 +314,7 @@ export default function LeadsPage() {
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, padding: '18px 20px' }}>
           <SegmentedTabs
             value={tab}
-            onChange={(k) => { setTab(k); setPage(1); sel.clear(); setBulkMode(null); }}
+            onChange={(k) => { setTab(k); setCard(null); setPage(1); sel.clear(); setBulkMode(null); }}
             items={TABS.map((x) => ({ key: x.key, label: t(`tabs.${x.key}`), count: tabCount(x.key) }))}
           />
           <SearchField value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder={t('search')} />
@@ -331,7 +344,7 @@ export default function LeadsPage() {
                 {t('bulk.selectAllMatching', { count: visible.length })}
               </button>
             )}
-            {!query && tabCount(tab) > leads.length && (
+            {!query && !card && tabCount(tab) > leads.length && (
               <span style={{ marginInlineStart: 'auto', color: 'var(--dim)' }}>{t('bulk.capped', { shown: leads.length, total: tabCount(tab) })}</span>
             )}
           </div>
