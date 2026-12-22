@@ -52,7 +52,7 @@ function shape(q: any) {
 router.get('/', checkPermission('read', 'leads'), async (req, res) => {
   try {
     const actor = actorOf(req);
-    const { status, priority, needsAttention, buyingIntent, search } = req.query as Record<string, string>;
+    const { status, priority, needsAttention, buyingIntent, search, limit } = req.query as Record<string, string>;
 
     const where: any = { ...teamScope(actor) };
     if (status && status !== 'ALL') {
@@ -74,7 +74,7 @@ router.get('/', checkPermission('read', 'leads'), async (req, res) => {
       where,
       include: { contact: { select: contactSelect } },
       orderBy: { updatedAt: 'desc' },
-      take: 500,
+      take: Math.min(Math.max(Number(limit) || 500, 1), 1000),
     });
 
     const now = Date.now();

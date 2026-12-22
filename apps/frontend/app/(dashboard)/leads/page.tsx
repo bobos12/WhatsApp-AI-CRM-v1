@@ -65,11 +65,13 @@ export default function LeadsPage() {
   const { t, i18n } = useTranslation('leads');
   const lang = i18n.language;
 
-  const [leads, setLeads] = useState<Lead[]>(() => peek<Lead[]>('leads') ?? []);
+  const [leads, setLeads] = useState<Lead[]>(() => peek<Lead[]>('leads:all:') ?? []);
   const [stats, setStats] = useState<Stats | null>(() => peek<Stats>('leads:stats') ?? null);
-  const [loading, setLoading] = useState(() => peek('leads') === undefined);
+  const [loading, setLoading] = useState(() => peek('leads:all:') === undefined);
   const [tab, setTab] = useState('all');
   const [search, setSearch] = useState('');
+  const [query, setQuery] = useState('');
+  useEffect(() => { const id = setTimeout(() => setQuery(search.trim()), 300); return () => clearTimeout(id); }, [search]);
   const [page, setPage] = useState(1);
   const [analyzing, setAnalyzing] = useState<Set<string>>(new Set());
   const { data: session } = useSession();
@@ -83,13 +85,20 @@ export default function LeadsPage() {
   const [bulkBusy, setBulkBusy] = useState(false);
 
   // useToast/i18n return fresh fns each render, so they stay out of the deps.
+  // Each tab and search asks the server: filtering a capped list in the
+  // browser left tabs empty when their leads weren't among the loaded ones.
   const fetchAll = useCallback(async () => {
+    const statuses = TABS.find((x) => x.key === tab)?.statuses;
+    const params = new URLSearchParams({ limit: '1000' });
+    if (statuses) params.set('status', statuses.join(','));
+    if (query) params.set('search', query);
+    const key = `leads:${tab}:${query}`;
     try {
-      const [leadData, statData] = await Promise.all([api.get('/api/leads'), api.get('/api/leads/stats')]);
+      const [leadData, statData] = await Promise.all([api.get(`/api/leads?${params}`), api.get('/api/leads/stats')]);
       const list = Array.isArray(leadData) ? leadData : [];
       setLeads(list);
       setStats(statData ?? null);
-      remember('leads', list);
+      remember(key, list);
       if (statData) remember('leads:stats', statData);
     } catch (err) {
       toastError(err instanceof Error ? err.message : t('toast.loadFailed'));
@@ -97,7 +106,11 @@ export default function LeadsPage() {
       setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [tab, query]);
+  useEffect(() => {
+    const cached = peek<Lead[]>(`leads:${tab}:${query}`);
+    if (cached) setLeads(cached); else setLoading(true);
+  }, [tab, query]);
   useLiveData(['leads', 'contacts', 'conversations'], fetchAll);
   useEffect(() => { fetchAll(); }, [fetchAll]);
 
@@ -317,6 +330,9 @@ export default function LeadsPage() {
               <button type="button" onClick={() => sel.setIds(new Set(visible.map((l) => l.contactId)))} style={{ padding: 0, border: 0, background: 'none', font: 'inherit', fontSize: 12, fontWeight: 600, color: 'var(--accT)', cursor: 'pointer' }}>
                 {t('bulk.selectAllMatching', { count: visible.length })}
               </button>
+            )}
+            {!query && tabCount(tab) > leads.length && (
+              <span style={{ marginInlineStart: 'auto', color: 'var(--dim)' }}>{t('bulk.capped', { shown: leads.length, total: tabCount(tab) })}</span>
             )}
           </div>
           {rows.map((lead) => (
