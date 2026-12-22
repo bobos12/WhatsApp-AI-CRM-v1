@@ -118,7 +118,7 @@ export function startAutomationWorker() {
       type: 'lead.created',
       key: `lead:${lead.eventId}`,
       contactId: lead.contactId,
-      data: { sourceId: lead.sourceId, sourceType: lead.sourceType, sourceName: lead.sourceName, fields: lead.fields },
+      data: { sourceId: lead.sourceId, sourceType: lead.sourceType, sourceName: lead.sourceName, isNewContact: lead.isNewContact, fields: lead.fields },
     });
   });
 

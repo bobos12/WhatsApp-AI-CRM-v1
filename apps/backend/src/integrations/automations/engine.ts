@@ -78,6 +78,7 @@ export function triggerMatches(trigger: Trigger, event: AutomationEvent): boolea
     case 'lead.created':
       if (trigger.sourceIds.length && !trigger.sourceIds.includes(d.sourceId ?? '')) return false;
       if (trigger.sourceTypes.length && !trigger.sourceTypes.includes(d.sourceType ?? '')) return false;
+      if (trigger.newOnly && d.isNewContact === false) return false;
       return true;
     case 'lead.status_changed':
       return !trigger.to.length || trigger.to.includes(d.status as never);

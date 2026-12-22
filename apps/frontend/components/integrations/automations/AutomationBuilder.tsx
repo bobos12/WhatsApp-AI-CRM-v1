@@ -398,6 +398,7 @@ function TriggerFields({ d, set, options }: { d: Draft; set: (p: Partial<Draft>)
               {options?.sources.map((s) => <option key={s.id} value={`id:${s.id}`}>{s.name}</option>)}
             </PanelSelect>
           </label>
+          <Check label={t('auto.builder.newOnly')} checked={tr.newOnly !== false} onChange={(newOnly) => set({ trigger: { ...tr, newOnly } })} />
         </Row>
       );
     }

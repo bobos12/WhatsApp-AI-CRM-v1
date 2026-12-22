@@ -15,6 +15,8 @@ export const triggerSchema = z.discriminatedUnion('type', [
     type: z.literal('lead.created'),
     sourceIds: z.array(z.string()).max(50).default([]),
     sourceTypes: z.array(z.string()).max(20).default([]),
+    // Skip people already in the CRM, so an edited or re-sorted sheet never re-sends.
+    newOnly: z.boolean().default(true),
   }),
   z.object({
     type: z.literal('lead.status_changed'),
@@ -138,6 +140,7 @@ export interface AutomationEvent {
     tag?: string;
     text?: string;
     isFirstMessage?: boolean;
+    isNewContact?: boolean;
     silentHours?: number;
   };
   /** How many automations deep this event is (loop guard). */

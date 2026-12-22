@@ -259,6 +259,7 @@ export async function pollSource(sourceId: string): Promise<number> {
       return 0;
     }
 
+    const previousCursor = cursor;
     let rows: Array<{ n: number; row: string[] }>;
     const cursorRow = cursor > config.headerRow ? tail[0] : undefined;
     const moved = cursor > config.headerRow && config.cursorHash && rowHash(headers, cursorRow ?? []) !== config.cursorHash;
@@ -291,8 +292,9 @@ export async function pollSource(sourceId: string): Promise<number> {
         source,
         payload,
         externalId: `row:${rowHash(headers, row)}`,
-        // Rows are content-addressed, so a resync re-reads old rows: they stay backfill.
-        isBackfill: !moved && n <= (config.backfillUntilRow ?? 0),
+        // A resync re-reads (and, if edited, re-hashes) old rows: anything up to the
+        // last row already read is not a new lead, so it never fires "new lead".
+        isBackfill: n <= (moved ? previousCursor : config.backfillUntilRow ?? 0),
       });
       if (!result.duplicate) recorded++;
       cursor = Math.max(cursor, n);

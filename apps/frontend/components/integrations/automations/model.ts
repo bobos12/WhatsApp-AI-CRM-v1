@@ -7,7 +7,7 @@ export const LEAD_STATUSES = ['NEW_LEAD', 'QUALIFIED', 'HOT', 'WARM', 'COLD', 'C
 export type LeadStatus = (typeof LEAD_STATUSES)[number];
 
 export type Trigger =
-  | { type: 'lead.created'; sourceIds: string[]; sourceTypes: string[] }
+  | { type: 'lead.created'; sourceIds: string[]; sourceTypes: string[]; newOnly?: boolean }
   | { type: 'lead.status_changed'; to: LeadStatus[] }
   | { type: 'lead.score_reached'; min: number }
   | { type: 'conversation.no_reply'; hours: number }
@@ -113,7 +113,7 @@ export const isApproved = (tpl?: TemplateOption) => (tpl?.metaStatus ?? '').toUp
 /** Blank of each kind, with defaults the person can press straight through. */
 export function blankTrigger(type: TriggerType): Trigger {
   switch (type) {
-    case 'lead.created': return { type, sourceIds: [], sourceTypes: [] };
+    case 'lead.created': return { type, sourceIds: [], sourceTypes: [], newOnly: true };
     case 'lead.status_changed': return { type, to: [] };
     case 'lead.score_reached': return { type, min: 90 };
     case 'conversation.no_reply': return { type, hours: 24 };

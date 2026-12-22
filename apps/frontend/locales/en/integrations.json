@@ -400,6 +400,7 @@
       "keyword": "Contains the word (optional)",
       "keywordPh": "e.g. price",
       "firstOnly": "Only the customer's first message",
+      "newOnly": "Only new leads from now on (skip anyone already in the CRM)",
       "template": "Template",
       "pickTemplate": "Pick a template",
       "notApproved": "not approved yet",
