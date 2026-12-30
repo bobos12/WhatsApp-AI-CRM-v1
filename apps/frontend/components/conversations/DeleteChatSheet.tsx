@@ -21,10 +21,11 @@ export interface DeleteChatTarget {
   conversationIds?: string[];
 }
 
-/** Deleting chats is a manager's call: it removes the history for the whole team. */
+/** Managers and sales (AGENT) may delete chats, matching the server's rule. */
 export function useCanDeleteChats(): boolean {
   const { data: session } = useSession();
-  return isManager((session?.user as { role?: string } | undefined)?.role);
+  const role = (session?.user as { role?: string } | undefined)?.role;
+  return isManager(role) || role === 'AGENT';
 }
 
 /**

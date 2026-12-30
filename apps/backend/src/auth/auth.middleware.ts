@@ -89,7 +89,7 @@ export function requireAdmin(req: AuthRequest, res: Response, next: NextFunction
 
 /**
  * Resources that any authenticated user may delete (they own the content).
- * Critical data (contacts, conversations, users) stays manager-only.
+ * Critical data (users, leads) stays manager-only.
  */
 const SELF_SERVICE_DELETABLE = new Set([
   'templates',
@@ -97,6 +97,9 @@ const SELF_SERVICE_DELETABLE = new Set([
   'saved-replies',
   'tags',
 ]);
+
+/** Sales (AGENT) may also delete these; ANALYST and VIEWER may not. */
+const SALES_DELETABLE = new Set(['contacts', 'conversations']);
 
 /**
  * Resources only managers may change at all. The WhatsApp connection is shared by
@@ -109,7 +112,8 @@ const MANAGER_ONLY_WRITE = new Set(['whatsapp']);
  * Two-tier permission gate.
  *   - System Managers (SUPER_ADMIN, ADMIN, TEAM_LEAD): full access.
  *   - Employees (AGENT, ANALYST, VIEWER): read/create/update plus delete on
- *     self-service resources; blocked from deleting critical data.
+ *     self-service resources; blocked from deleting critical data, except that
+ *     AGENT may delete contacts and conversations.
  */
 export function checkPermission(action: string, resource: string) {
   return (req: AuthRequest, res: Response, next: NextFunction) => {
@@ -131,7 +135,8 @@ export function checkPermission(action: string, resource: string) {
       }
 
       // Employees: block destructive deletes on critical resources only.
-      if (action === 'delete' && !SELF_SERVICE_DELETABLE.has(resource)) {
+      const salesDelete = role === 'AGENT' && SALES_DELETABLE.has(resource);
+      if (action === 'delete' && !SELF_SERVICE_DELETABLE.has(resource) && !salesDelete) {
         return res.status(403).json({ error: 'Insufficient permissions' });
       }
 

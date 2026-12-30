@@ -5,6 +5,7 @@ import { emitRealtime } from '../realtime/socket';
 import { notifyConversationAssigned } from '../notifications/events';
 import { providerManager } from '../providers/manager';
 import { markHumanReplied } from './reply-tracking';
+import { assertTeamAccess, type AuthActor } from '../auth/authorize';
 
 // How long a cached profile-picture URL is trusted before we ask the provider
 // for a fresh one. WhatsApp CDN URLs are signed and eventually expire, so we
@@ -357,12 +358,13 @@ export class ConversationsService {
    * opens. Tasks keep existing (their link nulls out); notifications about the
    * chat are dropped so nobody is sent into a conversation that is gone.
    */
-  static async deleteConversation(id: string, userId?: string) {
+  static async deleteConversation(id: string, actor: AuthActor) {
     const conversation = await prisma.conversation.findUnique({
       where: { id },
       select: { id: true, teamId: true, contactId: true },
     });
     if (!conversation) return null;
+    assertTeamAccess(actor, conversation);
     await prisma.$transaction(async (tx) => {
       await tx.internalNote.deleteMany({ where: { conversationId: id } });
       await tx.botReplyLog.deleteMany({ where: { conversationId: id } });
@@ -371,17 +373,18 @@ export class ConversationsService {
       await tx.conversation.delete({ where: { id } });
     });
     emitRealtime('conversation:deleted', { conversationId: id }, conversation.teamId);
-    await logActivity('conversation_deleted', 'conversation', { conversationId: id, contactId: conversation.contactId }, userId).catch(() => {});
+    await logActivity('conversation_deleted', 'conversation', { conversationId: id, contactId: conversation.contactId }, actor.id).catch(() => {});
     return conversation;
   }
 
   /** Delete several chats at once (multi-select). Same rules as one. */
-  static async deleteConversations(ids: string[], userId?: string) {
+  static async deleteConversations(ids: string[], actor: AuthActor) {
     const found = await prisma.conversation.findMany({
       where: { id: { in: ids } },
       select: { id: true, teamId: true, contactId: true },
     });
     if (found.length === 0) return [];
+    for (const c of found) assertTeamAccess(actor, c);
     const foundIds = found.map((c) => c.id);
     await prisma.$transaction(async (tx) => {
       await tx.internalNote.deleteMany({ where: { conversationId: { in: foundIds } } });
@@ -391,7 +394,7 @@ export class ConversationsService {
       await tx.conversation.deleteMany({ where: { id: { in: foundIds } } });
     });
     for (const c of found) emitRealtime('conversation:deleted', { conversationId: c.id }, c.teamId);
-    await logActivity('conversations_deleted', 'conversation', { count: found.length, conversationIds: foundIds }, userId).catch(() => {});
+    await logActivity('conversations_deleted', 'conversation', { count: found.length, conversationIds: foundIds }, actor.id).catch(() => {});
     return found;
   }
 

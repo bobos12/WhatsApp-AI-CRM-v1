@@ -132,11 +132,11 @@ router.post('/bulk-delete', checkPermission('delete', 'conversations'), async (r
     const ids = bulkIds(req.body);
     if (!ids) return res.status(400).json({ error: `Select between 1 and ${MAX_BULK} chats.` });
     const user = (req as any).user;
-    const deleted = await ConversationsService.deleteConversations(ids, user?.id);
+    const actor = { id: user?.id, role: user?.role, teamId: user?.teamId ?? null };
+    const deleted = await ConversationsService.deleteConversations(ids, actor);
     let contactsDeleted = 0;
     if (req.body?.contacts === true && deleted.length > 0) {
       const { ContactsService } = await import('../../contacts/contacts.service');
-      const actor = { id: user?.id, role: user?.role, teamId: user?.teamId ?? null };
       for (const contactId of new Set(deleted.map((d) => d.contactId))) {
         try { await ContactsService.deleteContact(contactId, actor); contactsDeleted++; }
         catch (err) { if (!(err instanceof HttpError && err.status === 404)) throw err; }
@@ -240,13 +240,12 @@ router.delete('/:id', checkPermission('delete', 'conversations'), async (req, re
   try {
     const user = (req as any).user;
     const withContact = req.query.contact === 'true';
-    const deleted = await ConversationsService.deleteConversation(req.params.id, user?.id);
+    const actor = { id: user?.id, role: user?.role, teamId: user?.teamId ?? null };
+    const deleted = await ConversationsService.deleteConversation(req.params.id, actor);
     if (!deleted) return res.status(404).json({ error: 'Conversation not found' });
     if (withContact) {
       const { ContactsService } = await import('../../contacts/contacts.service');
-      await ContactsService.deleteContact(deleted.contactId, {
-        id: user?.id, role: user?.role, teamId: user?.teamId ?? null,
-      }).catch((err: unknown) => {
+      await ContactsService.deleteContact(deleted.contactId, actor).catch((err: unknown) => {
         // The chat is already gone; a contact that cannot be removed is reported, not fatal.
         if (!(err instanceof HttpError && err.status === 404)) throw err;
       });
